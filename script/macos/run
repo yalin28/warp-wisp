@@ -55,7 +55,7 @@ export FRAMEWORK_OVERRIDE="dev"
 
 PARAMS=""
 if [ "$WARP_CHANNEL" = "oss" ]; then
-  PARAMS="--no-default-features"
+  PARAMS="--no-default-features --format osx"
 fi
 while (( "$#" )); do
   case "$1" in

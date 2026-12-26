@@ -63,6 +63,16 @@ DEFAULT_ARCH="$(rustc --print cfg | grep target_arch)"
 
 # Function to clean up temporary DMG files
 cleanup_dmg_files() {
+    if [[ "$APP_ONLY" == true ]]; then
+        return
+    fi
+    if [[ "$RELEASE_CHANNEL" == oss && "$ARTIFACT" == app && "$CODESIGN" == false ]]; then
+        if [[ -n "$LITE_DMG_DIR" ]]; then
+            "$WORKSPACE_ROOT_DIR/script/macos/cleanup_warp_lite_dmg" "$LITE_DMG_DIR" || return 1
+            rm -rf "$LITE_DMG_DIR"
+        fi
+        return
+    fi
     local target_dir="$1"
     if [ -d "$target_dir" ]; then
         echo "Cleaning up temporary DMG files in $target_dir"
@@ -218,6 +228,8 @@ FEATURES="release_bundle,cocoa_sentry,extern_plist"
 REGISTER_SERVICES=true
 DEBUG=false
 ARTIFACT="app"
+APP_ONLY=false
+LITE_DMG_DIR=""
 CODESIGN=true
 SELFSIGN=false
 OPEN_AFTER_BUNDLE=false
@@ -258,6 +270,10 @@ while (( "$#" )); do
       echo "Self-signing enabled."
       CODESIGN=false
       SELFSIGN=true
+      shift
+      ;;
+    --app-only)
+      APP_ONLY=true
       shift
       ;;
     # Build only for the default target architecture instead of universal binary
@@ -357,6 +373,11 @@ while (( "$#" )); do
 done
 # set positional arguments in their proper place
 eval set -- "$PARAMS"
+
+if [[ "$APP_ONLY" == true && ( "$RELEASE_CHANNEL" != oss || "$ARTIFACT" != app || "$SELFSIGN" != true || -n "$DMG_NAME_SUFFIX" ) ]]; then
+  echo "--app-only requires --channel oss --artifact app --selfsign and no DMG suffix" >&2
+  exit 1
+fi
 
 # Infer a cargo profile from the bundle configuration.
 if [[ $DEBUG = true ]]; then
@@ -565,8 +586,10 @@ fi
 
 # First clean up and prep the outdir
 mkdir -p "$OUT_DIR"
-rm -R "$OUT_DIR/$WARP_APP_NAME.app" || echo "No old app to remove"
-rm -R "$OUT_DIR/$FINAL_DMG_NAME" || echo "No old dmg to remove"
+if [[ "$RELEASE_CHANNEL" != oss || "$ARTIFACT" != app ]]; then
+  rm -R "$OUT_DIR/$WARP_APP_NAME.app" || echo "No old app to remove"
+  rm -R "$OUT_DIR/$FINAL_DMG_NAME" || echo "No old dmg to remove"
+fi
 
 ###########################
 ## Step 1: Build the app ##
@@ -580,7 +603,12 @@ if [[ "$ARTIFACT" == "app" ]]; then
 
   pushd app > /dev/null
   echo "Building and bundling $DEFAULT_TARGET for channel $RELEASE_CHANNEL and bundle id $BUNDLE_ID with profile $CARGO_PROFILE"
-  cargo bundle "${CARGO_FEATURE_ARGS[@]}" --profile "$CARGO_PROFILE" --bin "$WARP_BIN" --target "$DEFAULT_TARGET" --features "$FEATURES"
+  BUNDLE_ARGS=()
+  if [[ "$RELEASE_CHANNEL" == oss ]]; then
+    # cargo-bundle's default DMG would contain the unfinished, unsigned app.
+    BUNDLE_ARGS+=(--format osx)
+  fi
+  cargo bundle "${BUNDLE_ARGS[@]}" "${CARGO_FEATURE_ARGS[@]}" --profile "$CARGO_PROFILE" --bin "$WARP_BIN" --target "$DEFAULT_TARGET" --features "$FEATURES"
   popd > /dev/null
 
   "$WORKSPACE_ROOT_DIR/script/macos/add_framework_rpath" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/MacOS/$WARP_BIN"
@@ -676,7 +704,7 @@ if [[ "$ARTIFACT" == "app" ]]; then
       INTEL_DSYM_PATH="target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM/Contents/Resources/DWARF/$INTEL_DSYM_NAME"
       ARM_DSYM_NAME=$(basename "$(realpath target/$ARM_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM)" .dSYM)
       ARM_DSYM_PATH="target/$ARM_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM/Contents/Resources/DWARF/$ARM_DSYM_NAME"
-      if [[ -e "$INTEL_DSYM_PATH" && -e "$ARM_DSYM_PATH" ]]; then
+      if [[ "$APP_ONLY" != true && -e "$INTEL_DSYM_PATH" && -e "$ARM_DSYM_PATH" ]]; then
         echo "Building universal binary .dSYM using lipo and storing in $OUT_DIR/$WARP_BIN.dSYM"
 
         # Use lipo to merge the .dSYM files into a single universal .dSYM file.
@@ -686,6 +714,8 @@ if [[ "$ARTIFACT" == "app" ]]; then
 
       echo "Storing result in $BUNDLE_DIR, replacing $DEFAULT_TARGET binary with fat binary."
       mv "$tmp_bundle_dir/$WARP_BIN" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/MacOS"
+  elif [[ "$APP_ONLY" == true || ( "$RELEASE_CHANNEL" == oss && "$SELFSIGN" == true && "${GITHUB_ACTIONS:-}" != true ) ]]; then
+    echo "Keeping local debug symbols in Cargo's target directory"
   elif [[ -n "$TARGET_ARCH" && -e "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM" ]]; then
     echo "Copying .dSYM into $OUT_DIR/$WARP_BIN.dSYM"
     cp -HR "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM" "$OUT_DIR/"
@@ -964,10 +994,10 @@ fi
 ## Step 4: Create DMG ##
 ########################
 
-if [[ "$ARTIFACT" = app ]]; then
+if [[ "$ARTIFACT" = app && "$APP_ONLY" != true ]]; then
   function create_warp_dmg() {
     echo "Creating $DMG_DIR/$DMG_NAME..."
-    rm "$DMG_DIR/$DMG_NAME" || true
+    rm -f "$DMG_DIR/$DMG_NAME"
     local source_folder="$1"
 
     local args=(
@@ -1017,6 +1047,15 @@ if [[ "$ARTIFACT" = app ]]; then
 
     NOTARIZATION_ARTIFACT="$DMG_DIR/$DMG_NAME"
     STAPLE_TICKET=true
+  elif [[ "$RELEASE_CHANNEL" == oss ]]; then
+    # Only the finished app belongs in the image. The Cargo output can contain old artifacts.
+    LITE_DMG_DIR="$(mktemp -d "$OUT_DIR/.warp-lite-dmg.XXXXXX")"
+    DMG_DIR="$LITE_DMG_DIR"
+    mkdir "$DMG_DIR/source"
+    mv "$BUNDLE_DIR/$WARP_APP_NAME.app" "$DMG_DIR/source/"
+    BUNDLE_DIR="$DMG_DIR/source"
+    # create-dmg retries a busy volume only if hdiutil prints the English diagnostic.
+    (set -o pipefail; LC_ALL=C create_warp_dmg "$BUNDLE_DIR" | tee "$DMG_DIR/create-dmg.log")
   else
     echo "Creating $DMG_DIR"
     mkdir -p "$DMG_DIR"
@@ -1056,9 +1095,16 @@ fi
 #######################################
 
 if [[ "$ARTIFACT" = app ]]; then
-  echo "Copying dmg and app to $OUT_DIR"
-  cp -R "$BUNDLE_DIR/$WARP_APP_NAME.app" "$OUT_DIR"
-  cp "$DMG_DIR/$DMG_NAME" "$OUT_DIR/$FINAL_DMG_NAME"
+  if [[ "$RELEASE_CHANNEL" == oss ]]; then
+    rm -rf "$OUT_DIR/$WARP_APP_NAME.app"
+    mv "$BUNDLE_DIR/$WARP_APP_NAME.app" "$OUT_DIR/"
+    BUNDLED_RESOURCES_DIR="$OUT_DIR/$WARP_APP_NAME.app/Contents/Resources"
+  else
+    cp -R "$BUNDLE_DIR/$WARP_APP_NAME.app" "$OUT_DIR"
+  fi
+  if [[ "$APP_ONLY" != true ]]; then
+    cp "$DMG_DIR/$DMG_NAME" "$OUT_DIR/$FINAL_DMG_NAME"
+  fi
 fi
 
 # If this is being run within a GitHub action, set an output variable with the
@@ -1090,7 +1136,7 @@ if [ "${GITHUB_ACTIONS}" == "true" ]; then
   echo "frameworks_dir=app/frameworks/${FRAMEWORK_OVERRIDE:-default}" >> "$GITHUB_OUTPUT"
   
   # For full bundles, output DMG information
-  if [[ -f "$OUT_DIR/$FINAL_DMG_NAME" ]]; then
+  if [[ "$APP_ONLY" != true && -f "$OUT_DIR/$FINAL_DMG_NAME" ]]; then
     echo "dmg_name=$FINAL_DMG_NAME" >> "$GITHUB_OUTPUT"
     echo "dmg_path=$DMG_PATH" >> "$GITHUB_OUTPUT"
     echo "dsym_folder_path=$OUT_DIR" >> "$GITHUB_OUTPUT"
