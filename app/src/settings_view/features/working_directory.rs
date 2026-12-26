@@ -10,6 +10,7 @@ use crate::editor::{EditorView, Event as EditorEvent, SingleLineEditorOptions, T
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::TelemetryEvent;
 use crate::settings_view::features_page::render_group;
+use crate::settings_view::settings_text_input;
 use crate::terminal::session_settings::*;
 use crate::view_components::dropdown::TOP_MENU_BAR_HEIGHT;
 use crate::view_components::{Dropdown, DropdownItem};
@@ -136,7 +137,7 @@ impl View for WorkingDirectoryView {
             &self.working_directory_dropdown,
             &self.working_directory_editor,
             config.global.mode == WorkingDirectoryMode::CustomDir && !config.advanced_mode,
-            appearance,
+            app,
         ));
 
         if config.advanced_mode {
@@ -151,7 +152,7 @@ impl View for WorkingDirectoryView {
                         &self.new_window_working_directory_dropdown,
                         &self.new_window_working_directory_editor,
                         config.new_window.mode == WorkingDirectoryMode::CustomDir,
-                        appearance,
+                        app,
                     ),
                     ui_builder
                         .label(crate::localization::text_owned("New tab"))
@@ -161,7 +162,7 @@ impl View for WorkingDirectoryView {
                         &self.new_tab_working_directory_dropdown,
                         &self.new_tab_working_directory_editor,
                         config.new_tab.mode == WorkingDirectoryMode::CustomDir,
-                        appearance,
+                        app,
                     ),
                     ui_builder
                         .label(crate::localization::text_owned("Split pane"))
@@ -171,7 +172,7 @@ impl View for WorkingDirectoryView {
                         &self.split_pane_working_directory_dropdown,
                         &self.split_pane_working_directory_editor,
                         config.split_pane.mode == WorkingDirectoryMode::CustomDir,
-                        appearance,
+                        app,
                     ),
                 ])
                 .finish();
@@ -268,8 +269,9 @@ fn render_row(
     dropdown: &ViewHandle<Dropdown<WorkingDirectoryAction>>,
     editor: &ViewHandle<EditorView>,
     show_editor: bool,
-    appearance: &Appearance,
+    ctx: &warpui::AppContext,
 ) -> Box<dyn Element> {
+    let appearance = Appearance::as_ref(ctx);
     let mut row = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
 
     row.add_child(ChildView::new(dropdown).finish());
@@ -277,9 +279,7 @@ fn render_row(
         row.add_child(
             Shrinkable::new(
                 1.,
-                appearance
-                    .ui_builder()
-                    .text_input(editor.clone())
+                settings_text_input(editor, appearance, ctx)
                     .with_style(UiComponentStyles {
                         height: Some(TOP_MENU_BAR_HEIGHT),
                         font_color: Some(pathfinder_color::ColorU::black()),

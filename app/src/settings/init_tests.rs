@@ -14,6 +14,29 @@ use super::{
 };
 use crate::terminal::session_settings::{NotificationsMode, NotificationsSettings};
 
+#[cfg(feature = "local_fs")]
+#[test]
+fn opening_settings_creates_missing_file_and_preserves_invalid_edits() {
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().join(".warp-lite/settings.toml");
+    super::ensure_settings_file(&path).unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "");
+
+    std::fs::write(&path, "[appearance\n# 未完成").unwrap();
+    super::ensure_settings_file(&path).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "[appearance\n# 未完成"
+    );
+}
+
+#[cfg(feature = "local_fs")]
+#[test]
+fn opening_settings_rejects_a_directory_in_place_of_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(super::ensure_settings_file(dir.path()).is_err());
+}
+
 // A minimal settings group with one public and one private setting, used to
 // verify that migration only copies public settings.
 define_settings_group!(MigrationTestSettings, settings: [

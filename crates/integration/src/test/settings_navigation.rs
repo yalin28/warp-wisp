@@ -6,11 +6,14 @@
 use warp::features::FeatureFlag;
 use warp::integration_testing::settings::{
     AppLanguage, assert_only_settings_results, assert_settings_nav_page_visible,
-    assert_settings_section, assert_settings_widget_rendered, clear_settings_search,
-    open_settings_page, set_interface_language, type_settings_search,
+    assert_settings_search_focused, assert_settings_section, assert_settings_widget_rendered,
+    clear_settings_search, click_settings_nav_page, hover_disabled_directory, open_settings_page,
+    set_interface_language, type_settings_search,
 };
 use warp::integration_testing::terminal::wait_until_bootstrapped_single_pane_for_tab;
-use warp::settings_view::{SettingsSection, global_hotkey_widget_id};
+use warp::integration_testing::view_getters::{settings_view, workspace_view};
+use warp::settings_view::{SEARCH_EDITOR_POSITION_ID, SettingsSection, global_hotkey_widget_id};
+use warpui_core::async_assert;
 use warpui_core::integration::TestStep;
 
 use super::{Builder, new_builder};
@@ -53,11 +56,65 @@ pub fn test_settings_search_subpage_still_renders_content() -> Builder {
 
 pub fn test_lite_settings_search() -> Builder {
     FeatureFlag::WarpLite.set_enabled(true);
+    FeatureFlag::SettingsFile.set_enabled(true);
     let mut builder = new_builder()
         .with_real_display()
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
-        .with_step(open_settings_page(SettingsSection::Privacy))
-        .with_step(TestStep::new("Local privacy").with_take_screenshot("privacy.png"));
+        .with_step(
+            TestStep::new("Open settings from the title bar")
+                .with_click_on_saved_position("workspace:show_settings"),
+        )
+        .with_step(assert_settings_section(SettingsSection::Appearance))
+        .with_step(TestStep::new("Appearance sidebar").with_take_screenshot("appearance.png"))
+        .with_step(assert_settings_nav_page_visible(
+            SettingsSection::About,
+            false,
+        ))
+        .with_step(
+            TestStep::new("Focus search").with_click_on_saved_position(SEARCH_EDITOR_POSITION_ID),
+        )
+        .with_step(assert_settings_search_focused(true))
+        .with_step(TestStep::new("Inspect focus ring").with_take_screenshot("focused.png"))
+        .with_step(click_settings_nav_page(SettingsSection::Privacy))
+        .with_step(assert_settings_search_focused(false))
+        .with_step(
+            TestStep::new("Refocus search").with_click_on_saved_position(SEARCH_EDITOR_POSITION_ID),
+        )
+        .with_step(assert_settings_search_focused(true))
+        .with_step(
+            TestStep::new("Click the empty settings area")
+                .with_click_on_saved_position("settings_pane"),
+        )
+        .with_step(assert_settings_search_focused(false))
+        .with_step(TestStep::new("General settings").with_take_screenshot("privacy.png"))
+        .with_step(hover_disabled_directory())
+        .with_step(
+            TestStep::new("Click the disabled directory button in Settings")
+                .with_click_on_saved_position("workspace:toggle_left_panel")
+                .add_assertion(|app, window_id| {
+                    workspace_view(app, window_id).read(app, |view, ctx| {
+                        async_assert!(!view.is_left_panel_open(ctx))
+                    })
+                }),
+        )
+        .with_step(TestStep::new("Inspect the settings tab").with_take_screenshot("sidebar.png"))
+        .with_step(assert_settings_section(SettingsSection::Privacy))
+        .with_step(
+            TestStep::new("Open the local settings file from General")
+                .with_click_on_saved_position("open_settings_file")
+                .add_named_assertion(
+                    "The editor receives the active TOML file",
+                    |app, window_id| {
+                        let path = warp::settings::user_preferences_toml_file_path();
+                        workspace_view(app, window_id).read(app, |view, _| {
+                            async_assert!(
+                                path.is_file()
+                                    && view.last_external_editor_request.as_ref() == Some(&path)
+                            )
+                        })
+                    },
+                ),
+        );
     for (query, page, count, zh, en) in [
         (
             "分屏",
@@ -93,13 +150,15 @@ pub fn test_lite_settings_search() -> Builder {
             "completion-all.png",
         ),
         ("history", SettingsSection::Privacy, 1, "history.png"),
+        ("版本", SettingsSection::Privacy, 1, "version.png"),
+        ("打开配置文件", SettingsSection::Privacy, 1, "config.png"),
+        ("隐私", SettingsSection::Privacy, 2, "local-privacy.png"),
         (
             "secret redaction",
             SettingsSection::Privacy,
             1,
             "secrets.png",
         ),
-        ("terminal font", SettingsSection::Appearance, 1, "font.png"),
         (
             "completions menu",
             SettingsSection::Features,
@@ -114,6 +173,25 @@ pub fn test_lite_settings_search() -> Builder {
             .with_step(TestStep::new(screenshot).with_take_screenshot(screenshot))
             .with_step(clear_settings_search());
     }
+    builder = builder
+        .with_step(type_settings_search("terminal font"))
+        .with_step(assert_only_settings_results(SettingsSection::Appearance, 1))
+        .with_step(TestStep::new("Terminal font").with_take_screenshot("font.png"))
+        .with_step(
+            TestStep::new("Focus font size").with_click_on_saved_position("settings_font_size"),
+        )
+        .with_step(assert_settings_search_focused(false))
+        .with_step(TestStep::new("Font size focus ring").with_take_screenshot("font-focused.png"))
+        .with_step(
+            TestStep::new("Release font size focus")
+                .with_click_on_saved_position("settings_pane")
+                .add_assertion(|app, window_id| {
+                    let settings = settings_view(app, window_id);
+                    async_assert!(app.read(|ctx| settings.is_focused(ctx)))
+                }),
+        )
+        .with_step(TestStep::new("Unfocused inputs").with_take_screenshot("font-blurred.png"))
+        .with_step(clear_settings_search());
     for query in [
         "conversation",
         "warp drive",
@@ -122,6 +200,8 @@ pub fn test_lite_settings_search() -> Builder {
         "telemetry",
         "crash reports",
         "upload",
+        "hide title bar search bar",
+        "edit toolbar",
     ] {
         builder = builder.with_step(type_settings_search(query));
         if query == "conversation" {
@@ -145,5 +225,12 @@ pub fn test_lite_settings_search() -> Builder {
                     true,
                 ));
     }
-    builder.with_step(TestStep::new("Restored").with_take_screenshot("restored.png"))
+    builder
+        .with_step(TestStep::new("Restored").with_take_screenshot("restored.png"))
+        .with_step(click_settings_nav_page(SettingsSection::Keybindings))
+        .with_step(assert_settings_section(SettingsSection::Keybindings))
+        .with_step(TestStep::new("Keyboard shortcuts").with_take_screenshot("shortcuts.png"))
+        .with_step(open_settings_page(SettingsSection::About))
+        .with_step(assert_settings_section(SettingsSection::Privacy))
+        .with_step(TestStep::new("Lite build").with_take_screenshot("about.png"))
 }

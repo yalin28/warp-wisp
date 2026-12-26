@@ -275,10 +275,14 @@ fn stub_widgets_page() -> PageType<TestSettingsView> {
 
 /// Number of widgets the page would render under its current filter.
 fn visible_widget_count<V: View>(page: &PageType<V>) -> usize {
-    let FilteredPageType::Uncategorized { widgets, .. } = page.get_filtered() else {
-        panic!("expected Uncategorized page");
-    };
-    widgets.len()
+    match page.get_filtered() {
+        FilteredPageType::Uncategorized { widgets, .. } => widgets.len(),
+        FilteredPageType::Categorized { categories, .. } => categories
+            .iter()
+            .map(|category| category.widgets.len())
+            .sum(),
+        FilteredPageType::Monolith { widget, .. } => usize::from(widget.is_some()),
+    }
 }
 
 #[test]
@@ -620,11 +624,21 @@ fn category_header_with_trailing_element_and_no_subtitle_does_not_panic_flex_lay
 }
 
 #[test]
-fn local_privacy_search_filters_rows_and_restores_them() {
+fn local_general_search_filters_rows_and_restores_them() {
+    let _file = FeatureFlag::SettingsFile.override_enabled(true);
     App::test((), |mut app| async move {
         app.update(|ctx| {
             let mut page = PrivacyPageView::local_page();
-            for query in ["history", "本地 历史", "secret redaction", "正则表达式"] {
+            for query in [
+                "history",
+                "本地 历史",
+                "secret redaction",
+                "正则表达式",
+                "about",
+                "版本",
+                "settings.toml",
+                "打开配置文件",
+            ] {
                 assert!(page.update_filter(query, ctx).is_truthy(), "{query}");
                 assert_eq!(visible_widget_count(&page), 1, "{query}");
             }
@@ -639,8 +653,10 @@ fn local_privacy_search_filters_rows_and_restores_them() {
                 assert!(!page.update_filter(query, ctx).is_truthy(), "{query}");
                 assert_eq!(visible_widget_count(&page), 0, "{query}");
             }
-            page.update_filter("", ctx);
+            page.update_filter("隐私", ctx);
             assert_eq!(visible_widget_count(&page), 2);
+            page.update_filter("", ctx);
+            assert_eq!(visible_widget_count(&page), 4);
         });
     });
 }

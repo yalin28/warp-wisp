@@ -30,9 +30,11 @@ use warpui::{
     UpdateModel, View, ViewContext, ViewHandle, id,
 };
 
+use super::about_page::about_version;
 use super::privacy::{AddRegexModal, AddRegexModalEvent};
+use super::settings_file_footer::render_open_settings_file_button;
 use super::settings_page::{
-    HEADER_PADDING, LocalOnlyIconState, MatchData, PageTitle, PageType, SettingsPageMeta,
+    Category, HEADER_PADDING, LocalOnlyIconState, MatchData, PageTitle, PageType, SettingsPageMeta,
     SettingsPageViewHandle, SettingsWidget, TOGGLE_BUTTON_RIGHT_PADDING, ToggleState,
     render_body_item, render_sub_header, render_sub_header_with_description,
 };
@@ -54,6 +56,7 @@ use crate::ui_components::buttons::icon_button;
 use crate::ui_components::icons::Icon;
 use crate::util::links::PRIVACY_POLICY_URL;
 use crate::view_components::{Dropdown, DropdownItem};
+use crate::workspace::WorkspaceAction;
 use crate::workspaces::user_workspaces::UserWorkspaces;
 use crate::workspaces::workspace::{
     AdminEnablementSetting, CustomerType, UgcCollectionEnablementSetting,
@@ -212,12 +215,24 @@ impl PrivacyPageView {
     }
 
     pub(super) fn local_page() -> PageType<Self> {
-        PageType::new_uncategorized(
+        PageType::new_categorized(
             vec![
-                Box::new(LocalHistoryWidget),
-                Box::new(SecretRedactionWidget::default()),
+                Category::new(
+                    "About",
+                    vec![
+                        Box::new(VersionWidget::default()),
+                        Box::new(SettingsFileWidget::default()),
+                    ],
+                ),
+                Category::new(
+                    "Privacy",
+                    vec![
+                        Box::new(LocalHistoryWidget),
+                        Box::new(SecretRedactionWidget::default()),
+                    ],
+                ),
             ],
-            Some(PageTitle::new("Privacy")),
+            None,
         )
     }
 
@@ -1153,13 +1168,90 @@ impl SecretRedactionWidget {
     }
 }
 
+#[derive(Default)]
+struct VersionWidget {
+    copy: MouseStateHandle,
+}
+
+impl SettingsWidget for VersionWidget {
+    type View = PrivacyPageView;
+
+    fn search_terms(&self) -> &str {
+        "general about warp lite version build 通用 关于 版本 构建"
+    }
+
+    fn render(&self, _: &Self::View, appearance: &Appearance, _: &AppContext) -> Box<dyn Element> {
+        let version = about_version();
+        let label = appearance
+            .ui_builder()
+            .span(version.clone())
+            .build()
+            .finish();
+        let copy = appearance
+            .ui_builder()
+            .copy_button(15., self.copy.clone())
+            .build()
+            .on_click(move |ctx, _, _| {
+                ctx.dispatch_typed_action(WorkspaceAction::CopyVersion(version.clone()));
+            });
+        render_body_item::<PrivacyPageAction>(
+            "Warp Lite".into(),
+            None,
+            LocalOnlyIconState::Hidden,
+            ToggleState::Enabled,
+            appearance,
+            Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(6.)
+                .with_child(label)
+                .with_child(copy.finish())
+                .finish(),
+            None,
+        )
+    }
+}
+
+#[derive(Default)]
+struct SettingsFileWidget {
+    open: MouseStateHandle,
+}
+
+impl SettingsWidget for SettingsFileWidget {
+    type View = PrivacyPageView;
+
+    fn search_terms(&self) -> &str {
+        "general open configuration settings file settings.toml 通用 打开配置文件 打开设置文件"
+    }
+
+    fn should_render(&self, _: &AppContext) -> bool {
+        FeatureFlag::SettingsFile.is_enabled()
+    }
+
+    fn render(&self, _: &Self::View, appearance: &Appearance, _: &AppContext) -> Box<dyn Element> {
+        render_body_item::<PrivacyPageAction>(
+            "settings.toml".into(),
+            None,
+            LocalOnlyIconState::Hidden,
+            ToggleState::Enabled,
+            appearance,
+            ConstrainedBox::new(render_open_settings_file_button(
+                appearance,
+                self.open.clone(),
+            ))
+            .with_width(178.)
+            .finish(),
+            None,
+        )
+    }
+}
+
 struct LocalHistoryWidget;
 
 impl SettingsWidget for LocalHistoryWidget {
     type View = PrivacyPageView;
 
     fn search_terms(&self) -> &str {
-        "local command history shell 本地 命令历史 历史记录"
+        "general privacy local command history shell 通用 隐私 本地 命令历史 历史记录"
     }
 
     fn render(
@@ -1180,7 +1272,7 @@ impl SettingsWidget for SecretRedactionWidget {
     type View = PrivacyPageView;
 
     fn search_terms(&self) -> &str {
-        "secret redaction safe mode hide regex 敏感信息 隐私 遮盖 正则表达式"
+        "privacy secret redaction safe mode hide regex 敏感信息 隐私 遮盖 正则表达式"
     }
 
     fn render(

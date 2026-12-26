@@ -43,7 +43,7 @@ use super::settings_page::{
 };
 use super::{
     DisplayCount, SettingsAction, SettingsSection, ToggleSettingActionPair, features, flags,
-    render_beta_chip,
+    render_beta_chip, settings_text_input,
 };
 use crate::appearance::Appearance;
 use crate::default_terminal::DefaultTerminal;
@@ -1828,6 +1828,14 @@ impl TypedActionView for FeaturesPageView {
 }
 
 impl View for FeaturesPageView {
+    fn on_focus(&mut self, _: &warpui::FocusContext, ctx: &mut ViewContext<Self>) {
+        ctx.notify();
+    }
+
+    fn on_blur(&mut self, _: &warpui::BlurContext, ctx: &mut ViewContext<Self>) {
+        ctx.notify();
+    }
+
     fn ui_name() -> &'static str {
         "FeaturesPage"
     }
@@ -3256,6 +3264,7 @@ impl FeaturesPageView {
         &self,
         quake_mode_settings: &QuakeModeSettings,
         appearance: &Appearance,
+        app: &AppContext,
     ) -> Box<dyn Element> {
         let theme = appearance.theme();
         let editor_style = UiComponentStyles {
@@ -3283,9 +3292,7 @@ impl FeaturesPageView {
                         )
                         .with_child(
                             Dismiss::new(
-                                appearance
-                                    .ui_builder()
-                                    .text_input(self.quake_mode_width_editor.clone())
+                                settings_text_input(&self.quake_mode_width_editor, appearance, app)
                                     .with_style(editor_style)
                                     .build()
                                     .finish(),
@@ -3321,12 +3328,14 @@ impl FeaturesPageView {
                         )
                         .with_child(
                             Dismiss::new(
-                                appearance
-                                    .ui_builder()
-                                    .text_input(self.quake_mode_height_editor.clone())
-                                    .with_style(editor_style)
-                                    .build()
-                                    .finish(),
+                                settings_text_input(
+                                    &self.quake_mode_height_editor,
+                                    appearance,
+                                    app,
+                                )
+                                .with_style(editor_style)
+                                .build()
+                                .finish(),
                             )
                             .on_dismiss(|ctx, _app| {
                                 ctx.dispatch_typed_action(
@@ -3405,6 +3414,7 @@ impl FeaturesPageView {
         &self,
         quake_mode_settings: &QuakeModeSettings,
         appearance: &Appearance,
+        app: &AppContext,
     ) -> Box<dyn Element> {
         Flex::row()
             .with_child(
@@ -3427,7 +3437,7 @@ impl FeaturesPageView {
                 .with_padding_right(30.)
                 .finish(),
             )
-            .with_child(self.render_quake_width_height_editor(quake_mode_settings, appearance))
+            .with_child(self.render_quake_width_height_editor(quake_mode_settings, appearance, app))
             .with_cross_axis_alignment(CrossAxisAlignment::Start)
             .finish()
     }
@@ -3436,6 +3446,7 @@ impl FeaturesPageView {
         &self,
         notification_settings: &Notifications,
         appearance: &Appearance,
+        app: &AppContext,
     ) -> Box<dyn Element> {
         let theme = appearance.theme();
         let font_size = appearance.ui_font_size() - 2.;
@@ -3499,12 +3510,14 @@ impl FeaturesPageView {
             .with_child(
                 Container::new(
                     Dismiss::new(
-                        appearance
-                            .ui_builder()
-                            .text_input(self.notifications_long_running_threshold_editor.clone())
-                            .with_style(editor_style)
-                            .build()
-                            .finish(),
+                        settings_text_input(
+                            &self.notifications_long_running_threshold_editor,
+                            appearance,
+                            app,
+                        )
+                        .with_style(editor_style)
+                        .build()
+                        .finish(),
                     )
                     .on_dismiss(|ctx, _app| {
                         ctx.dispatch_typed_action(
@@ -4297,9 +4310,17 @@ impl SettingsWidget for LoginItemWidget {
         let general_settings = GeneralSettings::as_ref(app);
         let ui_builder = appearance.ui_builder();
         #[cfg(target_os = "macos")]
-        let label = "Start Warp at login (requires macOS 13+)";
+        let label = if crate::warp_lite::is_active() {
+            "Start Warp Lite at login (requires macOS 13+)"
+        } else {
+            "Start Warp at login (requires macOS 13+)"
+        };
         #[cfg(not(target_os = "macos"))]
-        let label = "Start Warp at login";
+        let label = if crate::warp_lite::is_active() {
+            "Start Warp Lite at login"
+        } else {
+            "Start Warp at login"
+        };
         render_body_item::<FeaturesPageAction>(
             label.into(),
             None,
@@ -4396,9 +4417,7 @@ impl SettingsWidget for MouseScrollMultiplierWidget {
             false => Some(themes::theme::Fill::error().into()),
             true => None,
         };
-        let input_field = appearance
-            .ui_builder()
-            .text_input(view.mouse_scroll_input_editor.clone())
+        let input_field = settings_text_input(&view.mouse_scroll_input_editor, appearance, app)
             .with_style(UiComponentStyles {
                 width: Some(MOUSE_SCROLL_EDITOR_WIDTH),
                 padding: Some(Coords {
@@ -4482,7 +4501,14 @@ impl SettingsWidget for DefaultTerminalWidget {
         let default_terminal = DefaultTerminal::as_ref(app);
         if default_terminal.is_warp_default() {
             ui_builder
-                .wrappable_text("Warp is the default terminal", true)
+                .wrappable_text(
+                    crate::localization::text_owned(if crate::warp_lite::is_active() {
+                        "Warp Lite is the default terminal"
+                    } else {
+                        "Warp is the default terminal"
+                    }),
+                    true,
+                )
                 .with_style(UiComponentStyles {
                     font_color: Some(appearance.theme().disabled_ui_text_color().into()),
                     margin: Some(Coords::default().bottom(16.)),
@@ -4493,7 +4519,11 @@ impl SettingsWidget for DefaultTerminalWidget {
         } else {
             ui_builder
                 .link(
-                    "Make Warp the default terminal".to_string(),
+                    crate::localization::text_owned(if crate::warp_lite::is_active() {
+                        "Make Warp Lite the default terminal"
+                    } else {
+                        "Make Warp the default terminal"
+                    }),
                     None,
                     Some(Box::new(|ctx| {
                         ctx.dispatch_typed_action(FeaturesPageAction::MakeWarpDefaultTerminal);
@@ -4527,9 +4557,7 @@ impl SettingsWidget for BlockLimitWidget {
             false => Some(themes::theme::Fill::error().into()),
             true => Default::default(),
         };
-        let input_field = appearance
-            .ui_builder()
-            .text_input(view.max_block_size_input_editor.clone())
+        let input_field = settings_text_input(&view.max_block_size_input_editor, appearance, app)
             .with_style(UiComponentStyles {
                 width: Some(MAX_BLOCK_SIZE_INPUT_BOX_WIDTH),
                 padding: Some(Coords {
@@ -4588,7 +4616,12 @@ impl SettingsWidget for DesktopNotificationsWidget {
         let ui_builder = appearance.ui_builder();
         let mut column = Flex::column();
         column.add_child(render_body_item::<FeaturesPageAction>(
-            "Receive desktop notifications from Warp".into(),
+            (if crate::warp_lite::is_active() {
+                "Receive desktop notifications from Warp Lite"
+            } else {
+                "Receive desktop notifications from Warp"
+            })
+            .into(),
             Some(AdditionalInfo {
                 mouse_state: self.additional_info_link.clone(),
                 on_click_action: Some(FeaturesPageAction::OpenUrl(NOTIFICATIONS_DOCS_URL.into())),
@@ -4628,6 +4661,7 @@ impl SettingsWidget for DesktopNotificationsWidget {
                 view.render_long_running_notifications_setting(
                     &session_settings.notifications,
                     appearance,
+                    app,
                 ),
                 view.render_notification_toggle(
                     session_settings.notifications.is_needs_attention_enabled,
@@ -4941,6 +4975,7 @@ impl SettingsWidget for GlobalHotkeyWidget {
                         view.render_quake_mode_position_row(
                             KeysSettings::as_ref(app).quake_mode_settings.value(),
                             appearance,
+                            app,
                         ),
                         // This feature is only supported on MacOS.
                         if QUAKE_WINDOW_AUTOHIDE_SUPPORTED {
@@ -6046,6 +6081,7 @@ impl SmartSelectWidget {
         view: &FeaturesPageView,
         appearance: &Appearance,
         non_default: bool,
+        app: &AppContext,
     ) -> Box<dyn Element> {
         let ui_builder = appearance.ui_builder();
         Flex::column()
@@ -6067,8 +6103,7 @@ impl SmartSelectWidget {
             )
             .with_child(
                 Dismiss::new(
-                    ui_builder
-                        .text_input(view.word_boundary_editor.clone())
+                    settings_text_input(&view.word_boundary_editor, appearance, app)
                         .with_style(UiComponentStyles {
                             width: Some(240.0),
                             ..Default::default()
@@ -6151,6 +6186,7 @@ impl SettingsWidget for SmartSelectWidget {
                     view,
                     appearance,
                     selection.word_char_allowlist_changed_from_default(),
+                    app,
                 )],
                 appearance,
             ));

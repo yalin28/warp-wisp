@@ -18595,7 +18595,30 @@ impl TypedActionView for Workspace {
                 ctx.focus(&self.remove_tab_config_confirmation_dialog);
                 ctx.notify();
             }
-            OpenSettingsFile => {}
+            OpenSettingsFile =>
+            {
+                #[cfg(feature = "local_fs")]
+                if FeatureFlag::SettingsFile.is_enabled() {
+                    let path = crate::settings::user_preferences_toml_file_path();
+                    if let Err(error) = crate::settings::ensure_settings_file(&path) {
+                        let message =
+                            crate::localization::text_owned("Unable to open settings file");
+                        self.toast_stack.update(ctx, |stack, ctx| {
+                            stack.add_persistent_toast(
+                                DismissibleToast::error(format!("{message} · {error}")),
+                                ctx,
+                            );
+                        });
+                    } else {
+                        #[cfg(feature = "integration_tests")]
+                        {
+                            self.last_external_editor_request = Some(path);
+                        }
+                        #[cfg(not(feature = "integration_tests"))]
+                        crate::util::file::open_file_path_in_external_editor(None, path, ctx);
+                    }
+                }
+            }
             OpenLocalToCloudHandoffPane {
                 launch,
                 environment_id,

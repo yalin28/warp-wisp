@@ -354,6 +354,15 @@ pub fn open_file_path_with_line_and_col(
         // When the resolved default is a different Warp, open with the
         // running channel's bundle directly.
         let bundle_id = default_app_to_open_path(full_path);
+        if crate::warp_lite::is_active()
+            && bundle_id.as_deref().is_none_or(is_warp_bundle)
+            && full_path == crate::settings::user_preferences_toml_file_path()
+        {
+            if !open_with_bundle("com.apple.TextEdit", full_path) {
+                ctx.open_file_path_in_explorer(full_path);
+            }
+            return;
+        }
         if let Some(bundle_id) = bundle_id.as_deref() {
             let current = ChannelState::app_id().to_string();
             if bundle_id != current

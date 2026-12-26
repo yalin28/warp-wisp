@@ -61,7 +61,9 @@ pub fn open_settings_page(section: SettingsSection) -> TestStep {
         })
         .add_named_assertion(
             format!("Settings is showing {section:?}"),
-            move |app, window_id| assert_section_selected(app, window_id, section),
+            move |app, window_id| {
+                assert_section_selected(app, window_id, section.navigation_target())
+            },
         )
 }
 
@@ -69,6 +71,30 @@ pub fn open_settings_page(section: SettingsSection) -> TestStep {
 pub fn click_settings_nav_page(section: SettingsSection) -> TestStep {
     new_step_with_default_assertions(&format!("Click settings nav row {section:?}"))
         .with_click_on_saved_position(nav_page_position_id(section))
+}
+
+pub fn hover_disabled_directory() -> TestStep {
+    let step = TestStep::new("Hover disabled directory button")
+        .with_hover_over_saved_position("workspace:toggle_left_panel");
+    #[cfg(target_os = "macos")]
+    let step = step
+        // A native mouse event can replace the app-wide cursor after the synthetic hover.
+        .set_retries(1)
+        .add_named_assertion("Show the disabled cursor", |_, _| {
+            use objc2_app_kit::NSCursor;
+            async_assert!(NSCursor::currentCursor() == NSCursor::operationNotAllowedCursor())
+        });
+    step
+}
+
+pub fn assert_settings_search_focused(expected: bool) -> TestStep {
+    TestStep::new(&format!("Settings search focus should be {expected}")).add_assertion(
+        move |app, window_id| {
+            settings_view(app, window_id).read(app, |view, ctx| {
+                async_assert!(view.search_focused(ctx) == expected)
+            })
+        },
+    )
 }
 
 /// Types `query` into the settings search input, focusing it first.

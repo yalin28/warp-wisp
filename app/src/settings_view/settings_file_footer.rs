@@ -6,15 +6,15 @@
 //! * An inline yellow error alert (mirroring the workspace-level banner in
 //!   `Workspace::render_settings_error_banner`) when the settings file has an
 //!   error *and* the user has dismissed the workspace banner.
-//! * Otherwise, a plain bordered "Open settings file" button.
+//! * Otherwise, an "Open settings file" button.
 use pathfinder_color::ColorU;
 use warp_core::ui::color::coloru_with_opacity;
 use warp_core::ui::theme::Fill;
 use warpui::elements::{
     Border, Clipped, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, Element, Empty, Expanded, Flex, Highlight, Hoverable,
-    MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, ScrollbarWidth, Text,
-    Wrap,
+    MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, SavePosition,
+    ScrollbarWidth, Text, Wrap,
 };
 use warpui::fonts::{FamilyId, Properties, Weight};
 use warpui::platform::Cursor;
@@ -93,14 +93,28 @@ pub struct SettingsFooterMouseStates {
     pub alert_text_scroll_state: ClippedScrollStateHandle,
 }
 
-/// Renders the plain "Open settings file" button shown in the default state.
-///
-/// Visual spec (Figma `5655:62575`): 32px tall, full-width, 1px outlined,
-/// 4px rounded corners, `code-02` leading icon, semibold label.
 pub fn render_open_settings_file_button(
     appearance: &Appearance,
     mouse_state: MouseStateHandle,
 ) -> Box<dyn Element> {
+    let label = crate::localization::text_owned(if crate::warp_lite::is_active() {
+        "Open configuration file"
+    } else {
+        "Open settings file"
+    });
+    let button = outlined_file_button(appearance, mouse_state, label)
+        .on_click(|ctx, _, _| ctx.dispatch_typed_action(WorkspaceAction::OpenSettingsFile))
+        .finish();
+    SavePosition::new(button, "open_settings_file")
+        .for_single_frame()
+        .finish()
+}
+
+fn outlined_file_button(
+    appearance: &Appearance,
+    mouse_state: MouseStateHandle,
+    label: String,
+) -> Hoverable {
     let theme = appearance.theme();
     let text_fill = theme.nonactive_ui_text_color();
     let text_color = text_fill.into_solid();
@@ -113,17 +127,13 @@ pub fn render_open_settings_file_button(
             .with_height(FOOTER_ICON_SIZE)
             .finish();
 
-        let label = Text::new_inline(
-            crate::localization::text_owned("Open settings file"),
-            ui_font_family,
-            FOOTER_FONT_SIZE,
-        )
-        .with_color(text_color)
-        .with_style(Properties {
-            weight: Weight::Semibold,
-            ..Default::default()
-        })
-        .finish();
+        let label = Text::new_inline(label, ui_font_family, FOOTER_FONT_SIZE)
+            .with_color(text_color)
+            .with_style(Properties {
+                weight: Weight::Semibold,
+                ..Default::default()
+            })
+            .finish();
 
         // Use `MainAxisSize::Max` so the row (and its surrounding bordered
         // container) expands to fill the full sidebar width. The icon + text
@@ -151,8 +161,6 @@ pub fn render_open_settings_file_button(
             .finish()
     })
     .with_cursor(Cursor::PointingHand)
-    .on_click(|ctx, _, _| ctx.dispatch_typed_action(WorkspaceAction::OpenSettingsFile))
-    .finish()
 }
 
 /// Renders the inline yellow alert shown when the settings file has an error
@@ -296,6 +304,9 @@ pub fn render_footer(
 ) -> Box<dyn Element> {
     let inner: Box<dyn Element> = match kind {
         SettingsFooterKind::Hidden => return Empty::new().finish(),
+        SettingsFooterKind::OpenButton if crate::warp_lite::is_active() => {
+            return Empty::new().finish();
+        }
         SettingsFooterKind::OpenButton => render_open_settings_file_button(
             appearance,
             mouse_states.open_settings_file_button.clone(),
@@ -313,7 +324,11 @@ pub fn render_footer(
     };
 
     Container::new(inner)
-        .with_uniform_padding(FOOTER_PADDING)
+        .with_uniform_padding(if crate::warp_lite::is_active() {
+            10.
+        } else {
+            FOOTER_PADDING
+        })
         .finish()
 }
 

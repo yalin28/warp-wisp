@@ -8,6 +8,7 @@ use crate::appearance::Appearance;
 use crate::editor::{EditorView, Event, SingleLineEditorOptions, TextOptions};
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::TelemetryEvent;
+use crate::settings_view::settings_text_input;
 use crate::terminal::available_shells::{AvailableShell, AvailableShells};
 use crate::terminal::local_tty::shell::is_valid_path_or_command_for_supported_shell;
 use crate::terminal::session_settings::{SessionSettings, SessionSettingsChangedEvent};
@@ -206,7 +207,6 @@ impl View for StartupShellView {
     /// Renders controls to change the default shell for new sessions.
     fn render(&self, app: &warpui::AppContext) -> Box<dyn warpui::Element> {
         let appearance = Appearance::as_ref(app);
-        let ui_builder = appearance.ui_builder();
         let theme = appearance.theme();
 
         let mut row = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
@@ -222,8 +222,7 @@ impl View for StartupShellView {
             row.add_child(
                 Shrinkable::new(
                     1.,
-                    ui_builder
-                        .text_input(self.custom_path_editor.clone())
+                    settings_text_input(&self.custom_path_editor, appearance, app)
                         .with_style(UiComponentStyles {
                             border_color,
                             // Make sure the editor is the same height as the dropdown it's next to.

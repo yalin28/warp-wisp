@@ -17,6 +17,7 @@ use crate::appearance::Appearance;
 use crate::editor::{self, EditorView, SingleLineEditorOptions, TextOptions};
 use crate::settings_view::features_page::render_group;
 use crate::settings_view::settings_page::{LocalOnlyIconState, ToggleState, render_body_item};
+use crate::settings_view::settings_text_input;
 use crate::undo_close::UndoCloseSettings;
 use crate::undo_close::settings::UndoCloseEnabled;
 
@@ -111,7 +112,8 @@ impl UndoCloseView {
     }
 
     /// Renders the editor for the grace period duration.
-    fn render_grace_period_editor(&self, appearance: &Appearance) -> Box<dyn Element> {
+    fn render_grace_period_editor(&self, ctx: &AppContext) -> Box<dyn Element> {
+        let appearance = Appearance::as_ref(ctx);
         let theme = appearance.theme();
 
         let border_color = if self.is_grace_period_valid {
@@ -144,9 +146,7 @@ impl UndoCloseView {
                 .finish(),
             )
             .with_child(
-                appearance
-                    .ui_builder()
-                    .text_input(self.grace_period_editor.clone())
+                settings_text_input(&self.grace_period_editor, appearance, ctx)
                     .with_style(editor_style)
                     .build()
                     .finish(),
@@ -197,7 +197,7 @@ impl View for UndoCloseView {
 
         if enabled {
             column.add_child(render_group(
-                [self.render_grace_period_editor(appearance)],
+                [self.render_grace_period_editor(app)],
                 appearance,
             ));
         }

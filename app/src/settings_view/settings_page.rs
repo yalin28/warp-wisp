@@ -19,6 +19,7 @@ use warpui::elements::{
 };
 use warpui::fonts::{Properties, Weight};
 use warpui::platform::Cursor;
+use warpui::text_layout::ClipConfig;
 use warpui::ui_components::button::{Button, ButtonVariant};
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::units::Pixels;
@@ -119,30 +120,92 @@ impl SettingsPage {
         }
     }
 
+    fn render_lite_button(
+        &self,
+        appearance: &Appearance,
+        label: String,
+        selected: bool,
+    ) -> Hoverable {
+        let theme = appearance.theme();
+        let icon = match self.section {
+            SettingsSection::Appearance => Icon::PaintBrush,
+            SettingsSection::Features => Icon::Sliders,
+            SettingsSection::Keybindings => Icon::Command,
+            SettingsSection::Privacy => Icon::Gear,
+            SettingsSection::About => Icon::Info,
+        };
+        Hoverable::new(self.button_state_handle.clone(), |state| {
+            let tint = if selected || state.is_hovered() {
+                theme.active_ui_text_color()
+            } else {
+                theme.nonactive_ui_text_color()
+            };
+            let glyph = ConstrainedBox::new(icon.to_warpui_icon(tint).finish())
+                .with_width(18.)
+                .with_height(18.)
+                .finish();
+            let weight = if selected {
+                Weight::Semibold
+            } else {
+                Weight::Normal
+            };
+            let title = Text::new_inline(label, appearance.ui_font_family(), 13.)
+                .with_style(Properties::default().weight(weight))
+                .with_color(theme.font_color(theme.background()).into())
+                .with_clip(ClipConfig::ellipsis())
+                .finish();
+            let row = Flex::row()
+                .with_main_axis_size(MainAxisSize::Max)
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(10.)
+                .with_child(glyph)
+                .with_child(Expanded::new(1., title).finish());
+            let mut item = Container::new(row.finish())
+                .with_horizontal_padding(10.)
+                .with_vertical_padding(6.)
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)));
+            if state.is_clicked() {
+                item = item.with_background(internal_colors::fg_overlay_2(theme));
+            } else if selected {
+                item = item.with_background(internal_colors::fg_overlay_1(theme));
+            } else if state.is_hovered() {
+                item = item.with_background(theme.foreground().with_opacity(3));
+            }
+            item.finish()
+        })
+        .with_cursor(Cursor::PointingHand)
+    }
+
     pub fn render_page_button(
         &self,
         appearance: &Appearance,
         match_data: MatchData,
         clicked: bool,
     ) -> Hoverable {
-        let label = localization::text_owned(&self.section.to_string()) + &match_data.to_string();
+        let mut label = if crate::warp_lite::is_active() && self.section == SettingsSection::Privacy
+        {
+            localization::text_owned("General")
+        } else {
+            localization::text_owned(&self.section.to_string())
+        };
+        label.push_str(&match_data.to_string());
+        if crate::warp_lite::is_active() {
+            return self.render_lite_button(appearance, label, clicked);
+        }
+        let style = UiComponentStyles::default()
+            .set_border_width(0.)
+            .set_margin(Coords::default().left(NAV_ITEM_LEFT_MARGIN))
+            .set_padding(Coords::uniform(8.));
+        let variant = if clicked {
+            ButtonVariant::Accent
+        } else {
+            ButtonVariant::Text
+        };
         appearance
             .ui_builder()
-            .button(
-                if clicked {
-                    ButtonVariant::Accent
-                } else {
-                    ButtonVariant::Text
-                },
-                self.button_state_handle.clone(),
-            )
+            .button(variant, self.button_state_handle.clone())
             .with_text_label(label)
-            .with_style(
-                UiComponentStyles::default()
-                    .set_border_width(0.)
-                    .set_margin(Coords::default().left(NAV_ITEM_LEFT_MARGIN))
-                    .set_padding(Coords::uniform(8.)),
-            )
+            .with_style(style)
             .build()
     }
 }

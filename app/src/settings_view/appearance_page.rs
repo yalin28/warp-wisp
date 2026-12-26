@@ -13,7 +13,7 @@ use warpui::elements::{
     Align, Border, ChildView, Clipped, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DEFAULT_UI_LINE_HEIGHT_RATIO, Dismiss, Element, Empty, Fill, Flex, FormattedTextElement,
     Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius,
-    Shrinkable, Text, Wrap,
+    SavePosition, Shrinkable, Text, Wrap,
 };
 use warpui::fonts::{FamilyId, FontInfo, Weight};
 use warpui::keymap::{ContextPredicate, FixedBinding};
@@ -39,7 +39,7 @@ use super::settings_page::{
     ToggleState, build_reset_button, render_body_item, render_body_item_label,
     render_dropdown_item,
 };
-use super::{SettingsAction, SettingsSection, ToggleSettingActionPair, flags};
+use super::{SettingsAction, SettingsSection, ToggleSettingActionPair, flags, settings_text_input};
 use crate::appearance::{Appearance, AppearanceEvent};
 use crate::channel::{Channel, ChannelState};
 use crate::context_chips::ChipAvailability;
@@ -117,10 +117,14 @@ const MIN_NEW_WINDOW_ROWS_OR_COLS: u16 = 5;
 const MAX_NEW_WINDOW_ROWS_OR_COLS: u16 = 2000;
 
 fn default_font_label(is_ai_font: bool) -> String {
-    if is_ai_font {
-        format!("{} (default)", AIFontName::default_value())
+    let name = if is_ai_font {
+        AIFontName::default_value()
     } else {
-        format!("{} (default)", MonospaceFontName::default_value())
+        MonospaceFontName::default_value()
+    };
+    match localization::current_language() {
+        AppLanguage::SimplifiedChinese => format!("{name}（默认）"),
+        AppLanguage::English => format!("{name} (default)"),
     }
 }
 
@@ -503,7 +507,6 @@ pub enum AppearancePageAction {
     ToggleMatchNotebookToMonospaceFontSize,
     ToggleMatchAIToTerminalFontFamily,
     ToggleTabIndicators,
-    ToggleShowCodeReviewButton,
     TogglePreserveActiveTabColor,
     ToggleVerticalTabs,
     ToggleShowVerticalTabPanelInRestoredWindows,
@@ -566,7 +569,6 @@ pub struct AppearanceSettingsPageView {
     alt_screen_padding_editor: ViewHandle<EditorView>,
     color_picker_dot_states: Vec<Vec<MouseStateHandle>>,
     directory_tab_color_delete_buttons: Vec<ViewHandle<ActionButton>>,
-    header_toolbar_inline_editor: ViewHandle<HeaderToolbarInlineEditor>,
 
     /// The context chip renderers based on the most recently
     /// selected Warp prompt configuration.
@@ -691,7 +693,6 @@ impl TypedActionView for AppearanceSettingsPageView {
                 ctx.open_url(url);
             }
             ToggleTabIndicators => self.toggle_tab_indicators(ctx),
-            ToggleShowCodeReviewButton => self.toggle_show_code_review_button(ctx),
             TogglePreserveActiveTabColor => self.toggle_preserve_active_tab_color(ctx),
             ToggleVerticalTabs => self.toggle_vertical_tabs(ctx),
             ToggleShowVerticalTabPanelInRestoredWindows => {
@@ -799,6 +800,14 @@ impl TypedActionView for AppearanceSettingsPageView {
 }
 
 impl View for AppearanceSettingsPageView {
+    fn on_focus(&mut self, _: &warpui::FocusContext, ctx: &mut ViewContext<Self>) {
+        ctx.notify();
+    }
+
+    fn on_blur(&mut self, _: &warpui::BlurContext, ctx: &mut ViewContext<Self>) {
+        ctx.notify();
+    }
+
     fn ui_name() -> &'static str {
         "AppearanceSettingsPage"
     }
@@ -989,6 +998,7 @@ impl AppearanceSettingsPageView {
                 event,
                 crate::terminal::general_settings::GeneralSettingsChangedEvent::Language { .. }
             ) {
+                me.update_font_dropdown(ctx);
                 let language = *GeneralSettings::as_ref(ctx).language;
                 me.language_dropdown.update(ctx, |dropdown, ctx| {
                     dropdown
@@ -1354,8 +1364,6 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         let input_type = InputSettings::as_ref(ctx).input_type(ctx);
         let input_type_radio_state = RadioButtonStateHandle::default();
         input_type_radio_state.set_selected_idx(input_type as usize);
-        let header_toolbar_inline_editor =
-            ctx.add_typed_action_view(HeaderToolbarInlineEditor::new);
 
         AppearanceSettingsPageView {
             page: Self::build_page(ctx),
@@ -1395,7 +1403,6 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
                 })
                 .collect(),
             directory_tab_color_delete_buttons: build_directory_delete_buttons(ctx),
-            header_toolbar_inline_editor,
             alt_screen_padding_editor,
             context_chips,
             ps1_grid_info: None,
@@ -1487,7 +1494,14 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             tools_panel_widgets.push(Box::new(ToolsPanelWarpDriveWidget::default()));
         }
         if !tools_panel_widgets.is_empty() {
-            categories.push(Category::new("Tools panel", tools_panel_widgets));
+            categories.push(Category::new(
+                if crate::warp_lite::is_active() {
+                    "Directory sidebar"
+                } else {
+                    "Tools panel"
+                },
+                tools_panel_widgets,
+            ));
         }
 
         // Create the Input category with all widgets
@@ -1576,16 +1590,18 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             tab_settings_widgets.push(Box::new(
                 ShowVerticalTabPanelInRestoredWindowsWidget::default(),
             ));
-            tab_settings_widgets.push(Box::new(
-                HideTitleBarSearchBarInVerticalTabsWidget::default(),
-            ));
             if !crate::warp_lite::is_active() {
+                tab_settings_widgets.push(Box::new(
+                    HideTitleBarSearchBarInVerticalTabsWidget::default(),
+                ));
                 tab_settings_widgets.push(Box::new(
                     UseLatestUserPromptAsConversationTitleInTabNamesWidget::default(),
                 ));
-            }
-            if FeatureFlag::ConfigurableToolbar.is_enabled() {
-                tab_settings_widgets.push(Box::new(EditToolbarWidget));
+                if FeatureFlag::ConfigurableToolbar.is_enabled() {
+                    tab_settings_widgets.push(Box::new(EditToolbarWidget(
+                        ctx.add_typed_action_view(HeaderToolbarInlineEditor::new),
+                    )));
+                }
             }
         }
 
@@ -2520,19 +2536,6 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         );
     }
 
-    fn toggle_show_code_review_button(&mut self, ctx: &mut ViewContext<Self>) {
-        let tab_settings = TabSettings::handle(ctx);
-        let new_value = !*tab_settings.as_ref(ctx).show_code_review_button.value();
-
-        ctx.update_model(&tab_settings, move |tab_settings, ctx| {
-            report_if_error!(
-                tab_settings
-                    .show_code_review_button
-                    .set_value(new_value, ctx)
-            );
-        });
-    }
-
     fn toggle_preserve_active_tab_color(&mut self, ctx: &mut ViewContext<Self>) {
         let tab_settings = TabSettings::handle(ctx);
         let new_value = !*tab_settings.as_ref(ctx).preserve_active_tab_color.value();
@@ -2862,7 +2865,11 @@ impl SettingsWidget for LanguageWidget {
         render_dropdown_item(
             appearance,
             "Language",
-            Some("Choose the language used by Warp's interface."),
+            Some(if crate::warp_lite::is_active() {
+                "Choose the language used by Warp Lite's interface."
+            } else {
+                "Choose the language used by Warp's interface."
+            }),
             None,
             LocalOnlyIconState::for_setting(
                 Language::storage_key(),
@@ -3143,7 +3150,12 @@ impl SettingsWidget for CustomAppIconWidget {
         );
 
         let show_dock_icon_toggle = render_body_item::<AppearancePageAction>(
-            "Show Warp in Dock".into(),
+            if crate::warp_lite::is_active() {
+                "Show Warp Lite in Dock"
+            } else {
+                "Show Warp in Dock"
+            }
+            .into(),
             None,
             LocalOnlyIconState::for_setting(
                 ShowDockIconState::storage_key(),
@@ -3183,7 +3195,7 @@ impl SettingsWidget for CustomAppIconWidget {
                     appearance
                         .ui_builder()
                         .wrappable_text(
-                            "You may need to restart Warp for MacOS to apply the preferred icon style.",
+                            localization::text_owned("You may need to restart Warp for MacOS to apply the preferred icon style."),
                             true,
                         )
                         .with_style(UiComponentStyles {
@@ -3270,9 +3282,7 @@ impl SettingsWidget for CustomWindowSizeWidget {
                     ToggleState::Enabled,
                     appearance,
                     Dismiss::new(
-                        appearance
-                            .ui_builder()
-                            .text_input(view.new_window_columns_editor.clone())
+                        settings_text_input(&view.new_window_columns_editor, appearance, app)
                             .with_style(UiComponentStyles {
                                 width: Some(60.),
                                 padding: Some(Coords {
@@ -3306,9 +3316,7 @@ impl SettingsWidget for CustomWindowSizeWidget {
                     ToggleState::Enabled,
                     appearance,
                     Dismiss::new(
-                        appearance
-                            .ui_builder()
-                            .text_input(view.new_window_rows_editor.clone())
+                        settings_text_input(&view.new_window_rows_editor, appearance, app)
                             .with_style(UiComponentStyles {
                                 width: Some(60.),
                                 padding: Some(Coords {
@@ -3611,7 +3619,7 @@ impl SettingsWidget for ToolsPanelStateScopeWidget {
     type View = AppearanceSettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "left tools panel open closed across tabs 工具面板 跨标签"
+        "left tools panel open closed across tabs 目录侧栏 工具面板 跨标签"
     }
 
     fn render(
@@ -3624,7 +3632,12 @@ impl SettingsWidget for ToolsPanelStateScopeWidget {
         let is_enabled = *window_settings.left_panel_visibility_across_tabs;
 
         render_body_item::<AppearancePageAction>(
-            "Tools panel visibility is consistent across tabs".to_string(),
+            if crate::warp_lite::is_active() {
+                "Keep the directory sidebar consistent across tabs"
+            } else {
+                "Tools panel visibility is consistent across tabs"
+            }
+            .to_string(),
             None,
             LocalOnlyIconState::for_setting(
                 LeftPanelVisibilityAcrossTabs::storage_key(),
@@ -3661,7 +3674,7 @@ impl SettingsWidget for ToolsPanelProjectExplorerWidget {
     type View = AppearanceSettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "tools panel tabs file explorer project explorer file tree left panel visibility 文件树 项目资源管理器 工具面板"
+        "tools panel tabs file explorer project explorer file tree left panel visibility 文件树 项目资源管理器 目录侧栏 工具面板"
     }
 
     fn render(
@@ -3687,7 +3700,14 @@ impl SettingsWidget for ToolsPanelProjectExplorerWidget {
                     );
                 })
                 .finish(),
-            Some("Show the project explorer / file tree tab in the tools panel.".to_string()),
+            Some(
+                if crate::warp_lite::is_active() {
+                    "Show the file tree in the directory sidebar."
+                } else {
+                    "Show the project explorer / file tree tab in the tools panel."
+                }
+                .to_string(),
+            ),
         )
     }
 }
@@ -3741,7 +3761,7 @@ impl SettingsWidget for ToolsPanelGlobalSearchWidget {
     type View = AppearanceSettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "tools panel tabs global file search left panel visibility 全局搜索 工具面板"
+        "tools panel tabs global file search left panel visibility 全局搜索 目录侧栏 工具面板"
     }
 
     fn render(
@@ -3766,7 +3786,14 @@ impl SettingsWidget for ToolsPanelGlobalSearchWidget {
                         .dispatch_typed_action(AppearancePageAction::ToggleToolsPanelGlobalSearch);
                 })
                 .finish(),
-            Some("Show the global file search tab in the tools panel.".to_string()),
+            Some(
+                if crate::warp_lite::is_active() {
+                    "Show global search in the directory sidebar."
+                } else {
+                    "Show the global file search tab in the tools panel."
+                }
+                .to_string(),
+            ),
         )
     }
 }
@@ -3840,8 +3867,12 @@ impl SettingsWidget for InputTypeWidget {
             .radio_buttons(
                 self.radio_buttons_states.clone(),
                 vec![
-                    RadioButtonItem::text("Warp"),
-                    RadioButtonItem::text("Shell (PS1)"),
+                    RadioButtonItem::text(if crate::warp_lite::is_active() {
+                        "Warp Lite"
+                    } else {
+                        "Warp"
+                    }),
+                    RadioButtonItem::text(localization::text_owned("Shell (PS1)")),
                 ],
                 view.input_type_radio_state.clone(),
                 Some(input_type as usize),
@@ -4302,6 +4333,7 @@ impl TerminalFontWidget {
         view: &AppearanceSettingsPageView,
         appearance: &Appearance,
         row: &mut Flex,
+        app: &AppContext,
     ) {
         let mut line_height = Flex::column();
         line_height.add_child(
@@ -4322,9 +4354,7 @@ impl TerminalFontWidget {
         line_height.add_child(
             Container::new(
                 Dismiss::new(
-                    appearance
-                        .ui_builder()
-                        .text_input(view.line_height_editor.clone())
+                    settings_text_input(&view.line_height_editor, appearance, app)
                         .with_style(UiComponentStyles {
                             width: Some(LINE_HEIGHT_INPUT_BOX_WIDTH),
                             padding: Some(Coords {
@@ -4504,29 +4534,30 @@ impl SettingsWidget for TerminalFontWidget {
                 .build()
                 .finish(),
         );
+        let font_size_input = settings_text_input(&view.font_size_editor, appearance, app)
+            .with_style(UiComponentStyles {
+                width: Some(FONT_SIZE_INPUT_BOX_WIDTH),
+                padding: Some(Coords {
+                    top: 7.,
+                    bottom: 7.,
+                    left: 12.,
+                    right: 12.,
+                }),
+                margin: Some(Coords {
+                    top: 2.,
+                    left: 2.,
+                    ..Default::default()
+                }),
+                background: Some(appearance.theme().surface_2().into()),
+                ..Default::default()
+            })
+            .build()
+            .finish();
         font_size.add_child(
             Container::new(
                 Dismiss::new(
-                    appearance
-                        .ui_builder()
-                        .text_input(view.font_size_editor.clone())
-                        .with_style(UiComponentStyles {
-                            width: Some(FONT_SIZE_INPUT_BOX_WIDTH),
-                            padding: Some(Coords {
-                                top: 7.,
-                                bottom: 7.,
-                                left: 12.,
-                                right: 12.,
-                            }),
-                            margin: Some(Coords {
-                                top: 2.,
-                                left: 2.,
-                                ..Default::default()
-                            }),
-                            background: Some(appearance.theme().surface_2().into()),
-                            ..Default::default()
-                        })
-                        .build()
+                    SavePosition::new(font_size_input, "settings_font_size")
+                        .for_single_frame()
                         .finish(),
                 )
                 .on_dismiss(|ctx, _app| {
@@ -4543,7 +4574,7 @@ impl SettingsWidget for TerminalFontWidget {
                 .finish(),
         );
 
-        self.render_line_height_editor(view, appearance, &mut terminal_font_row);
+        self.render_line_height_editor(view, appearance, &mut terminal_font_row, app);
         terminal_font_row.finish()
     }
 }
@@ -4611,9 +4642,7 @@ impl SettingsWidget for NotebookFontSizeWidget {
                 .with_child(
                     Container::new(
                         Dismiss::new(
-                            appearance
-                                .ui_builder()
-                                .text_input(view.notebook_font_size_editor.clone())
+                            settings_text_input(&view.notebook_font_size_editor, appearance, app)
                                 .with_style(UiComponentStyles {
                                     width: Some(NOTEBOOK_FONT_SIZE_INPUT_BOX_WIDTH),
                                     padding: Some(Coords {
@@ -5212,8 +5241,7 @@ impl SettingsWidget for UseLatestUserPromptAsConversationTitleInTabNamesWidget {
     }
 }
 
-#[derive(Default)]
-struct EditToolbarWidget;
+struct EditToolbarWidget(ViewHandle<HeaderToolbarInlineEditor>);
 
 impl SettingsWidget for EditToolbarWidget {
     type View = AppearanceSettingsPageView;
@@ -5224,7 +5252,7 @@ impl SettingsWidget for EditToolbarWidget {
 
     fn render(
         &self,
-        view: &Self::View,
+        _view: &Self::View,
         appearance: &Appearance,
         _app: &AppContext,
     ) -> Box<dyn Element> {
@@ -5236,7 +5264,7 @@ impl SettingsWidget for EditToolbarWidget {
             ToggleState::Enabled,
             appearance,
         );
-        let editor = Container::new(ChildView::new(&view.header_toolbar_inline_editor).finish())
+        let editor = Container::new(ChildView::new(&self.0).finish())
             .with_padding_bottom(HEADER_PADDING)
             .finish();
 
@@ -5597,9 +5625,7 @@ impl SettingsWidget for AltScreenPaddingWidget {
                     .finish(),
                 )
                 .with_child(
-                    appearance
-                        .ui_builder()
-                        .text_input(view.alt_screen_padding_editor.clone())
+                    settings_text_input(&view.alt_screen_padding_editor, appearance, app)
                         .with_style(editor_style)
                         .build()
                         .finish(),

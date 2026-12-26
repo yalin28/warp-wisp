@@ -25,9 +25,11 @@ use warpui::elements::{
 };
 use warpui::fonts::{Properties, Weight};
 use warpui::keymap::{ContextPredicate, EnabledPredicate, FixedBinding};
+use warpui::ui_components::components::{UiComponent, UiComponentStyles};
+use warpui::ui_components::text_input::TextInput;
 use warpui::{
-    Action, AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView,
-    UpdateView as _, View, ViewContext, ViewHandle, id,
+    Action, AppContext, BlurContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity,
+    TypedActionView, UpdateView as _, View, ViewContext, ViewHandle, id,
 };
 
 use crate::GlobalResourceHandlesProvider;
@@ -85,12 +87,22 @@ const SIDEBAR_WIDTH_DEFAULT: f32 = 200.;
 /// with the designed 24px indent and 8px internal padding.
 const SIDEBAR_WIDTH_WITH_FOOTER: f32 = 248.;
 
+fn search_placeholder() -> String {
+    crate::localization::text_owned(if crate::warp_lite::is_active() {
+        "Search Settings"
+    } else {
+        "Search"
+    })
+}
+
 /// Returns the sidebar width, widened only when the settings-file footer
 /// is enabled. This keeps the wider layout gated with the footer itself so
 /// Preview/Stable users don't see an unexplained 48px width bump before
 /// the feature ships.
 fn sidebar_width() -> f32 {
-    if FeatureFlag::SettingsFile.is_enabled() {
+    if crate::warp_lite::is_active() {
+        216.
+    } else if FeatureFlag::SettingsFile.is_enabled() {
         SIDEBAR_WIDTH_WITH_FOOTER
     } else {
         SIDEBAR_WIDTH_DEFAULT
@@ -104,6 +116,32 @@ const POSITION_ID: &str = "settings_pane";
 
 /// Saved-position id for the settings search input.
 pub const SEARCH_EDITOR_POSITION_ID: &str = "settings_search_editor";
+
+fn input_border(appearance: &Appearance, focused: bool) -> Fill {
+    let theme = appearance.theme();
+    if focused {
+        theme.accent().into()
+    } else {
+        theme.foreground().with_opacity(18).into()
+    }
+}
+
+fn settings_text_input(
+    editor: &ViewHandle<EditorView>,
+    appearance: &Appearance,
+    ctx: &AppContext,
+) -> TextInput<EditorView> {
+    let input = appearance.ui_builder().text_input(editor.clone());
+    if !crate::warp_lite::is_active() {
+        return input;
+    }
+    input.with_style(
+        UiComponentStyles::default()
+            .set_border_color(input_border(appearance, editor.is_focused(ctx)))
+            .set_border_width(1.)
+            .set_border_radius(CornerRadius::with_all(Radius::Pixels(6.))),
+    )
+}
 
 /// Saved-position id for a top-level sidebar row.
 ///
@@ -174,6 +212,14 @@ impl Display for SettingsSection {
 }
 
 impl SettingsSection {
+    pub(crate) fn navigation_target(self) -> Self {
+        if crate::warp_lite::is_active() && self == Self::About {
+            Self::Privacy
+        } else {
+            self
+        }
+    }
+
     /// Stable identifier for this section, used everywhere the section leaves
     /// the process: the SQLite session-restore key and the
     /// `surface.settings.open --page` warpctrl vocabulary.
@@ -312,8 +358,6 @@ pub mod flags {
     pub const SMART_SELECT_FLAG: &str = "Smart_Select_Enabled";
     pub const ACTIVATION_HOTKEY_FLAG: &str = "Activation_Hotkey_Enabled";
     pub const TAB_INDICATORS_FLAG: &str = "Tab_Indicators_Enabled";
-    pub const SHOW_CODE_REVIEW_BUTTON_FLAG: &str = "Show_Code_Review_Button_Enabled";
-    pub const SHOW_CODE_REVIEW_DIFF_STATS_FLAG: &str = "Show_Code_Review_Diff_Stats_Enabled";
     pub const AUTO_OPEN_CODE_REVIEW_PANE_FLAG: &str = "Auto_Open_Code_Review_Pane_Enabled";
     pub const USE_VERTICAL_TABS_FLAG: &str = "Use_Vertical_Tabs";
     pub const PRESERVE_ACTIVE_TAB_COLOR_FLAG: &str = "Preserve_Active_Tab_Color";
@@ -322,7 +366,6 @@ pub mod flags {
     pub const USE_LATEST_USER_PROMPT_AS_CONVERSATION_TITLE_IN_TAB_NAMES_FLAG: &str =
         "Use_Latest_User_Prompt_As_Conversation_Title_In_Tab_Names";
     pub const ALT_SCREEN_PADDING_FLAG: &str = "Alt_Screen_Padding";
-    pub const SESSION_CONFIG_TAB_CONFIG_CHIP_OPEN: &str = "Session_Config_Tab_Config_Chip_Open";
     pub const FEATURE_INTRO_MODAL_OPEN: &str = "Feature_Intro_Modal_Open";
     pub const FOCUS_PANES_ON_HOVER_CONTEXT_FLAG: &str = "Focus_Panes_On_Hover";
     pub const HIDE_WORKSPACE_DECORATIONS_CONTEXT_FLAG: &str = "Hide_Workspace_Decorations";
@@ -743,6 +786,7 @@ pub enum SettingsAction {
     Close,
     OpenContextMenu(Vector2F),
     FocusSelf,
+    BlurInput,
     Up,
     Down,
     /// For internal, debug-related settings which don't appear in the UI.
@@ -855,13 +899,9 @@ impl SettingsView {
             me.handle_features_page_event(event, ctx);
         });
 
-        // About page
-        let about_page_handle = ctx.add_view(AboutPageView::new);
-
         // Keybindings page
         let keybindings_handle = ctx.add_typed_action_view(KeybindingsView::new);
 
-        // Render the privacy page only if telemetry opt-out is enabled.
         let privacy_page_handle = ctx.add_typed_action_view(PrivacyPageView::new);
         ctx.subscribe_to_view(&privacy_page_handle, |me, _, event, ctx| {
             me.handle_privacy_page_event(event, ctx);
@@ -872,6 +912,7 @@ impl SettingsView {
             let options = SingleLineEditorOptions {
                 text: TextOptions {
                     font_family_override: Some(font_family),
+                    font_size_override: crate::warp_lite::is_active().then_some(13.),
                     ..Default::default()
                 },
                 // We want "up" and "down" to cycle settings pages.
@@ -880,7 +921,7 @@ impl SettingsView {
                 ..Default::default()
             };
             let mut editor = EditorView::single_line(options, ctx);
-            editor.set_placeholder_text(crate::localization::text_owned("Search"), ctx);
+            editor.set_placeholder_text(search_placeholder(), ctx);
             editor
         });
 
@@ -896,7 +937,7 @@ impl SettingsView {
                         pane.set_title(crate::localization::text_owned("Settings"), ctx);
                     });
                     me.search_editor.update(ctx, |editor, ctx| {
-                        editor.set_placeholder_text(crate::localization::text_owned("Search"), ctx);
+                        editor.set_placeholder_text(search_placeholder(), ctx);
                     });
                     ctx.notify();
                 }
@@ -916,22 +957,13 @@ impl SettingsView {
             SettingsPage::new(appearance_page_handle),
             SettingsPage::new(features_page_handle),
             SettingsPage::new(keybindings_handle),
-        ];
-
-        settings_pages.extend(vec![
             SettingsPage::new(privacy_page_handle),
-            SettingsPage::new(about_page_handle),
-        ]);
-
-        let nav_items = vec![
-            SettingsSection::Appearance,
-            SettingsSection::Features,
-            SettingsSection::Keybindings,
-            SettingsSection::Privacy,
-            SettingsSection::About,
         ];
-
-        let initial_page = page.unwrap_or_default();
+        if !crate::warp_lite::is_active() {
+            settings_pages.push(SettingsPage::new(ctx.add_view(AboutPageView::new)));
+        }
+        let nav_items = settings_pages.iter().map(|page| page.section).collect();
+        let initial_page = page.unwrap_or_default().navigation_target();
 
         Self {
             pages_filter: settings_pages
@@ -978,7 +1010,7 @@ impl SettingsView {
     }
 
     pub fn focus(&mut self, ctx: &mut ViewContext<Self>) {
-        ctx.focus(&self.search_editor);
+        self.focus_contents(ctx);
         ctx.emit(SettingsViewEvent::Pane(PaneEvent::FocusSelf));
     }
 
@@ -1225,7 +1257,7 @@ impl SettingsView {
         allow_steal_focus: bool,
         ctx: &mut ViewContext<Self>,
     ) {
-        // Every nav target owns its backing page. Check it exists.
+        let section = section.navigation_target();
         if self.settings_page(section).is_none() {
             return;
         }
@@ -1428,43 +1460,56 @@ impl SettingsView {
         }
     }
 
-    fn render_search_editor(&self, appearance: &Appearance) -> Box<dyn Element> {
-        SavePosition::new(
-            Container::new(
-                Flex::row()
-                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                    .with_child(
-                        Container::new(
-                            ConstrainedBox::new(
-                                icons::Icon::SearchSmall
-                                    .to_warpui_icon(appearance.theme().active_ui_text_color())
-                                    .finish(),
-                            )
+    fn render_search_editor(&self, appearance: &Appearance, ctx: &AppContext) -> Box<dyn Element> {
+        let lite = crate::warp_lite::is_active();
+        let theme = appearance.theme();
+        let tint = if lite {
+            theme.nonactive_ui_text_color()
+        } else {
+            theme.active_ui_text_color()
+        };
+        let field = Container::new(
+            Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_child(
+                    Container::new(
+                        ConstrainedBox::new(icons::Icon::SearchSmall.to_warpui_icon(tint).finish())
                             .with_width(16.)
                             .with_height(16.)
                             .finish(),
-                        )
-                        .with_uniform_margin(4.)
-                        .with_margin_right(12.)
-                        .finish(),
                     )
-                    .with_child(
-                        Shrinkable::new(
-                            1.,
-                            Clipped::new(ChildView::new(&self.search_editor).finish()).finish(),
-                        )
-                        .finish(),
+                    .with_uniform_margin(if lite { 0. } else { 4. })
+                    .with_margin_right(if lite { 7. } else { 12. })
+                    .finish(),
+                )
+                .with_child(
+                    Shrinkable::new(
+                        1.,
+                        Clipped::new(ChildView::new(&self.search_editor).finish()).finish(),
                     )
                     .finish(),
-            )
-            .with_margin_left(16.)
-            .with_margin_right(16.)
-            .with_margin_bottom(8.)
-            .finish(),
-            SEARCH_EDITOR_POSITION_ID,
-        )
-        .for_single_frame()
-        .finish()
+                )
+                .finish(),
+        );
+        let field = if lite {
+            let focus_ring = if self.search_editor.is_focused(ctx) {
+                theme.accent().with_opacity(35)
+            } else {
+                theme.foreground().with_opacity(0)
+            };
+            field
+                .with_horizontal_padding(9.)
+                .with_vertical_padding(5.)
+                .with_border(Border::all(1.).with_border_fill(focus_ring))
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(16.)))
+                .with_background(theme.foreground().with_opacity(7))
+                .with_margin_bottom(16.)
+        } else {
+            field.with_horizontal_margin(16.).with_margin_bottom(8.)
+        };
+        SavePosition::new(field.finish(), SEARCH_EDITOR_POSITION_ID)
+            .for_single_frame()
+            .finish()
     }
 
     fn render_search_zero_state(&self, appearance: &Appearance) -> Box<dyn Element> {
@@ -1515,6 +1560,10 @@ impl SettingsView {
             .collect()
     }
 
+    pub(crate) fn search_focused(&self, app: &AppContext) -> bool {
+        self.search_editor.is_focused(app)
+    }
+
     pub fn search_query(&self, app: &AppContext) -> String {
         self.search_editor.as_ref(app).buffer_text(app)
     }
@@ -1527,6 +1576,18 @@ impl Entity for SettingsView {
 impl View for SettingsView {
     fn ui_name() -> &'static str {
         "SettingsViewInTab"
+    }
+
+    fn on_focus(&mut self, focus: &FocusContext, ctx: &mut ViewContext<Self>) {
+        if matches!(focus, FocusContext::DescendentFocused(id) if *id == self.search_editor.id()) {
+            ctx.notify();
+        }
+    }
+
+    fn on_blur(&mut self, blur: &BlurContext, ctx: &mut ViewContext<Self>) {
+        if matches!(blur, BlurContext::DescendentBlurred(id) if *id == self.search_editor.id()) {
+            ctx.notify();
+        }
     }
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
@@ -1549,27 +1610,29 @@ impl View for SettingsView {
 
         let mut buttons = Flex::column()
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-            .with_child(self.render_search_editor(appearance));
+            .with_child(self.render_search_editor(appearance, app));
 
+        let lite = crate::warp_lite::is_active();
         for &section in &self.nav_items {
             if let Some((page, match_data)) =
                 settings_pages.iter().find(|(p, _)| p.section == section)
             {
                 let page_active = section == self.current_settings_page;
-                buttons.add_child(
-                    SavePosition::new(
-                        page.render_page_button(appearance, *match_data, page_active)
-                            .on_click(move |ctx, _, _| {
-                                ctx.dispatch_typed_action(SettingsAction::SelectAndRefresh(
-                                    section,
-                                ));
-                            })
-                            .finish(),
-                        &nav_page_position_id(section),
-                    )
-                    .for_single_frame()
-                    .finish(),
-                );
+                let button = SavePosition::new(
+                    page.render_page_button(appearance, *match_data, page_active)
+                        .on_click(move |ctx, _, _| {
+                            ctx.dispatch_typed_action(SettingsAction::SelectAndRefresh(section));
+                        })
+                        .finish(),
+                    &nav_page_position_id(section),
+                )
+                .for_single_frame()
+                .finish();
+                if lite {
+                    buttons.add_child(Container::new(button).with_margin_top(2.).finish());
+                } else {
+                    buttons.add_child(button);
+                }
             }
         }
         // Footer: "Open settings file" button, or an inline error alert if
@@ -1589,10 +1652,17 @@ impl View for SettingsView {
             &self.footer_mouse_states,
         );
 
+        let buttons = if lite {
+            Container::new(buttons.finish())
+                .with_padding_left(10.)
+                .finish()
+        } else {
+            buttons.finish()
+        };
         let scrollable = Container::new(
             ClippedScrollable::vertical(
                 self.clipped_scroll_state.clone(),
-                buttons.finish(),
+                buttons,
                 ScrollbarWidth::Auto,
                 theme.nonactive_ui_detail().into(),
                 theme.active_ui_detail().into(),
@@ -1623,6 +1693,17 @@ impl View for SettingsView {
             .with_child(Shrinkable::new(1., page).finish())
             .finish();
 
+        let row = if lite {
+            // Editors consume their own mouse down. Only unfocus on clicks in the surrounding space.
+            EventHandler::new(row)
+                .on_left_mouse_down(|ctx, _, _| {
+                    ctx.dispatch_typed_action(SettingsAction::BlurInput);
+                    DispatchEventResult::PropagateToParent
+                })
+                .finish()
+        } else {
+            row
+        };
         let mut stack = Stack::new().with_child(
             EventHandler::new(
                 EventHandler::new(row)
@@ -1680,6 +1761,9 @@ impl TypedActionView for SettingsView {
     fn handle_action(&mut self, action: &SettingsAction, ctx: &mut ViewContext<Self>) {
         match action {
             SettingsAction::SelectAndRefresh(section) => {
+                if crate::warp_lite::is_active() {
+                    ctx.focus_self();
+                }
                 self.set_and_refresh_current_page_internal(*section, false, true, ctx);
             }
             SettingsAction::AppearancePageToggle(appearance_action) => {
@@ -1733,6 +1817,7 @@ impl TypedActionView for SettingsView {
                 ctx.notify();
             }
             SettingsAction::FocusSelf => ctx.emit(SettingsViewEvent::Pane(PaneEvent::FocusSelf)),
+            SettingsAction::BlurInput => ctx.focus_self(),
             SettingsAction::Up => self.key_up(ctx),
             SettingsAction::Down => self.key_down(ctx),
             SettingsAction::Debug(action) => self.debug_settings_action(action, ctx),
@@ -1758,7 +1843,13 @@ impl BackingView for SettingsView {
     }
 
     fn focus_contents(&mut self, ctx: &mut warpui::ViewContext<Self>) {
-        ctx.focus(&self.search_editor)
+        if crate::warp_lite::is_active() {
+            if !ctx.is_self_or_child_focused() {
+                ctx.focus_self();
+            }
+        } else {
+            ctx.focus(&self.search_editor);
+        }
     }
 
     fn render_header_content(

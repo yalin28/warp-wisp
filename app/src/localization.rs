@@ -431,7 +431,7 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         }
         "Default (no color)" => "默认（无颜色）",
 
-        "General" => "常规",
+        "General" => "通用",
         "Session" => "会话",
         "Keys" => "按键",
         "Text Editing" => "文本编辑",

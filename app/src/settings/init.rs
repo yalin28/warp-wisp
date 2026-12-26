@@ -326,6 +326,21 @@ pub fn init_private_user_preferences() -> settings::PrivatePreferences {
     settings::PrivatePreferences::new(init_platform_native_preferences())
 }
 
+#[cfg(feature = "local_fs")]
+pub(crate) fn ensure_settings_file(path: &Path) -> std::io::Result<()> {
+    if path.is_file() {
+        return Ok(());
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    match std::fs::File::create_new(path) {
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && path.is_file() => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 /// Initializes the public UserPreferences provider.
 ///
 /// When the `SettingsFile` feature flag is enabled, public settings are stored
