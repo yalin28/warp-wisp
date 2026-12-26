@@ -9,6 +9,7 @@ use warpui::ui_components::components::{UiComponent, UiComponentStyles};
 use warpui::{AppContext, Element, SingletonEntity};
 
 use crate::appearance::Appearance;
+use crate::localization::text_owned;
 use crate::tab_configs::TabConfig;
 use crate::terminal::available_shells::AvailableShell;
 use crate::workspace::WorkspaceAction;
@@ -101,7 +102,7 @@ pub(crate) fn render_action_sidecar(
         let make_default_button = appearance
             .ui_builder()
             .button(ButtonVariant::Outlined, mouse_states.make_default.clone())
-            .with_centered_text_label("Make default".into())
+            .with_centered_text_label(text_owned("Make default"))
             .with_style(button_style)
             .build()
             .with_cursor(Cursor::PointingHand)
@@ -126,7 +127,7 @@ pub(crate) fn render_action_sidecar(
         let edit_button = appearance
             .ui_builder()
             .button(ButtonVariant::Outlined, mouse_states.edit_config.clone())
-            .with_centered_text_label("Edit config".into())
+            .with_centered_text_label(text_owned("Edit config"))
             .with_style(button_style)
             .build()
             .with_cursor(Cursor::PointingHand)
@@ -157,7 +158,7 @@ pub(crate) fn render_action_sidecar(
         let remove_button = appearance
             .ui_builder()
             .button(ButtonVariant::Outlined, mouse_states.remove_config.clone())
-            .with_centered_text_label("Remove".into())
+            .with_centered_text_label(text_owned("Remove"))
             .with_style(remove_style)
             .with_hovered_styles(UiComponentStyles {
                 border_color: Some(theme.accent().into()),

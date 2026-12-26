@@ -28,6 +28,7 @@ use warp_core::ui::theme::color::internal_colors;
 use crate::ai::persisted_workspace::PersistedWorkspace;
 use crate::appearance::Appearance;
 use crate::editor::{EditorView, Event as EditorEvent, SingleLineEditorOptions};
+use crate::localization::text_owned;
 use crate::modal::ModalAction;
 use crate::tab_configs::branch_picker::BranchPicker;
 use crate::tab_configs::repo_picker::{RepoPicker, RepoPickerEvent};
@@ -284,7 +285,7 @@ impl NewWorktreeModal {
         let theme = appearance.theme();
         Container::new(
             Text::new_inline(
-                text.to_string(),
+                text_owned(text),
                 appearance.ui_font_family(),
                 appearance.ui_font_size(),
             )
@@ -324,7 +325,7 @@ impl View for NewWorktreeModal {
         // ── Header (custom — Modal wrapper has no title) ────────────────
         let header = {
             let title = Text::new_inline(
-                "New worktree".to_string(),
+                text_owned("New worktree"),
                 appearance.ui_font_family(),
                 HEADER_TITLE_FONT_SIZE,
             )
@@ -463,7 +464,7 @@ impl View for NewWorktreeModal {
             .with_child(checkbox_element)
             .with_child(
                 Text::new_inline(
-                    "Autogenerate worktree branch name".to_string(),
+                    text_owned("Autogenerate worktree branch name"),
                     appearance.ui_font_family(),
                     appearance.ui_font_size(),
                 )
@@ -494,7 +495,7 @@ impl View for NewWorktreeModal {
                 body.add_child(
                     Container::new(
                         Text::new_inline(
-                            INVALID_BRANCH_NAME_ERROR.to_string(),
+                            text_owned(INVALID_BRANCH_NAME_ERROR),
                             appearance.ui_font_family(),
                             ERROR_FONT_SIZE,
                         )
@@ -539,7 +540,7 @@ impl View for NewWorktreeModal {
         let cancel_button = appearance
             .ui_builder()
             .button(ButtonVariant::Text, self.cancel_button_mouse_state.clone())
-            .with_text_label("Cancel".to_string())
+            .with_text_label(text_owned("Cancel"))
             .with_style(text_button_base)
             .with_style(UiComponentStyles {
                 font_color: Some(main_text.into()),
@@ -561,7 +562,7 @@ impl View for NewWorktreeModal {
             let mut builder = appearance
                 .ui_builder()
                 .button(ButtonVariant::Text, self.open_button_mouse_state.clone())
-                .with_text_label("Open".to_string())
+                .with_text_label(text_owned("Open"))
                 .with_style(text_button_base)
                 .with_style(UiComponentStyles {
                     font_color: Some(font_color.into()),

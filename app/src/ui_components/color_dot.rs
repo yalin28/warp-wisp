@@ -51,7 +51,7 @@ pub(crate) fn render_color_dot(
             let tooltip_element = TooltipComponent.render(
                 appearance,
                 TooltipParams {
-                    label: tooltip_text.clone().into(),
+                    label: crate::localization::text_owned(&tooltip_text).into(),
                     options: ComponentOptions::default(appearance),
                 },
             );

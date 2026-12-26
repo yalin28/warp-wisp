@@ -25,6 +25,7 @@ use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
 };
 use crate::launch_configs::launch_config::LaunchConfig;
+use crate::localization::{AppLanguage, current_language, launch_config_description, text_owned};
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::TelemetryEvent;
 use crate::user_config::launch_configs_dir;
@@ -339,7 +340,7 @@ impl LaunchConfigSaveModal {
     ) -> Box<dyn Element> {
         self.save_modal_button(
             appearance,
-            SAVE_CONFIG_BUTTON_LABEL.to_owned(),
+            text_owned(SAVE_CONFIG_BUTTON_LABEL),
             self.mouse_states.save_button_state.clone(),
             disabled,
         )
@@ -353,7 +354,7 @@ impl LaunchConfigSaveModal {
     fn render_open_file_button(&self, appearance: &Appearance) -> Box<dyn Element> {
         self.save_modal_button(
             appearance,
-            OPEN_FILE_BUTTON_LABEL.to_owned(),
+            text_owned(OPEN_FILE_BUTTON_LABEL),
             self.mouse_states.open_file_button_state.clone(),
             false,
         )
@@ -436,7 +437,7 @@ impl LaunchConfigSaveModal {
                     1.0,
                     Align::new(
                         Text::new_inline(
-                            "Save Current Configuration",
+                            text_owned("Save Current Configuration"),
                             appearance.header_font_family(),
                             appearance.header_font_size(),
                         )
@@ -525,7 +526,7 @@ impl LaunchConfigSaveModal {
                 appearance
                     .ui_builder()
                     .link(
-                        "Link to Documentation".to_string(),
+                        text_owned("Link to Documentation"),
                         Some(
                             "https://docs.warp.dev/terminal/sessions/launch-configurations"
                                 .to_string(),
@@ -543,13 +544,21 @@ impl LaunchConfigSaveModal {
         .with_uniform_padding(SIDE_PADDING)
         .finish();
 
+        let (saved_prefix, location_prefix, period) = match current_language() {
+            AppLanguage::SimplifiedChinese => ("已保存至 ", "\nYAML 文件保存位置为 ", "。"),
+            AppLanguage::English => (
+                "Saved successfully to ",
+                "\nThe YAML file is saved to ",
+                ".",
+            ),
+        };
         let info = match &self.save_state {
             SaveState::Success => header
                 .with_child(
                     self.render_formatted_text_line(appearance, vec![
-                        FormattedTextFragment::plain_text("Saved successfully to "),
+                        FormattedTextFragment::plain_text(saved_prefix),
                         FormattedTextFragment::inline_code(self.file_name.clone().unwrap_or_default()),
-                        FormattedTextFragment::plain_text(".")
+                        FormattedTextFragment::plain_text(period)
                     ])
                     .with_padding_bottom(24.)
                     .finish(),
@@ -560,22 +569,16 @@ impl LaunchConfigSaveModal {
                     appearance,
                     match failure_type {
                         FailureType::FileAlreadyExists => {
-                            "Failed to save. A launch configuration with the same name already exists.".to_string()
+                            text_owned("Failed to save. A launch configuration with the same name already exists.")
                         }
-                        FailureType::Other => "An issue was encountered while saving.".to_string(),
+                        FailureType::Other => text_owned("An issue was encountered while saving."),
                     },
                 )
                 .with_padding_bottom(24.)
                 .finish(),
             ),
             SaveState::NotSaved => {
-                let mut text = "This will save your current configuration of windows, tabs \
-                and panes to a file so you can easily open it again".to_string();
-                if self.open_modal_keybinding_str.is_empty() {
-                    text.push('.');
-                } else {
-                    text.push_str(&format!(" with {}.", self.open_modal_keybinding_str));
-                }
+                let text = launch_config_description(&self.open_modal_keybinding_str);
                 header
                     .with_child(
                         self.render_formatted_text_line(appearance, vec![
@@ -584,9 +587,9 @@ impl LaunchConfigSaveModal {
                     )
                     .with_child(
                         self.render_formatted_text_line(appearance, vec![
-                            FormattedTextFragment::plain_text("\nThe YAML file is saved to "),
+                            FormattedTextFragment::plain_text(location_prefix),
                             FormattedTextFragment::inline_code(home_relative_path(&launch_configs_dir())),
-                            FormattedTextFragment::plain_text("."),
+                            FormattedTextFragment::plain_text(period),
                         ])
                         .with_padding_bottom(24.)
                         .finish(),
@@ -653,11 +656,21 @@ impl View for LaunchConfigSaveModal {
     }
 
     fn accessibility_contents(&self, _ctx: &AppContext) -> Option<AccessibilityContent> {
+        let (title, help) = match current_language() {
+            AppLanguage::SimplifiedChinese => (
+                "保存启动配置",
+                "输入文件名，按回车键保存当前窗口、标签页和窗格的配置，按 Esc 退出。",
+            ),
+            AppLanguage::English => (
+                "Save Config Modal",
+                "Type the name of the file to which you want to save your \
+                 current configuration of windows, tabs, and panes. Use enter to save the \
+                 launch configuration, esc to quit the save configuration modal.",
+            ),
+        };
         Some(AccessibilityContent::new(
-            "Save Config Modal",
-            "Type the name of the file to which you want to save your
-            current configuration of windows, tabs, and panes. Use enter to save the
-            launch configuration, esc to quit the save configuration modal.",
+            title,
+            help,
             WarpA11yRole::PopoverRole,
         ))
     }

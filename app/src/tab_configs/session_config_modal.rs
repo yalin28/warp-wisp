@@ -18,6 +18,7 @@ use warpui::{
 use super::session_config::{SessionConfigSelection, SessionType, is_git_repo};
 use super::session_config_rendering;
 use crate::appearance::Appearance;
+use crate::localization::{AppLanguage, current_language, text_owned};
 use crate::ui_components::blended_colors;
 use crate::view_components::action_button::{
     ActionButton, ButtonSize, KeystrokeSource, NakedTheme, PrimaryTheme,
@@ -86,7 +87,7 @@ impl SessionConfigModal {
         });
 
         let submit_button = ctx.add_view(|ctx| {
-            ActionButton::new("Get Warping", PrimaryTheme)
+            ActionButton::new_localized("Get Warping", PrimaryTheme)
                 .with_full_width(true)
                 .with_keybinding(
                     KeystrokeSource::Fixed(Keystroke::parse("enter").unwrap_or_default()),
@@ -164,7 +165,7 @@ impl SessionConfigModal {
         let theme = appearance.theme();
 
         let title = FormattedTextElement::from_str(
-            "Create your first tab config",
+            text_owned("Create your first tab config"),
             appearance.ui_font_family(),
             24.,
         )
@@ -172,14 +173,23 @@ impl SessionConfigModal {
         .with_weight(Weight::Semibold)
         .finish();
 
-        let subtitle_text = if self.show_session_type_row {
-            "Set up a reusable starting point for your tabs. \
+        let subtitle_text = match (current_language(), self.show_session_type_row) {
+            (AppLanguage::SimplifiedChinese, true) => {
+                "选择仓库和会话类型，按需添加工作树。以后新建标签页时可直接使用此配置。"
+            }
+            (AppLanguage::SimplifiedChinese, false) => {
+                "选择仓库，按需添加工作树。以后新建标签页时可直接使用此配置。"
+            }
+            (AppLanguage::English, true) => {
+                "Set up a reusable starting point for your tabs. \
              Pick a repo, choose a session type, and optionally attach a worktree. \
              Use it whenever you want to open a new tab with this setup."
-        } else {
-            "Set up a reusable starting point for your tabs. \
+            }
+            (AppLanguage::English, false) => {
+                "Set up a reusable starting point for your tabs. \
              Pick a repo, optionally attach a worktree, and \
              use it whenever you want to open a new tab with this setup."
+            }
         };
         let subtitle =
             FormattedTextElement::from_str(subtitle_text, appearance.ui_font_family(), 14.)

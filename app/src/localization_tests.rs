@@ -1,6 +1,6 @@
 use super::{
     AppLanguage, current_language, file_search_summary, find_result_announcement, history_age,
-    search_loading, set_language, text_owned, toggle_message,
+    launch_config_description, search_loading, set_language, text_owned, toggle_message,
 };
 
 #[test]
@@ -36,6 +36,30 @@ fn language_switch_round_trips() {
         ("Split Pane Right", "向右分屏"),
         ("Open Settings File", "打开设置文件"),
         ("Bold", "粗体"),
+        ("Add directory color", "添加目录配色"),
+        ("+ Add directory…", "+ 添加目录…"),
+        ("Default (no color)", "默认（无颜色）"),
+        ("Magenta", "品红色"),
+        ("Bar", "竖线"),
+        ("Block", "方块"),
+        ("Underline", "下划线"),
+        ("No matches found.", "未找到匹配项"),
+        ("New worktree config", "新建工作树配置"),
+        ("Search repos", "搜索仓库"),
+        (" + Add new repo", " + 添加仓库"),
+        ("+ Add new repo...", "+ 添加仓库…"),
+        ("Select repository", "选择仓库"),
+        ("Select branch", "选择分支"),
+        ("Fetching branches…", "正在获取分支…"),
+        ("Autogenerate worktree branch name", "自动生成工作树分支名"),
+        ("Make default", "设为默认"),
+        ("Edit config", "编辑配置"),
+        ("Open Tab", "打开标签页"),
+        ("Pin group", "固定分组"),
+        ("Open Directory", "打开目录"),
+        ("Home", "移到行首"),
+        ("End", "移到行尾"),
+        ("~/repos/Red", "~/repos/Red"),
         ("Main Screen", "主显示器"),
         ("Rename active pane", "重命名当前窗格"),
         ("Move to group", "移至分组"),
@@ -93,6 +117,9 @@ fn language_switch_round_trips() {
     let chinese_toggle = toggle_message(message, Some("⌘I".into()));
     let chinese_without_key = toggle_message(message, None);
     let chinese_summary = file_search_summary(3, 2);
+    let chinese_layout = launch_config_description("⌘L");
+    let chinese_tabs = super::tab_count(3);
+    let selected = super::selected_item("Red");
     let chinese_announcement = find_result_announcement(1, 3);
     let ages = [0, 1, 90, 2880].map(chrono::Duration::minutes);
     let chinese_ages = ages.map(history_age);
@@ -102,6 +129,8 @@ fn language_switch_round_trips() {
     let english = labels.map(|(label, _)| text_owned(label));
     let english_toggle = toggle_message(message, Some("⌘I".into()));
     let single = file_search_summary(1, 1);
+    let english_layout = launch_config_description("");
+    let english_tabs = [1, 3].map(super::tab_count);
     let multiple = file_search_summary(3, 2);
     let english_announcement = find_result_announcement(1, 3);
     let english_ages = ages.map(history_age);
@@ -128,6 +157,14 @@ fn language_switch_round_trips() {
     assert_eq!(chinese_loading, "正在加载历史记录");
     assert_eq!(english_loading, "Loading history suggestions");
     assert_eq!(chinese_summary, "2 个文件中有 3 处匹配");
+    assert_eq!(
+        chinese_layout,
+        "将当前窗口、标签页和窗格的布局保存到文件，以后可按 ⌘L 重新打开。"
+    );
+    assert!(english_layout.ends_with("open it again."));
+    assert_eq!(chinese_tabs, "3 个标签页");
+    assert_eq!(english_tabs, ["1 tab", "3 tabs"]);
+    assert_eq!(selected, "已选择“Red”。");
     assert_eq!(chinese_announcement, "第 1 项，共 3 项。");
     assert_eq!(single, "1 result in 1 file");
     assert_eq!(multiple, "3 results in 2 files");

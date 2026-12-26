@@ -4,6 +4,7 @@ use std::fmt;
 use warpui::Action;
 
 use crate::WorkspaceAction;
+use crate::localization::{AppLanguage, chinese_text, current_language};
 use crate::server::telemetry::AddTabWithShellSource;
 use crate::terminal::available_shells::AvailableShell;
 use crate::terminal::view::TerminalAction;
@@ -65,7 +66,8 @@ impl NewSessionConfig {
 /// - how to display the option in the command palette
 pub struct NewSessionOption {
     id: NewSessionOptionId,
-    description: String,
+    english_description: String,
+    chinese_description: String,
     config: NewSessionConfig,
 }
 
@@ -76,24 +78,30 @@ impl NewSessionOption {
 
     /// Returns the description (a.k.a. the top line in the command palette entry)
     pub fn description(&self) -> &str {
-        self.description.as_str()
+        match current_language() {
+            AppLanguage::SimplifiedChinese => &self.chinese_description,
+            AppLanguage::English => &self.english_description,
+        }
+    }
+
+    pub(super) fn english_description(&self) -> &str {
+        &self.english_description
     }
 }
 
 impl NewSessionOption {
     pub(super) fn new(id: NewSessionOptionId, config: NewSessionConfig) -> Self {
-        let description = match &config {
-            NewSessionConfig::NewTab(shell) => format!("Create New Tab: {}", shell.short_name()),
-            NewSessionConfig::NewWindow(shell) => {
-                format!("Create New Window: {}", shell.short_name())
-            }
-            NewSessionConfig::Split(direction, shell) => {
-                format!("Split Pane {direction}: {}", shell.short_name())
-            }
+        let action = match &config {
+            NewSessionConfig::NewTab(_) => Cow::Borrowed("Create New Tab"),
+            NewSessionConfig::NewWindow(_) => Cow::Borrowed("Create New Window"),
+            NewSessionConfig::Split(direction, _) => Cow::Owned(format!("Split Pane {direction}")),
         };
+        let shell = config.shell().short_name();
+        let translated = chinese_text(&action).unwrap_or(&action);
         Self {
             id,
-            description,
+            english_description: format!("{action}: {shell}"),
+            chinese_description: format!("{translated}：{shell}"),
             config,
         }
     }

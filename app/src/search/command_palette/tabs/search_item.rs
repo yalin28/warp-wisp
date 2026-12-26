@@ -4,6 +4,7 @@ use warpui::fonts::{Properties, Weight};
 use warpui::{AppContext, Element, SingletonEntity};
 
 use crate::appearance::Appearance;
+use crate::localization::{AppLanguage, current_language};
 use crate::search::command_palette::mixer::CommandPaletteItemAction;
 use crate::search::command_palette::render_util::render_search_item_icon;
 use crate::search::item::{IconLocation, SearchItem as SearchItemTrait};
@@ -60,7 +61,12 @@ impl SearchItemTrait for SearchItem {
         let appearance = Appearance::as_ref(app);
 
         let title_text = Text::new_inline(
-            format!("{} · Tab {}", self.tab.title, self.tab.tab_index),
+            match current_language() {
+                AppLanguage::SimplifiedChinese => {
+                    format!("{} · 标签页 {}", self.tab.title, self.tab.tab_index)
+                }
+                AppLanguage::English => format!("{} · Tab {}", self.tab.title, self.tab.tab_index),
+            },
             appearance.ui_font_family(),
             appearance.monospace_font_size(),
         )
@@ -105,13 +111,16 @@ impl SearchItemTrait for SearchItem {
     }
 
     fn accessibility_label(&self) -> String {
-        format!("Selected tab: {}.", self.tab.title)
+        match current_language() {
+            AppLanguage::SimplifiedChinese => format!("已选择标签页“{}”。", self.tab.title),
+            AppLanguage::English => format!("Selected tab: {}.", self.tab.title),
+        }
     }
 
     fn accessibility_help_message(&self) -> Option<String> {
-        Some(format!(
-            "Press enter to navigate to tab: {}.",
-            self.tab.title
-        ))
+        Some(match current_language() {
+            AppLanguage::SimplifiedChinese => format!("按回车键切换到标签页“{}”。", self.tab.title),
+            AppLanguage::English => format!("Press enter to navigate to tab: {}.", self.tab.title),
+        })
     }
 }

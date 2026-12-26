@@ -233,9 +233,22 @@ struct FuzzyNewSessionSearcher {
     shell_id_to_options: HashMap<NewSessionOptionId, Arc<NewSessionOption>>,
 }
 
+fn match_description(query: &str, displayed: &str, english: &str) -> Option<FuzzyMatchResult> {
+    match_indices_case_insensitive(&displayed.to_lowercase(), query).or_else(|| {
+        if displayed == english {
+            return None;
+        }
+        // English search offsets do not apply to the translated row.
+        let mut result = match_indices_case_insensitive(&english.to_lowercase(), query)?;
+        result.matched_indices.clear();
+        Some(result)
+    })
+}
+
 impl NewSessionSearcher for FuzzyNewSessionSearcher {
     fn search(&self, search_term: &str) -> anyhow::Result<Vec<QueryResult<SearcherAction>>> {
         let max_match = self.compute_max_match(search_term);
+        let query = search_term.to_lowercase();
 
         Ok(self
             .shell_id_to_options
@@ -246,9 +259,10 @@ impl NewSessionSearcher for FuzzyNewSessionSearcher {
                 // between the search term and the description differ. As a result, we lowercase
                 // both the search term and the description to ensure that we are matching the two
                 // with the same casing.
-                match_indices_case_insensitive(
-                    new_session_option.description().to_lowercase().as_str(),
-                    search_term.to_lowercase().as_str(),
+                match_description(
+                    &query,
+                    new_session_option.description(),
+                    new_session_option.english_description(),
                 )
                 .map(|result| {
                     // If for some reason the variant (ex: "Create New Tab: Powershell") ranks higher
@@ -284,7 +298,8 @@ impl NewSessionSearcher for FuzzyNewSessionSearcher {
 
     fn compute_max_match(&self, query_str: &str) -> Option<f64> {
         SEARCHER_BASE_STRINGS
-            .iter()
+            .into_iter()
+            .flat_map(|base| std::iter::once(base).chain(crate::localization::chinese_text(base)))
             .filter_map(|base| {
                 match_indices_case_insensitive(
                     base.to_lowercase().as_str(),
@@ -463,3 +478,7 @@ mod full_text_searcher {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "data_source_tests.rs"]
+mod tests;

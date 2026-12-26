@@ -9,6 +9,7 @@ use warpui::fonts::{Properties, Weight};
 use warpui::{AppContext, Element, SingletonEntity};
 
 use crate::appearance::Appearance;
+use crate::localization::{AppLanguage, current_language, text_owned};
 use crate::search::command_palette::mixer::CommandPaletteItemAction;
 use crate::search::command_palette::styles;
 use crate::search::files::icon::icon_from_file_path;
@@ -97,17 +98,23 @@ impl SearchItem for FileSearchItem {
 
     fn accessibility_label(&self) -> String {
         if self.is_directory {
-            format!("Directory: {}", self.path.display())
+            match current_language() {
+                AppLanguage::SimplifiedChinese => format!("目录：{}", self.path.display()),
+                AppLanguage::English => format!("Directory: {}", self.path.display()),
+            }
         } else {
-            format!("File: {}", self.path.display())
+            match current_language() {
+                AppLanguage::SimplifiedChinese => format!("文件：{}", self.path.display()),
+                AppLanguage::English => format!("File: {}", self.path.display()),
+            }
         }
     }
 
     fn accessibility_help_message(&self) -> Option<String> {
         Some(if self.is_directory {
-            "Press Enter to navigate to this directory".to_string()
+            text_owned("Press Enter to navigate to this directory")
         } else {
-            "Press Enter to open this file".to_string()
+            text_owned("Press Enter to open this file")
         })
     }
 
@@ -161,7 +168,10 @@ impl SearchItem for CreateFileSearchItem {
         let text_color = highlight_state.sub_text_fill(appearance).into_solid();
 
         let label = Text::new_inline(
-            format!("Create a file named {}…", &self.file_name),
+            match current_language() {
+                AppLanguage::SimplifiedChinese => format!("新建文件“{}”…", self.file_name),
+                AppLanguage::English => format!("Create a file named {}…", self.file_name),
+            },
             appearance.ui_font_family(),
             appearance.monospace_font_size(),
         )
@@ -195,14 +205,22 @@ impl SearchItem for CreateFileSearchItem {
     }
 
     fn accessibility_label(&self) -> String {
-        format!("Create file: {}", self.file_name)
+        match current_language() {
+            AppLanguage::SimplifiedChinese => format!("新建文件“{}”", self.file_name),
+            AppLanguage::English => format!("Create file: {}", self.file_name),
+        }
     }
 
     fn accessibility_help_message(&self) -> Option<String> {
-        Some(format!(
-            "Press Enter to create {} in the current directory",
-            self.file_name
-        ))
+        Some(match current_language() {
+            AppLanguage::SimplifiedChinese => {
+                format!("按回车键在当前目录新建文件“{}”", self.file_name)
+            }
+            AppLanguage::English => format!(
+                "Press Enter to create {} in the current directory",
+                self.file_name
+            ),
+        })
     }
 
     fn render_details(&self, _ctx: &AppContext) -> Option<Box<dyn Element>> {

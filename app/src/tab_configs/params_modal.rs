@@ -25,6 +25,7 @@ use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
     TextOptions,
 };
+use crate::localization::{AppLanguage, current_language};
 use crate::modal::ModalAction;
 use crate::tab_configs::branch_picker::BranchPicker;
 use crate::tab_configs::repo_picker::{RepoPicker, RepoPickerEvent};
@@ -117,7 +118,6 @@ pub struct TabConfigParamsModal {
     param_fields: Vec<(String, TabConfigParam, ParamField)>,
     /// The config being launched; kept so [`Self::try_submit`] can include it in the event.
     pending_config: Option<TabConfig>,
-    title: String,
     cancel_button: ViewHandle<ActionButton>,
     submit_button: ViewHandle<ActionButton>,
     submit_button_disabled: ViewHandle<ActionButton>,
@@ -148,12 +148,12 @@ pub enum TabConfigParamsModalAction {
 impl TabConfigParamsModal {
     pub fn new(ctx: &mut ViewContext<Self>) -> Self {
         let cancel_button = ctx.add_typed_action_view(|_| {
-            ActionButton::new("Cancel", NakedTheme).on_click(|ctx| {
+            ActionButton::new_localized("Cancel", NakedTheme).on_click(|ctx| {
                 ctx.dispatch_typed_action(TabConfigParamsModalAction::Cancel);
             })
         });
         let submit_button = ctx.add_typed_action_view(|ctx| {
-            ActionButton::new("Open Tab", PrimaryTheme)
+            ActionButton::new_localized("Open Tab", PrimaryTheme)
                 .with_keybinding(
                     KeystrokeSource::Fixed(Keystroke::parse("enter").unwrap_or_default()),
                     ctx,
@@ -163,21 +163,16 @@ impl TabConfigParamsModal {
                 })
         });
         let submit_button_disabled =
-            ctx.add_typed_action_view(|_| ActionButton::new("Open Tab", DisabledTheme));
+            ctx.add_typed_action_view(|_| ActionButton::new_localized("Open Tab", DisabledTheme));
         Self {
             param_fields: Vec::new(),
             pending_config: None,
-            title: String::new(),
             cancel_button,
             submit_button,
             submit_button_disabled,
             close_button_mouse_state: Default::default(),
             scroll_state: Default::default(),
         }
-    }
-
-    pub fn set_title(&mut self, title: String) {
-        self.title = title;
     }
 
     /// Called by the workspace before making the modal visible.
@@ -281,7 +276,10 @@ impl TabConfigParamsModal {
                 TabConfigParamType::Text => {
                     let default_text = param.default.clone().unwrap_or_default();
                     let placeholder = if default_text.is_empty() {
-                        format!("Enter {name}")
+                        match current_language() {
+                            AppLanguage::SimplifiedChinese => format!("请输入 {name}"),
+                            AppLanguage::English => format!("Enter {name}"),
+                        }
                     } else {
                         default_text.clone()
                     };
@@ -489,7 +487,15 @@ impl View for TabConfigParamsModal {
 
         // ── Header ───────────────────────────────────────────────────────
         let header = {
-            let title = Text::new_inline(self.title.clone(), appearance.ui_font_family(), 16.)
+            let title = self
+                .pending_config
+                .as_ref()
+                .map(|config| match current_language() {
+                    AppLanguage::SimplifiedChinese => format!("打开配置“{}”", config.name),
+                    AppLanguage::English => format!("Open: {}", config.name),
+                })
+                .unwrap_or_default();
+            let title = Text::new_inline(title, appearance.ui_font_family(), 16.)
                 .with_color(theme.active_ui_text_color().into())
                 .with_style(Properties::default().weight(Weight::Bold))
                 .finish();
@@ -596,7 +602,12 @@ impl View for TabConfigParamsModal {
                 form.add_child(
                     Container::new(
                         Text::new_inline(
-                            format!("Default: {default_value}"),
+                            match current_language() {
+                                AppLanguage::SimplifiedChinese => {
+                                    format!("默认值：{default_value}")
+                                }
+                                AppLanguage::English => format!("Default: {default_value}"),
+                            },
                             appearance.ui_font_family(),
                             appearance.ui_font_size() - 1.,
                         )

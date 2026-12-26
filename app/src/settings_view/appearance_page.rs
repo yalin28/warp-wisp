@@ -1715,7 +1715,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         } else {
             MonospaceFontName::default_value()
         };
-        let mut initial_dropdown_item = DropdownItem::new(
+        let mut initial_dropdown_item = DropdownItem::new_literal(
             default_font_label(is_ai_font),
             if is_ai_font {
                 AppearancePageAction::SetAIFontFamily(font_name.clone())
@@ -2145,8 +2145,10 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
                             || *name == font_name);
                     if include_in_dropdown {
                         let name_move = name.clone();
-                        let mut dropdown =
-                            DropdownItem::new(name, AppearancePageAction::SetFontFamily(name_move));
+                        let mut dropdown = DropdownItem::new_literal(
+                            name,
+                            AppearancePageAction::SetFontFamily(name_move),
+                        );
 
                         // If we're on a non-Linux platform, render the dropdown item in the
                         // actual font.  We currently don't do this on Linux because
@@ -2212,8 +2214,10 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
                     }
 
                     let name_move = name.clone();
-                    let mut dropdown =
-                        DropdownItem::new(name, AppearancePageAction::SetAIFontFamily(name_move));
+                    let mut dropdown = DropdownItem::new_literal(
+                        name,
+                        AppearancePageAction::SetAIFontFamily(name_move),
+                    );
 
                     // If we're on a non-Linux platform, render the dropdown item in the
                     // actual font.  We currently don't do this on Linux because
@@ -4822,7 +4826,7 @@ impl SettingsWidget for CursorTypeWidget {
     type View = AppearanceSettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "cursor shape cursor type block bar beam underline 光标类型 形状 下划线"
+        "cursor shape cursor type block bar beam underline 光标类型 形状 竖线 方块 下划线"
     }
 
     fn render(
@@ -4866,7 +4870,9 @@ impl SettingsWidget for CursorTypeWidget {
                         self.radio_buttons_states.clone(),
                         cursor_display_types
                             .iter()
-                            .map(|x| RadioButtonItem::text(x.to_string()))
+                            .map(|x| {
+                                RadioButtonItem::text(localization::text_owned(&x.to_string()))
+                            })
                             .collect(),
                         self.radio_state.clone(),
                         Some(cursor_display_type.value().to_index()),
@@ -5360,7 +5366,7 @@ impl SettingsWidget for DirectoryTabColorsWidget {
     type View = AppearanceSettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "directory tab color folder codebase repo 目录标签页颜色 文件夹"
+        "directory tab color folder codebase repo 目录标签页颜色 目录配色 文件夹"
     }
 
     fn render(

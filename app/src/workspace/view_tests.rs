@@ -3306,6 +3306,13 @@ fn test_worktree_sidecar_search_editor_proxies_navigation_and_escape() {
             assert!(workspace.worktree_sidecar_search_editor.is_focused(ctx));
             assert_eq!(
                 workspace
+                    .worktree_sidecar_search_editor
+                    .as_ref(ctx)
+                    .placeholder_text(""),
+                Some(crate::localization::text_owned("Search repos").as_str())
+            );
+            assert_eq!(
+                workspace
                     .new_session_sidecar_menu
                     .read(ctx, |menu, _| menu.selected_index()),
                 Some(1)

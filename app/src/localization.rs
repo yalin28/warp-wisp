@@ -85,6 +85,41 @@ pub fn file_search_summary(matches: usize, files: usize) -> String {
     }
 }
 
+pub fn tab_count(count: usize) -> String {
+    match current_language() {
+        AppLanguage::SimplifiedChinese => format!("{count} 个标签页"),
+        AppLanguage::English if count == 1 => "1 tab".to_owned(),
+        AppLanguage::English => format!("{count} tabs"),
+    }
+}
+
+pub fn selected_item(name: &str) -> String {
+    match current_language() {
+        AppLanguage::SimplifiedChinese => format!("已选择“{name}”。"),
+        AppLanguage::English => format!("Selected {name}."),
+    }
+}
+
+pub fn launch_config_description(shortcut: &str) -> String {
+    match current_language() {
+        AppLanguage::SimplifiedChinese if shortcut.is_empty() => {
+            "将当前窗口、标签页和窗格的布局保存到文件，方便以后重新打开。".to_owned()
+        }
+        AppLanguage::SimplifiedChinese => {
+            format!("将当前窗口、标签页和窗格的布局保存到文件，以后可按 {shortcut} 重新打开。")
+        }
+        AppLanguage::English => {
+            let description = "This will save your current configuration of windows, tabs \
+                and panes to a file so you can easily open it again";
+            if shortcut.is_empty() {
+                format!("{description}.")
+            } else {
+                format!("{description} with {shortcut}.")
+            }
+        }
+    }
+}
+
 pub fn find_result_announcement(index: usize, count: usize) -> String {
     match current_language() {
         AppLanguage::SimplifiedChinese => format!("第 {index} 项，共 {count} 项。"),
@@ -170,6 +205,15 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "New Terminal Tab" => "新建终端标签页",
         "Reopen closed session" | "Reopen Closed Session" => "重新打开已关闭的会话",
         "Launch Configurations" => "启动配置",
+        "Save Current Configuration" => "保存当前配置",
+        "Save Configuration" => "保存配置",
+        "Open YAML File" => "打开 YAML 文件",
+        "Link to Documentation" => "查看文档",
+        "Failed to save. A launch configuration with the same name already exists." => {
+            "保存失败，已存在同名启动配置。"
+        }
+        "An issue was encountered while saving." => "保存时出错。",
+        "Press enter to use this launch configuration." => "按回车键使用此启动配置。",
         "Enable Shell Debug Mode (-x) for New Sessions" => "为新会话启用 Shell 调试模式 (-x)",
         "Disable Shell Debug Mode (-x) for New Sessions" => "为新会话停用 Shell 调试模式 (-x)",
         "Enable In-band Generators for New Sessions" => "为新会话启用带内生成器",
@@ -226,7 +270,7 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Themes" => "主题",
         "Icon" => "图标",
         "Tools panel" => "工具面板",
-        "Open directory" => "打开目录",
+        "Open directory" | "Open Directory" => "打开目录",
         "Hide directory" => "收起目录",
         "Hide global search" => "收起全局搜索",
         "Switch to a terminal tab to open the directory" => "切换到终端标签页后可打开目录",
@@ -299,6 +343,8 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         }
         "Accept Prompt Suggestion" => "接受提示词建议",
         "Create or Edit Link" => "创建或编辑链接",
+        "Home" => "移到行首",
+        "End" => "移到行尾",
         "Cursor at Buffer End" => "将光标移到文本末尾",
         "Cursor at Buffer Start" => "将光标移到文本开头",
         "Cut All Left" => "剪切光标左侧的全部文本",
@@ -375,6 +421,9 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Input type" => "输入类型",
         "App icon" => "应用图标",
         "Cursor type" => "光标类型",
+        "Bar" => "竖线",
+        "Block" => "方块",
+        "Underline" => "下划线",
         "Show the tab bar" => "显示标签栏",
         "Always" => "始终",
         "When windowed" => "窗口模式时",
@@ -410,6 +459,14 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Font size (px)" => "字体大小（像素）",
         "Cursor type is disabled in Vim mode" => "Vim 模式下无法设置光标类型",
         "Directory tab colors" => "目录标签页颜色",
+        "Add directory color" => "添加目录配色",
+        "+ Add directory…" => "+ 添加目录…",
+        "Red" => "红色",
+        "Green" => "绿色",
+        "Yellow" => "黄色",
+        "Blue" => "蓝色",
+        "Magenta" => "品红色",
+        "Cyan" => "青色",
         "Automatically color tabs based on the directory or repo you're working in." => {
             "根据当前目录或仓库自动设置标签页颜色。"
         }
@@ -619,12 +676,49 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Close tabs below" => "关闭下方标签页",
         "Close tabs to the left" => "关闭左侧标签页",
         "New tab group" => "新建标签页分组",
+        "Pin group" => "固定分组",
+        "Unpin group" => "取消固定分组",
+        "Move group up" => "上移分组",
+        "Move group down" => "下移分组",
+        "Move group left" => "左移分组",
+        "Move group right" => "右移分组",
         "New group with tab" => "将标签页移至新分组",
         "Remove from group" => "移出分组",
         "Close all tabs in group" => "关闭组内所有标签页",
         "Pin tab" => "固定标签页",
         "Unpin tab" => "取消固定标签页",
         "New tab config" => "新建标签页配置",
+        "New worktree config" => "新建工作树配置",
+        "Search repos" => "搜索仓库",
+        " + Add new repo" => " + 添加仓库",
+        "+ Add new repo..." => "+ 添加仓库…",
+        "Local Docker Sandbox" => "本地 Docker 沙箱",
+        "Make default" => "设为默认",
+        "Edit config" => "编辑配置",
+        "Open Tab" => "打开标签页",
+        "This tab config will be permanently deleted. This action cannot be undone." => {
+            "此标签页配置将被永久删除，且无法恢复。"
+        }
+        "New worktree" => "新建工作树",
+        "Select repository" => "选择仓库",
+        "Select branch" => "选择分支",
+        "Fetching branches…" => "正在获取分支…",
+        "Autogenerate worktree branch name" | "Auto-generate worktree branch name" => {
+            "自动生成工作树分支名"
+        }
+        "Worktree branch name" => "工作树分支名",
+        "Name can only contain letters, numbers, hyphens, and underscores" => {
+            "分支名只能包含英文字母、数字、连字符和下划线"
+        }
+        "Create your first tab config" => "创建第一个标签页配置",
+        "Session type" => "会话类型",
+        "Select directory" => "选择目录",
+        "Select a git repository to enable worktree support" => "选择 Git 仓库后即可使用工作树",
+        "Automatically create a worktree when opening a new tab" => "新建标签页时自动创建工作树",
+        "You must select that you want to automatically create a worktree in order to select this" => {
+            "请先启用自动创建工作树"
+        }
+        "Get Warping" => "开始使用",
         "Save as new config" => "保存为新配置",
         "Close panel" => "关闭面板",
         "Open link" => "打开链接",
@@ -724,6 +818,8 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
 
         // Common dialog and command-palette labels.
         "Cancel" => "取消",
+        "Open" => "打开",
+        "Remove" => "删除",
         "Save" => "保存",
         "Done" => "完成",
         "Close" => "关闭",
@@ -796,6 +892,24 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Copy plan ID" => "复制计划 ID",
         "No conversations yet" => "暂无会话",
         "No results found" => "未找到结果",
+        "No matches found." => "未找到匹配项",
+        "Current" => "当前会话",
+        "Press enter to launch this session." => "按回车键启动此会话。",
+        "Press enter to navigate to this session." => "按回车键切换到此会话。",
+        "Press Enter to navigate to this directory" => "按回车键切换到此目录",
+        "Press Enter to open this file" => "按回车键打开此文件",
+        "Install nvm" => "安装 nvm",
+        "Install nvm to enable version switching" => "安装 nvm 以切换版本",
+        "This menu helps you switch between Node.js versions — but it requires nvm to be installed." => {
+            "安装 nvm 后，即可在这里切换 Node.js 版本。"
+        }
+        "No node versions installed" => "尚未安装 Node.js",
+        "Try installing versions with nvm" => "可通过 nvm 安装所需版本",
+        "Installed" => "已安装",
+        "Running..." => "正在运行…",
+        "Completed over 1 hour ago" => "已完成超过 1 小时",
+        "No timestamp found" => "无时间记录",
+        "Empty Session" => "空会话",
         "No results found." => "未找到结果。",
         "All" => "全部",
         "Last 24 hours" => "过去 24 小时",

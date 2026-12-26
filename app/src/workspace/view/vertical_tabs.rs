@@ -2814,11 +2814,7 @@ fn render_grouped_tabs_header(
                 .with_color(main_text_color.into())
                 .finish()
         };
-    let subtitle_text = if member_count == 1 {
-        "1 tab".to_string()
-    } else {
-        format!("{member_count} tabs")
-    };
+    let subtitle_text = crate::localization::tab_count(member_count);
     let subtitle = Text::new_inline(subtitle_text, font_family, 10.)
         .with_clip(ClipConfig::ellipsis())
         .with_color(sub_text_color.into())
@@ -4950,7 +4946,12 @@ fn render_summary_overflow_line(
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     Text::new_inline(
-        format!("+ {hidden_count} more"),
+        match crate::localization::current_language() {
+            crate::localization::AppLanguage::SimplifiedChinese => {
+                format!("另有 {hidden_count} 项")
+            }
+            crate::localization::AppLanguage::English => format!("+ {hidden_count} more"),
+        },
         appearance.ui_font_family(),
         10.,
     )

@@ -56,6 +56,7 @@ pub fn test_settings_search_subpage_still_renders_content() -> Builder {
 
 pub fn test_lite_settings_search() -> Builder {
     FeatureFlag::WarpLite.set_enabled(true);
+    FeatureFlag::DirectoryTabColors.set_enabled(true);
     FeatureFlag::SettingsFile.set_enabled(true);
     let mut builder = new_builder()
         .with_real_display()
@@ -116,6 +117,20 @@ pub fn test_lite_settings_search() -> Builder {
                 ),
         );
     for (query, page, count, zh, en) in [
+        (
+            "竖线",
+            SettingsSection::Appearance,
+            1,
+            "cursor-zh.png",
+            "cursor-en.png",
+        ),
+        (
+            "目录配色",
+            SettingsSection::Appearance,
+            1,
+            "directory-color-zh.png",
+            "directory-color-en.png",
+        ),
         (
             "分屏",
             SettingsSection::Appearance,

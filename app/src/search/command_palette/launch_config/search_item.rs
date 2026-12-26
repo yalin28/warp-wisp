@@ -71,10 +71,12 @@ impl crate::search::item::SearchItem for SearchItem {
     }
 
     fn accessibility_label(&self) -> String {
-        format!("Selected {}.", self.launch_config.name)
+        crate::localization::selected_item(&self.launch_config.name)
     }
 
     fn accessibility_help_message(&self) -> Option<String> {
-        Some("Press enter to use this launch configuration.".into())
+        Some(crate::localization::text_owned(
+            "Press enter to use this launch configuration.",
+        ))
     }
 }

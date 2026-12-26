@@ -91,7 +91,7 @@ impl BranchPicker {
             let default = default.clone();
             picker.dropdown.update(ctx, |dropdown, ctx| {
                 dropdown.set_items(
-                    vec![DropdownItem::new(default.clone(), default.clone())],
+                    vec![DropdownItem::new_literal(default.clone(), default.clone())],
                     ctx,
                 );
                 dropdown.set_selected_by_name(default.as_str(), ctx);
@@ -123,9 +123,12 @@ impl BranchPicker {
             dropdown.set_disabled(ctx);
             // Show loading text in the dropdown top bar so the modal
             // doesn't shift layout while the fetch is in-flight.
-            let placeholder = DropdownItem::new(LOADING_PLACEHOLDER.to_string(), String::new());
+            let placeholder = DropdownItem::new(
+                crate::localization::text_owned(LOADING_PLACEHOLDER),
+                String::new(),
+            );
             dropdown.set_items(vec![placeholder], ctx);
-            dropdown.set_selected_by_name(LOADING_PLACEHOLDER, ctx);
+            dropdown.set_selected_by_index(0, ctx);
         });
 
         self.fetch_epoch += 1;
@@ -192,7 +195,7 @@ impl BranchPicker {
 
                 // Main branches first, then the rest in recency order.
                 let mut items: Vec<DropdownItem<String>> = sort_branches_main_first(&branches)
-                    .map(|entry| DropdownItem::new(entry.name.clone(), entry.name.clone()))
+                    .map(|entry| DropdownItem::new_literal(entry.name.clone(), entry.name.clone()))
                     .collect();
 
                 // Add the default as the first item if it isn't already in the list
@@ -200,7 +203,10 @@ impl BranchPicker {
                 if let Some(ref default) = me.default_value
                     && !branches.iter().any(|entry| entry.name == *default)
                 {
-                    items.insert(0, DropdownItem::new(default.clone(), default.clone()));
+                    items.insert(
+                        0,
+                        DropdownItem::new_literal(default.clone(), default.clone()),
+                    );
                 }
 
                 // Determine which branch to auto-select: explicit default

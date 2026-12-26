@@ -111,7 +111,7 @@ impl DirectoryColorAddPicker {
         });
 
         let button = ctx.add_typed_action_view(|_ctx| {
-            ActionButton::new(BUTTON_LABEL, SecondaryTheme)
+            ActionButton::new_localized(BUTTON_LABEL, SecondaryTheme)
                 .with_icon(icons::Icon::Plus)
                 .on_click(|ctx| {
                     ctx.dispatch_typed_action(DirectoryColorAddPickerAction::AddNewDirectory);
@@ -159,7 +159,7 @@ impl DirectoryColorAddPicker {
                                     .with_cross_axis_alignment(CrossAxisAlignment::Center)
                                     .with_child(
                                         Text::new_inline(
-                                            ADD_DIRECTORY_LABEL,
+                                            crate::localization::text_owned(ADD_DIRECTORY_LABEL),
                                             font_family,
                                             font_size,
                                         )
@@ -231,7 +231,7 @@ impl DirectoryColorAddPicker {
             .map(|path| {
                 let label =
                     user_friendly_path(&path.to_string_lossy(), home_dir.as_deref()).to_string();
-                DropdownItem::new(label, DirectoryColorAddPickerAction::Select(path))
+                DropdownItem::new_literal(label, DirectoryColorAddPickerAction::Select(path))
             })
             .collect();
 

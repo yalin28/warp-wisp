@@ -163,6 +163,7 @@ pub struct Dropdown<A: DropdownItemAction = ()> {
 pub struct DropdownItem<A: DropdownItemAction = ()> {
     /// Text to display for the item
     pub display_text: String,
+    literal: bool,
     /// Constructor for the typed action object
     action: A,
     /// Custom font for the dropdown item
@@ -184,10 +185,19 @@ where
     {
         Self {
             display_text: display_text.into(),
+            literal: false,
             action,
             family_id: None,
             tooltip: None,
             clip_config: None,
+        }
+    }
+
+    /// Keep names and paths literal even when they match a translated menu label.
+    pub(crate) fn new_literal(display_text: impl Into<String>, action: A) -> Self {
+        Self {
+            literal: true,
+            ..Self::new(display_text, action)
         }
     }
 
@@ -219,10 +229,15 @@ where
     A: DropdownItemAction,
 {
     fn from(dropdown_item: &DropdownItem<A>) -> MenuItem<DropdownAction> {
-        let mut menu_item = MenuItemFields::new(dropdown_item.display_text.clone())
-            .with_on_select_action(DropdownAction::SelectActionAndClose(
-                dropdown_item.action.clone_box(),
-            ));
+        let label = dropdown_item.display_text.clone();
+        let fields = if dropdown_item.literal {
+            MenuItemFields::new_literal(label)
+        } else {
+            MenuItemFields::new(label)
+        };
+        let mut menu_item = fields.with_on_select_action(DropdownAction::SelectActionAndClose(
+            dropdown_item.action.clone_box(),
+        ));
         if let Some(tooltip) = &dropdown_item.tooltip {
             menu_item = menu_item.with_tooltip(tooltip.clone());
         }

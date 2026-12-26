@@ -112,9 +112,13 @@ impl RepoPicker {
                     let mouse_state_clone = mouse_state.clone();
                     Hoverable::new(mouse_state_clone, move |_| {
                         Container::new(
-                            Text::new_inline(ADD_NEW_REPO_LABEL, font_family, font_size)
-                                .with_color(text_color.into())
-                                .finish(),
+                            Text::new_inline(
+                                crate::localization::text_owned(ADD_NEW_REPO_LABEL),
+                                font_family,
+                                font_size,
+                            )
+                            .with_color(text_color.into())
+                            .finish(),
                         )
                         .with_horizontal_padding(8.)
                         .with_vertical_padding(6.)
@@ -161,7 +165,7 @@ impl RepoPicker {
             .map(|ws| {
                 let path_str = ws.path.to_string_lossy().into_owned();
                 let display = user_friendly_path(&path_str, home.as_deref()).into_owned();
-                DropdownItem::new(display, RepoPickerAction::Select(path_str.clone()))
+                DropdownItem::new_literal(display, RepoPickerAction::Select(path_str.clone()))
                     .with_clip_config(ClipConfig::start())
                     .with_tooltip(path_str)
             })

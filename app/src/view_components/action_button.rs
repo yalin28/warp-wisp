@@ -49,6 +49,7 @@ pub struct ActionButton {
     icon_ansi_color: Option<AnsiColorIdentifier>,
     /// The text of this button.
     label: Cow<'static, str>,
+    localize_label: bool,
     /// An optional tooltip to show on hover.
     tooltip: Option<String>,
     tooltip_sublabel: Option<String>,
@@ -211,6 +212,17 @@ impl ActionButton {
         Self::new_with_boxed_theme(label, Arc::new(theme))
     }
 
+    /// Resolve static UI labels at render time so existing buttons follow language changes.
+    pub(crate) fn new_localized(
+        label: &'static str,
+        theme: impl ActionButtonTheme + 'static,
+    ) -> Self {
+        Self {
+            localize_label: true,
+            ..Self::new(label, theme)
+        }
+    }
+
     pub fn new_with_boxed_theme(
         label: impl Into<Cow<'static, str>>,
         theme: Arc<dyn ActionButtonTheme>,
@@ -222,6 +234,7 @@ impl ActionButton {
             icon: None,
             icon_ansi_color: None,
             label: label.into(),
+            localize_label: false,
             tooltip: None,
             tooltip_sublabel: None,
             tooltip_max_height: None,
@@ -428,6 +441,7 @@ impl ActionButton {
 
     pub fn set_label(&mut self, label: impl Into<Cow<'static, str>>, ctx: &mut ViewContext<Self>) {
         self.label = label.into();
+        self.localize_label = false;
         ctx.notify();
     }
 
@@ -778,8 +792,13 @@ impl View for ActionButton {
                 let font_properties = theme
                     .font_properties()
                     .unwrap_or_else(|| self.size.font_properties());
+                let label = if self.localize_label {
+                    Cow::Owned(crate::localization::text_owned(&self.label))
+                } else {
+                    self.label.clone()
+                };
                 let mut text = Text::new_inline(
-                    self.label.clone(),
+                    label,
                     appearance.ui_font_family(),
                     self.size.font_size(appearance),
                 )
