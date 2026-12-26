@@ -174,6 +174,9 @@ impl PaneGroup {
         parent_task_id: AmbientAgentTaskId,
         ctx: &mut ViewContext<Self>,
     ) {
+        let Some(ai_client) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return;
+        };
         let Some(seed) = self.pending_parent_child_seeds.get(&parent_task_id) else {
             return;
         };
@@ -192,7 +195,6 @@ impl PaneGroup {
             self.parent_child_seed_fetch_dispatch_count += 1;
         }
 
-        let ai_client = ServerApiProvider::as_ref(ctx).get_ai_client();
         let filter = TaskListFilter {
             ancestor_run_id: Some(parent_task_id.to_string()),
             ..TaskListFilter::default()

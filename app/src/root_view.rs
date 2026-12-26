@@ -55,6 +55,7 @@ use crate::util::bindings::{self, is_binding_pty_compliant};
 use crate::view_components::DismissibleToast;
 use crate::window_settings::WindowSettings;
 use crate::workspace::{PaneViewLocator, Workspace, WorkspaceAction, WorkspaceRegistry};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::workspaces::team_tester::TeamTesterStatus;
 use crate::workspaces::user_workspaces::UserWorkspaces;
 use crate::{
@@ -1864,6 +1865,7 @@ impl RootView {
         }
 
         // Use the team tester model to notify relevant subscribers to refresh their data.
+        #[cfg(any(test, feature = "server_transport"))]
         TeamTesterStatus::handle(ctx).update(ctx, |model, ctx| {
             model.initiate_data_pollers(true, ctx);
         });

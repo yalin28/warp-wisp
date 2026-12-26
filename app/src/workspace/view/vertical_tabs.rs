@@ -4328,9 +4328,9 @@ impl PaneGroup {
             IPaneType::EnvVarCollection => TypedPane::EnvVarCollection,
             IPaneType::AIFact => TypedPane::AIFact,
             IPaneType::AIDocument => TypedPane::AIDocument,
-            IPaneType::GetStarted | IPaneType::NetworkLog | IPaneType::DeferredPlaceholder => {
-                TypedPane::Other
-            }
+            #[cfg(any(test, feature = "server_transport"))]
+            IPaneType::NetworkLog => TypedPane::Other,
+            IPaneType::GetStarted | IPaneType::DeferredPlaceholder => TypedPane::Other,
             #[cfg(test)]
             IPaneType::Dummy => TypedPane::Other,
         }

@@ -6,7 +6,7 @@ use anyhow::Result;
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use bytes::Bytes;
-use reqwest::Url;
+use url::Url;
 use warpui_core::assets::asset_cache::{
     Asset, AssetCache, AssetSource, AssetState, AsyncAssetId, AsyncAssetType,
 };
@@ -140,7 +140,13 @@ impl AssetCacheExt for AssetCache {
     }
 }
 
+#[cfg(not(feature = "remote"))]
+async fn fetch_file_to_memory(_: Url) -> Result<Bytes> {
+    anyhow::bail!("Remote asset loading is disabled")
+}
+
 /// Fetches a file from the given `url` to memory.
+#[cfg(feature = "remote")]
 async fn fetch_file_to_memory(url: Url) -> Result<Bytes, anyhow::Error> {
     cfg_if::cfg_if! {
         if #[cfg(target_family = "wasm")] {

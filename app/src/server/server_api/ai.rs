@@ -1,3 +1,4 @@
+#[cfg(any(test, feature = "server_transport"))]
 use std::collections::HashMap;
 #[cfg(any(test, feature = "codebase_indexing"))]
 use std::collections::HashSet;
@@ -6,9 +7,9 @@ use std::path::Path;
 #[cfg(any(test, feature = "codebase_indexing"))]
 use std::time::Duration;
 
+#[cfg(any(test, feature = "server_transport"))]
 use anyhow::anyhow;
 use async_trait::async_trait;
-use base64::Engine;
 use chrono::{DateTime, Utc};
 #[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::full_source_code_embedding::store_client::{
@@ -18,28 +19,14 @@ use codebase_context::index::full_source_code_embedding::store_client::{
 use codebase_context::index::full_source_code_embedding::{
     self, CodebaseContextConfig, ContentHash, EmbeddingConfig, NodeHash, RepoMetadata,
 };
-use cynic::{MutationBuilder, QueryBuilder};
 #[cfg(any(test, feature = "codebase_indexing"))]
 use itertools::Itertools;
 #[cfg(test)]
 use mockall::automock;
-use prost::Message;
-use warp_core::features::FeatureFlag;
 use warp_errors::report_error;
-use warp_graphql::ai::{AgentTaskState, PlatformErrorCode};
-use warp_graphql::client::Operation;
-use warp_graphql::mutations::confirm_file_artifact_upload::{
-    ConfirmFileArtifactUpload, ConfirmFileArtifactUploadInput, ConfirmFileArtifactUploadResult,
-    ConfirmFileArtifactUploadVariables,
-};
-use warp_graphql::mutations::create_file_artifact_upload_target::{
-    CreateFileArtifactUploadTarget, CreateFileArtifactUploadTargetInput,
-    CreateFileArtifactUploadTargetResult, CreateFileArtifactUploadTargetVariables,
-};
-use warp_graphql::mutations::delete_ai_conversation::{
-    DeleteAIConversation, DeleteAIConversationVariables, DeleteConversationInput,
-    DeleteConversationResult,
-};
+#[cfg(any(test, feature = "server_transport"))]
+use warp_graphql::ai::AgentTaskState;
+use warp_graphql::ai::PlatformErrorCode;
 #[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::mutations::generate_code_embeddings::{
     GenerateCodeEmbeddings, GenerateCodeEmbeddingsInput, GenerateCodeEmbeddingsResult,
@@ -48,15 +35,6 @@ use warp_graphql::mutations::generate_code_embeddings::{
 #[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::mutations::populate_merkle_tree_cache::{
     PopulateMerkleTreeCache, PopulateMerkleTreeCacheResult, PopulateMerkleTreeCacheVariables,
-};
-use warp_graphql::mutations::request_bonus::{
-    ProvideNegativeFeedbackResponseForAiConversation,
-    ProvideNegativeFeedbackResponseForAiConversationInput,
-    ProvideNegativeFeedbackResponseForAiConversationVariables, RequestsRefundedResult,
-};
-use warp_graphql::mutations::update_agent_task::{
-    AgentTaskStatusMessageInput, UpdateAgentTask, UpdateAgentTaskInput, UpdateAgentTaskResult,
-    UpdateAgentTaskVariables,
 };
 #[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::mutations::update_merkle_tree::{
@@ -67,11 +45,8 @@ use warp_graphql::mutations::update_merkle_tree::{
 use warp_graphql::queries::codebase_context_config::{
     CodebaseContextConfigQuery, CodebaseContextConfigResult, CodebaseContextConfigVariables,
 };
-use warp_graphql::queries::free_available_models::{
-    FreeAvailableModels, FreeAvailableModelsInput, FreeAvailableModelsResult,
-    FreeAvailableModelsVariables,
-};
 #[cfg(not(feature = "agent_mode_evals"))]
+#[cfg(any(test, feature = "server_transport"))]
 use warp_graphql::queries::get_ai_credit_availability::{
     GetAICreditAvailability, GetAICreditAvailabilityVariables,
 };
@@ -79,14 +54,12 @@ use warp_graphql::queries::get_ai_credit_availability::{
 use warp_graphql::queries::get_available_harnesses::{
     GetAvailableHarnesses, GetAvailableHarnessesVariables,
 };
-use warp_graphql::queries::get_feature_model_choices::{
-    GetFeatureModelChoices, GetFeatureModelChoicesVariables,
-};
 #[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::queries::get_relevant_fragments::{
     GetRelevantFragmentsQuery, GetRelevantFragmentsResult, GetRelevantFragmentsVariables,
 };
 #[cfg(not(feature = "agent_mode_evals"))]
+#[cfg(any(test, feature = "server_transport"))]
 use warp_graphql::queries::get_request_limit_info::{
     GetRequestLimitInfo, GetRequestLimitInfoVariables,
 };
@@ -99,12 +72,51 @@ use warp_graphql::queries::sync_merkle_tree::{
     SyncMerkleTree, SyncMerkleTreeInput, SyncMerkleTreeResult, SyncMerkleTreeVariables,
 };
 use warp_multi_agent_api::ConversationData;
+#[cfg(any(test, feature = "server_transport"))]
+use {
+    super::ServerApi,
+    super::harness_support::{UploadField, UploadFieldValue, UploadTarget},
+    crate::server::graphql::{get_request_context, get_user_facing_error_message},
+    base64::Engine,
+    cynic::{MutationBuilder, QueryBuilder},
+    prost::Message,
+    warp_core::features::FeatureFlag,
+    warp_graphql::client::Operation,
+    warp_graphql::mutations::confirm_file_artifact_upload::{
+        ConfirmFileArtifactUpload, ConfirmFileArtifactUploadInput, ConfirmFileArtifactUploadResult,
+        ConfirmFileArtifactUploadVariables,
+    },
+    warp_graphql::mutations::create_file_artifact_upload_target::{
+        CreateFileArtifactUploadTarget, CreateFileArtifactUploadTargetInput,
+        CreateFileArtifactUploadTargetResult, CreateFileArtifactUploadTargetVariables,
+    },
+    warp_graphql::mutations::delete_ai_conversation::{
+        DeleteAIConversation, DeleteAIConversationVariables, DeleteConversationInput,
+        DeleteConversationResult,
+    },
+    warp_graphql::mutations::request_bonus::{
+        ProvideNegativeFeedbackResponseForAiConversation,
+        ProvideNegativeFeedbackResponseForAiConversationInput,
+        ProvideNegativeFeedbackResponseForAiConversationVariables, RequestsRefundedResult,
+    },
+    warp_graphql::mutations::update_agent_task::{
+        AgentTaskStatusMessageInput, UpdateAgentTask, UpdateAgentTaskInput, UpdateAgentTaskResult,
+        UpdateAgentTaskVariables,
+    },
+    warp_graphql::queries::free_available_models::{
+        FreeAvailableModels, FreeAvailableModelsInput, FreeAvailableModelsResult,
+        FreeAvailableModelsVariables,
+    },
+    warp_graphql::queries::get_feature_model_choices::{
+        GetFeatureModelChoices, GetFeatureModelChoicesVariables,
+    },
+};
 
-use super::ServerApi;
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 use super::download::write_response_body_to_path;
-use super::harness_support::{UploadField, UploadFieldValue, UploadTarget};
 #[cfg(not(feature = "agent_mode_evals"))]
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::BonusGrant;
 pub use crate::ai::agent::UserQueryMode;
 use crate::ai::agent::api::ServerConversationToken;
@@ -120,25 +132,27 @@ pub use crate::ai::ambient_agents::{
 use crate::ai::artifacts::Artifact;
 #[cfg(any(test, feature = "ai_providers"))]
 use crate::ai::harness_availability::HarnessAvailability;
+#[cfg(any(test, feature = "server_transport"))]
+use crate::ai::llms::LLMModelHost;
 use crate::ai::llms::{
-    AvailableLLMs, DisableReason, LLMContextWindow, LLMInfo, LLMModelHost, LLMSpec,
-    LLMUsageMetadata, ModelsByFeature, RoutingHostConfig,
+    AvailableLLMs, DisableReason, LLMContextWindow, LLMInfo, LLMSpec, LLMUsageMetadata,
+    ModelsByFeature, RoutingHostConfig,
 };
 #[cfg(feature = "agent_mode_evals")]
 use crate::ai::request_usage_model::RequestLimitInfo;
 use crate::ai::{AICreditAvailability, RequestUsageInfo};
 use crate::persistence::model::ConversationUsageMetadata;
-use crate::server::graphql::{
-    get_request_context, get_user_facing_error_message, llm_provider_from_gql,
-};
+use crate::server::graphql::llm_provider_from_gql;
 use crate::terminal::model::block::SerializedBlock;
 #[cfg(not(feature = "agent_mode_evals"))]
+#[cfg(any(test, feature = "server_transport"))]
 use crate::{
     server::ids::ServerId,
     workspaces::{gql_convert::PLACEHOLDER_WORKSPACE_UID, workspace::WorkspaceUid},
 };
 
 /// A status update for a task, optionally including a platform error code.
+#[cfg_attr(not(any(test, feature = "server_transport")), expect(dead_code))]
 pub struct TaskStatusUpdate {
     pub message: String,
     pub error_code: Option<PlatformErrorCode>,
@@ -163,6 +177,7 @@ where
 
 impl TaskStatusUpdate {
     /// Create a status update with just a message (no error code).
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn message(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -251,6 +266,7 @@ impl InitialSnapshotToken {
 
 /// Request body for `POST /agent/conversations/{conversation_id}/fork`.
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) struct ForkConversationRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<String>,
@@ -272,6 +288,7 @@ pub struct RunFollowupRequest {
 // --- Orchestrations V2 messaging types ---
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct SendAgentMessageRequest {
     pub to: Vec<String>,
     pub subject: String,
@@ -280,6 +297,7 @@ pub struct SendAgentMessageRequest {
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct SendAgentMessageResponse {
     pub message_ids: Vec<String>,
 }
@@ -383,6 +401,7 @@ pub enum ArtifactDownloadResponse {
 }
 
 impl ArtifactDownloadResponse {
+    #[cfg(any(test, feature = "server_transport"))]
     fn common(&self) -> &ArtifactDownloadCommonFields {
         match self {
             ArtifactDownloadResponse::Screenshot { common, .. }
@@ -390,6 +409,7 @@ impl ArtifactDownloadResponse {
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn artifact_uid(&self) -> &str {
         &self.common().artifact_uid
     }
@@ -401,6 +421,7 @@ impl ArtifactDownloadResponse {
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn content_type(&self) -> &str {
         match self {
             ArtifactDownloadResponse::Screenshot { data, .. } => &data.content_type,
@@ -408,6 +429,7 @@ impl ArtifactDownloadResponse {
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn filename(&self) -> Option<&str> {
         match self {
             ArtifactDownloadResponse::Screenshot { .. } => None,
@@ -444,33 +466,39 @@ pub struct FileArtifactResponseData {
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct AttachmentFileInfo {
     pub filename: String,
     pub mime_type: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct PrepareAttachmentUploadsRequest {
     pub files: Vec<AttachmentFileInfo>,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct DownloadAttachmentsRequest {
     pub attachment_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, serde::Deserialize)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct AttachmentDownloadInfo {
     pub attachment_id: String,
     pub download_url: String,
 }
 
 #[derive(Debug, Clone, serde::Deserialize)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct DownloadAttachmentsResponse {
     pub attachments: Vec<AttachmentDownloadInfo>,
 }
 
 #[derive(Debug, Clone, serde::Deserialize)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct AttachmentUploadInfo {
     pub attachment_id: String,
     /// Presigned URL form of [`Self::upload_target`], kept for compatibility.
@@ -480,6 +508,7 @@ pub struct AttachmentUploadInfo {
     pub upload_target: Option<UploadTarget>,
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl AttachmentUploadInfo {
     /// The target to upload this attachment to, synthesizing a presigned `PUT`
     /// from [`Self::upload_url`] when the server did not send an upload target.
@@ -494,11 +523,13 @@ impl AttachmentUploadInfo {
 }
 
 #[derive(Debug, Clone, serde::Deserialize)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct PrepareAttachmentUploadsResponse {
     pub attachments: Vec<AttachmentUploadInfo>,
 }
 
 #[derive(Debug, Clone)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct CreateFileArtifactUploadRequest {
     pub conversation_id: Option<String>,
     pub run_id: Option<String>,
@@ -510,6 +541,7 @@ pub struct CreateFileArtifactUploadRequest {
 }
 
 #[derive(Debug, Clone)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct FileArtifactRecord {
     pub artifact_uid: String,
     pub filepath: String,
@@ -518,12 +550,14 @@ pub struct FileArtifactRecord {
 }
 
 #[derive(Debug, Clone)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct FileArtifactUploadHeaderInfo {
     pub name: String,
     pub value: String,
 }
 
 #[derive(Debug, Clone)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct FileArtifactUploadTargetInfo {
     pub url: String,
     pub method: String,
@@ -533,6 +567,7 @@ pub struct FileArtifactUploadTargetInfo {
 }
 
 #[derive(Debug, Clone)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct CreateFileArtifactUploadResponse {
     pub artifact: FileArtifactRecord,
     pub upload_target: FileArtifactUploadTargetInfo,
@@ -540,6 +575,7 @@ pub struct CreateFileArtifactUploadResponse {
 
 /// Filter parameters for listing ambient agent tasks.
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(not(any(test, feature = "server_transport")), expect(dead_code))]
 pub struct TaskListFilter {
     pub creator_uid: Option<String>,
     pub updated_after: Option<DateTime<Utc>>,
@@ -554,17 +590,22 @@ pub struct TaskListFilter {
     pub ancestor_run_id: Option<String>,
     pub config_name: Option<String>,
     pub model_id: Option<String>,
+    #[cfg(any(test, feature = "server_transport"))]
     pub artifact_type: Option<ArtifactType>,
     pub search_query: Option<String>,
+    #[cfg(any(test, feature = "server_transport"))]
     pub sort_by: Option<RunSortBy>,
+    #[cfg(any(test, feature = "server_transport"))]
     pub sort_order: Option<RunSortOrder>,
     pub cursor: Option<String>,
 }
 
 /// Artifact type filter values accepted by the public API.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(test, feature = "server_transport"))]
 pub enum ArtifactType {}
 
+#[cfg(any(test, feature = "server_transport"))]
 impl ArtifactType {
     pub fn as_query_param(self) -> &'static str {
         match self {}
@@ -573,8 +614,10 @@ impl ArtifactType {
 
 /// Sort-by values accepted by the public API.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(test, feature = "server_transport"))]
 pub enum RunSortBy {}
 
+#[cfg(any(test, feature = "server_transport"))]
 impl RunSortBy {
     pub fn as_query_param(self) -> &'static str {
         match self {}
@@ -583,8 +626,10 @@ impl RunSortBy {
 
 /// Sort-order values accepted by the public API.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(test, feature = "server_transport"))]
 pub enum RunSortOrder {}
 
+#[cfg(any(test, feature = "server_transport"))]
 impl RunSortOrder {
     pub fn as_query_param(self) -> &'static str {
         match self {}
@@ -592,6 +637,7 @@ impl RunSortOrder {
 }
 
 /// Build the path + query string for `GET /api/v1/agent/runs` from a filter.
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) fn build_list_agent_runs_url(limit: i32, filter: &TaskListFilter) -> String {
     let mut url = format!("agent/runs?limit={limit}");
 
@@ -669,6 +715,7 @@ pub(crate) fn build_run_followup_url(run_id: &AmbientAgentTaskId) -> String {
     format!("agent/runs/{run_id}/followups")
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) fn build_fork_conversation_url(conversation_id: &str) -> String {
     format!(
         "agent/conversations/{}/fork",
@@ -676,10 +723,12 @@ pub(crate) fn build_fork_conversation_url(conversation_id: &str) -> String {
     )
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 struct ListRunsResponse {
     runs: Vec<AmbientAgentTask>,
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl<'de> serde::Deserialize<'de> for ListRunsResponse {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -779,6 +828,7 @@ pub trait AIClient: 'static + Send + Sync {
     /// `session_debug_until` is the deadline of an open post-failure debug window. It is
     /// deliberately separate from `status_message` so a refresh can move the deadline without
     /// rewriting the failure text the run reported.
+    #[cfg(any(test, feature = "server_transport"))]
     async fn update_agent_task(
         &self,
         task_id: AmbientAgentTaskId,
@@ -852,11 +902,13 @@ pub trait AIClient: 'static + Send + Sync {
         task_id: &AmbientAgentTaskId,
     ) -> anyhow::Result<(), anyhow::Error>;
 
+    #[cfg(any(test, feature = "server_transport"))]
     async fn create_file_artifact_upload_target(
         &self,
         request: CreateFileArtifactUploadRequest,
     ) -> anyhow::Result<CreateFileArtifactUploadResponse, anyhow::Error>;
 
+    #[cfg(any(test, feature = "server_transport"))]
     async fn confirm_file_artifact_upload(
         &self,
         artifact_uid: String,
@@ -868,12 +920,14 @@ pub trait AIClient: 'static + Send + Sync {
         artifact_uid: &str,
     ) -> anyhow::Result<ArtifactDownloadResponse, anyhow::Error>;
 
+    #[cfg(any(test, feature = "server_transport"))]
     async fn prepare_attachments_for_upload(
         &self,
         task_id: &AmbientAgentTaskId,
         files: &[AttachmentFileInfo],
     ) -> anyhow::Result<PrepareAttachmentUploadsResponse, anyhow::Error>;
 
+    #[cfg(any(test, feature = "server_transport"))]
     async fn download_task_attachments(
         &self,
         task_id: &AmbientAgentTaskId,
@@ -882,6 +936,7 @@ pub trait AIClient: 'static + Send + Sync {
 
     // --- Orchestrations V2 messaging ---
 
+    #[cfg(any(test, feature = "server_transport"))]
     async fn send_agent_message(
         &self,
         request: SendAgentMessageRequest,
@@ -914,6 +969,7 @@ pub trait AIClient: 'static + Send + Sync {
     ) -> anyhow::Result<ReadAgentMessageResponse, anyhow::Error>;
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 fn into_file_artifact_record(
     artifact: warp_graphql::mutations::create_file_artifact_upload_target::FileArtifact,
 ) -> FileArtifactRecord {
@@ -925,6 +981,7 @@ fn into_file_artifact_record(
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl ServerApi {
     pub(crate) async fn send_agent_message_for_task(
         &self,
@@ -975,6 +1032,7 @@ impl ServerApi {
 /// domain type. Unknown variants bubble as an error rather than being silently
 /// dropped, because a server-provided field we can't represent will almost certainly
 /// cause the upload to fail.
+#[cfg(any(test, feature = "server_transport"))]
 fn convert_upload_field(
     field: warp_graphql::mutations::create_file_artifact_upload_target::FileArtifactUploadField,
 ) -> anyhow::Result<UploadField> {
@@ -1001,6 +1059,7 @@ fn convert_upload_field(
 
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
+#[cfg(any(test, feature = "server_transport"))]
 impl AIClient for ServerApi {
     #[cfg(feature = "agent_mode_evals")]
     async fn get_request_limit_info(&self) -> Result<RequestUsageInfo, anyhow::Error> {
@@ -1739,6 +1798,7 @@ impl AIClient for ServerApi {
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl TryFrom<warp_graphql::queries::get_feature_model_choices::FeatureModelChoice>
     for ModelsByFeature
 {
@@ -1769,6 +1829,7 @@ impl TryFrom<warp_graphql::workspace::FeatureModelChoice> for ModelsByFeature {
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl TryFrom<warp_graphql::queries::get_feature_model_choices::AvailableLlms> for AvailableLLMs {
     type Error = anyhow::Error;
 
@@ -1795,6 +1856,7 @@ impl TryFrom<warp_graphql::workspace::AvailableLlms> for AvailableLLMs {
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl From<warp_graphql::queries::get_feature_model_choices::LlmInfo> for LLMInfo {
     fn from(value: warp_graphql::queries::get_feature_model_choices::LlmInfo) -> Self {
         let host_configs = {
@@ -1873,6 +1935,7 @@ impl From<warp_graphql::workspace::LlmInfo> for LLMInfo {
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl From<warp_graphql::queries::get_feature_model_choices::RoutingHostConfig>
     for RoutingHostConfig
 {
@@ -1893,6 +1956,7 @@ impl From<warp_graphql::workspace::RoutingHostConfig> for RoutingHostConfig {
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl From<warp_graphql::queries::get_feature_model_choices::LlmModelHost> for LLMModelHost {
     fn from(value: warp_graphql::queries::get_feature_model_choices::LlmModelHost) -> Self {
         match value {
@@ -1918,6 +1982,7 @@ impl From<warp_graphql::queries::get_feature_model_choices::LlmModelHost> for LL
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl From<warp_graphql::queries::get_feature_model_choices::LlmSpec> for LLMSpec {
     fn from(value: warp_graphql::queries::get_feature_model_choices::LlmSpec) -> Self {
         Self {
@@ -1938,6 +2003,7 @@ impl From<warp_graphql::workspace::LlmSpec> for LLMSpec {
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl From<warp_graphql::queries::get_feature_model_choices::LlmUsageMetadata> for LLMUsageMetadata {
     fn from(value: warp_graphql::queries::get_feature_model_choices::LlmUsageMetadata) -> Self {
         Self {
@@ -1956,6 +2022,7 @@ impl From<warp_graphql::workspace::LlmUsageMetadata> for LLMUsageMetadata {
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl From<warp_graphql::queries::get_feature_model_choices::DisableReason> for DisableReason {
     fn from(value: warp_graphql::queries::get_feature_model_choices::DisableReason) -> Self {
         match value {
@@ -2051,6 +2118,7 @@ impl TryFrom<warp_graphql::ai::AIConversation> for ServerAIConversationMetadata 
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl TryFrom<warp_graphql::queries::list_ai_conversations::AIConversationMetadata>
     for ServerAIConversationMetadata
 {

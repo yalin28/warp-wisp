@@ -8,6 +8,16 @@ fn fetch_bytes(source: &AssetSource) -> Result<Bytes> {
     }
 }
 
+#[cfg(not(feature = "remote"))]
+#[test]
+fn remote_assets_are_rejected_before_fetching() {
+    let source = url_source("https://example.invalid/font.woff2");
+    assert_eq!(
+        fetch_bytes(&source).unwrap_err().to_string(),
+        "Remote asset loading is disabled"
+    );
+}
+
 #[test]
 fn data_uri_source_decodes_base64_payload() {
     let source = data_uri_source("data:image/png;base64,iVBORw0KGgo=")

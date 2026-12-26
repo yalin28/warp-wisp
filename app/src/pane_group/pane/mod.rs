@@ -10,6 +10,7 @@
 //! used to render a [`PaneView`] which internally renders the pane, including the [`BackingView`].
 pub(super) mod ai_document_pane;
 pub(super) mod env_var_collection_pane;
+#[cfg(any(test, feature = "server_transport"))]
 pub(super) mod network_log_pane;
 pub(super) mod settings_pane;
 pub(super) mod terminal_pane;
@@ -38,6 +39,7 @@ use crate::drive::sharing::ShareableObject;
 use crate::env_vars::view::env_var_collection::EnvVarCollectionView;
 use crate::menu::MenuItem;
 use crate::pane_group::focus_state::PaneFocusHandle;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::network_log_view::NetworkLogView;
 use crate::server::telemetry::SharingDialogSource;
 use crate::settings::PaneSettings;
@@ -121,6 +123,7 @@ pub(crate) enum IPaneType {
     AIFact,
     AIDocument,
     GetStarted,
+    #[cfg(any(test, feature = "server_transport"))]
     NetworkLog,
     DeferredPlaceholder,
     /// A pane type only for tests.
@@ -142,6 +145,7 @@ impl Display for IPaneType {
             IPaneType::AIFact => write!(f, "AI Fact"),
             IPaneType::AIDocument => write!(f, "AI Document"),
             IPaneType::GetStarted => write!(f, "GetStarted"),
+            #[cfg(any(test, feature = "server_transport"))]
             IPaneType::NetworkLog => write!(f, "Network Log"),
             IPaneType::DeferredPlaceholder => write!(f, "Placeholder"),
             #[cfg(test)]
@@ -193,6 +197,7 @@ impl PaneId {
     }
 
     /// Creates a [`PaneId`] from a [`ViewContext<PaneView<NetworkLogView>>`].
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn from_network_log_pane_ctx(ctx: &ViewContext<PaneView<NetworkLogView>>) -> Self {
         Self::new_from_ctx(IPaneType::NetworkLog, ctx)
     }
@@ -233,6 +238,7 @@ impl PaneId {
     }
 
     /// Creates a [`PaneId`] from a [`PaneView<NetworkLogView>`] entity ID.
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn from_network_log_pane_view(
         network_log_pane_view: &ViewHandle<PaneView<NetworkLogView>>,
     ) -> Self {
@@ -327,6 +333,7 @@ impl PaneId {
                 ChildView::<PaneView<AIDocumentView>>::with_id(self.0.pane_view_id).finish()
             }
             IPaneType::GetStarted => Empty::new().finish(),
+            #[cfg(any(test, feature = "server_transport"))]
             IPaneType::NetworkLog => {
                 ChildView::<PaneView<NetworkLogView>>::with_id(self.0.pane_view_id).finish()
             }

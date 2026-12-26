@@ -1,6 +1,8 @@
 use std::fmt::Display;
+#[cfg(any(test, feature = "server_transport"))]
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "server_transport"))]
 use anyhow::Result;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -8,19 +10,24 @@ use settings::macros::{define_settings_group, maybe_define_setting, register_set
 use settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
 use warp_core::features::FeatureFlag;
 use warp_errors::{report_error, report_if_error};
+#[cfg(any(test, feature = "server_transport"))]
 use warp_graphql::mutations::update_user_settings::UpdateUserSettingsInput;
 pub use warp_terminal::model::secrets::RegexDisplayInfo;
 use warpui::{AppContext, Entity, ModelContext, SingletonEntity, UpdateModel};
 
 use super::cloud_preferences_syncer::CloudPreferencesSyncer;
 use crate::ai::blocklist::telemetry_banner::should_collect_ai_ugc_telemetry;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::auth::AuthStateProvider;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::auth::auth_state::AuthState;
 use crate::cloud_object::model::persistence::CloudModel;
 use crate::server::cloud_objects::update_manager::UpdateManager;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ServerApiProvider;
 #[cfg(any(test, feature = "test-util"))]
 use crate::server::server_api::auth::MockAuthClient;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::auth::{AuthClient, SyncedUserSettings};
 use crate::terminal::safe_mode_settings::SafeModeSettings;
 use crate::workspaces::workspace::EnterpriseSecretRegex;
@@ -142,7 +149,9 @@ maybe_define_setting!(HasInitializedDefaultSecretRegexes, group: PrivacySettings
 /// Singleton model for managing the user's privacy settings (whether the user has enabled crash
 /// reporting and/or telemetry).
 pub struct PrivacySettings {
+    #[cfg(any(test, feature = "server_transport"))]
     auth_state: Arc<AuthState>,
+    #[cfg(any(test, feature = "server_transport"))]
     auth_client: Option<Arc<dyn AuthClient>>,
     pub is_telemetry_enabled: bool,
     pub is_crash_reporting_enabled: bool,
@@ -240,7 +249,9 @@ impl PrivacySettings {
     /// settings are fetched later via `fetch_or_update_settings`, which is called from
     /// `on_user_fetched` after the user's auth state is established.
     fn new(ctx: &mut ModelContext<Self>) -> Self {
+        #[cfg(any(test, feature = "server_transport"))]
         let auth_state = AuthStateProvider::as_ref(ctx).get().clone();
+        #[cfg(any(test, feature = "server_transport"))]
         let auth_client = (!crate::warp_lite::is_active())
             .then(|| ServerApiProvider::as_ref(ctx).get_auth_client());
 
@@ -291,7 +302,9 @@ impl PrivacySettings {
             HasInitializedDefaultSecretRegexes::new_from_storage(ctx);
 
         Self {
+            #[cfg(any(test, feature = "server_transport"))]
             auth_state,
+            #[cfg(any(test, feature = "server_transport"))]
             auth_client,
             is_crash_reporting_enabled,
             is_telemetry_enabled,
@@ -374,6 +387,7 @@ impl PrivacySettings {
     }
 
     /// Fetch the user's privacy settings from the server if any or update the server settings.
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn fetch_or_update_settings(&self, ctx: &mut ModelContext<Self>) {
         let Some(auth_client_clone) = self.auth_client.clone() else {
             return;
@@ -387,6 +401,7 @@ impl PrivacySettings {
     /// Initializes state from the [`SyncedUserSettings`] fetched from the server, if any.
     /// If there are no settings from the server, updates the server settings with local settings.
     /// TODO: Make this a server-side db transaction.
+    #[cfg(any(test, feature = "server_transport"))]
     fn initialize_from_fetched_settings_or_update_settings(
         &mut self,
         fetched_settings: Result<Option<SyncedUserSettings>>,
@@ -419,6 +434,7 @@ impl PrivacySettings {
         self.maybe_sync_with_warp_drive_prefs(ctx);
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     fn overwrite_local_settings_if_cloud_disabled(
         &mut self,
         fetched_settings: SyncedUserSettings,
@@ -510,6 +526,7 @@ impl PrivacySettings {
                     .set_value(new_value, ctx);
             });
 
+            #[cfg(any(test, feature = "server_transport"))]
             if self.auth_state.is_logged_in()
                 && let Some(auth_client) = self.auth_client.clone()
             {
@@ -545,6 +562,7 @@ impl PrivacySettings {
                 let _ = settings.is_telemetry_enabled.set_value(new_value, ctx);
             });
 
+            #[cfg(any(test, feature = "server_transport"))]
             if self.auth_state.is_logged_in()
                 && let Some(auth_client) = self.auth_client.clone()
             {
@@ -580,6 +598,7 @@ impl PrivacySettings {
                 .set_value(new_value, ctx);
         });
 
+        #[cfg(any(test, feature = "server_transport"))]
         if self.auth_state.is_logged_in()
             && let Some(auth_client) = self.auth_client.clone()
         {
@@ -687,7 +706,9 @@ impl PrivacySettings {
     }
 
     /// Sends request(s) to update server-side user settings with current local values.
+    #[cfg(any(test, feature = "server_transport"))]
     fn update_server_with_local_settings(&self, ctx: &mut ModelContext<Self>) {
+        #[cfg(any(test, feature = "server_transport"))]
         if self.auth_state.is_logged_in()
             && let Some(auth_client) = self.auth_client.clone()
         {

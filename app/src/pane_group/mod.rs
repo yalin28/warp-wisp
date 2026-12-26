@@ -170,6 +170,7 @@ mod tests;
 
 pub use pane::ai_document_pane::AIDocumentPane;
 pub use pane::env_var_collection_pane::EnvVarCollectionPane;
+#[cfg(any(test, feature = "server_transport"))]
 pub use pane::network_log_pane::NetworkLogPane;
 pub use pane::settings_pane::SettingsPane;
 pub use pane::terminal_pane::TerminalPane;

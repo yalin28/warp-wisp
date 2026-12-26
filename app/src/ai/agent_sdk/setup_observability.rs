@@ -12,13 +12,13 @@ use crate::server::server_api::ai::{AIClient, AgentRunClientEventRequest};
 #[derive(Clone)]
 pub(crate) struct SetupClientEventReporter {
     run_id: Option<AmbientAgentTaskId>,
-    ai_client: Arc<dyn AIClient>,
+    ai_client: Option<Arc<dyn AIClient>>,
     background: Arc<Background>,
 }
 
 impl SetupClientEventReporter {
     /// Constructs a reporter for setup paths that are intentionally not backed by an Oz run.
-    pub(crate) fn noop(ai_client: Arc<dyn AIClient>, background: Arc<Background>) -> Self {
+    pub(crate) fn noop(ai_client: Option<Arc<dyn AIClient>>, background: Arc<Background>) -> Self {
         Self {
             run_id: None,
             ai_client,
@@ -86,11 +86,10 @@ impl SetupClientEventReporter {
         finish_timestamp: DateTime<Utc>,
         is_error: bool,
     ) {
-        let Some(run_id) = self.run_id else {
+        let (Some(run_id), Some(ai_client)) = (self.run_id, self.ai_client.clone()) else {
             return;
         };
 
-        let ai_client = self.ai_client.clone();
         self.background
             .spawn(async move {
                 let request = AgentRunClientEventRequest::setup_metric_event(

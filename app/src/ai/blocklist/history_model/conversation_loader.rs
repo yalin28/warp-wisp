@@ -268,9 +268,9 @@ impl BlocklistAIHistoryModel {
             box_future(futures::future::ready(result))
         } else {
             // Load from server asynchronously
-            if let Some(server_token) = metadata.server_conversation_token {
-                // Extract the server API before creating the async future
-                let server_api = ServerApiProvider::as_ref(ctx).get_ai_client();
+            if let Some(server_token) = metadata.server_conversation_token
+                && let Some(server_api) = ServerApiProvider::as_ref(ctx).ai_client()
+            {
                 box_future(load_conversation_from_server(
                     conversation_id,
                     server_token,
@@ -309,6 +309,9 @@ impl BlocklistAIHistoryModel {
             return self.load_conversation_data(conversation_id, ctx);
         }
 
+        let Some(server_api) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return box_future(futures::future::ready(None));
+        };
         // Fallback: load directly from the server. This handles cases where
         // cloud metadata hasn't been merged into the local history model yet
         // (e.g. timing on startup, or conversations only surfaced via
@@ -317,7 +320,6 @@ impl BlocklistAIHistoryModel {
             "No local metadata for server token {}, falling back to server fetch",
             server_token.as_str()
         );
-        let server_api = ServerApiProvider::as_ref(ctx).get_ai_client();
         box_future(load_conversation_from_server(
             conversation_id,
             server_token.clone(),

@@ -13,6 +13,7 @@ pub struct TaskSecrets {
     pub task_secrets: TaskSecretsResult,
 }
 
+#[cfg(any(test, feature = "transport"))]
 crate::client::define_operation! {
     task_secrets(TaskSecretsVariables) -> TaskSecrets;
 }

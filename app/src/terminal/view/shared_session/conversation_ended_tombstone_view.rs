@@ -15,14 +15,16 @@ use warpui::{
 
 use super::cloud_conversation_continuation::TombstoneCta;
 use crate::ai::agent::conversation::AIConversationId;
+#[cfg(any(test, feature = "server_transport"))]
+use crate::ai::ambient_agents::AmbientAgentTask;
 use crate::ai::ambient_agents::{
-    AmbientAgentTask, AmbientAgentTaskId, AmbientConversationStatus,
-    conversation_output_status_from_conversation,
+    AmbientAgentTaskId, AmbientConversationStatus, conversation_output_status_from_conversation,
 };
 use crate::ai::artifacts::{Artifact, ArtifactButtonsRow, ArtifactButtonsRowEvent};
 use crate::ai::blocklist::{BlocklistAIHistoryModel, format_credits};
 use crate::appearance::Appearance;
 use crate::server::ids::SyncId;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ServerApiProvider;
 use crate::settings::ai::{AISettings, AISettingsChangedEvent};
 use crate::ui_components::blended_colors;
@@ -112,6 +114,7 @@ impl TombstoneDisplayData {
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     fn enrich_from_task(&mut self, task: AmbientAgentTask) {
         // Use task title if we don't have a conversation title.
         if self.title.is_none() {
@@ -272,9 +275,11 @@ impl ConversationEndedTombstoneView {
                 ArtifactButtonsRowEvent::OpenPullRequest { url } => {
                     ctx.open_url(url);
                 }
+                #[cfg(any(test, feature = "server_transport"))]
                 ArtifactButtonsRowEvent::ViewScreenshots { artifact_uids } => {
                     crate::ai::artifacts::open_screenshot_lightbox(artifact_uids, ctx);
                 }
+                #[cfg(any(test, feature = "server_transport"))]
                 ArtifactButtonsRowEvent::DownloadFile { artifact_uid } => {
                     crate::ai::artifacts::download_file_artifact(artifact_uid, ctx);
                 }
@@ -289,6 +294,7 @@ impl ConversationEndedTombstoneView {
         });
 
         // Fetch AmbientAgentTask for additional metadata (source, skill, artifacts, etc.)
+        #[cfg(any(test, feature = "server_transport"))]
         if let Some(task_id) = task_id {
             let ai_client = ServerApiProvider::handle(ctx).as_ref(ctx).get_ai_client();
             ctx.spawn(

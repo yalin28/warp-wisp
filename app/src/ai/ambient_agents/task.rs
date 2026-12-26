@@ -157,6 +157,7 @@ pub enum ExecutionLocation {
     Remote,
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl ExecutionLocation {
     pub(crate) fn as_query_param(self) -> &'static str {
         match self {
@@ -594,7 +595,9 @@ pub struct RequestUsage {
 
 /// Cancel an ambient agent task and show a toast with the result.
 pub fn cancel_task_with_toast<V: View>(task_id: AmbientAgentTaskId, ctx: &mut ViewContext<V>) {
-    let ai_client = ServerApiProvider::handle(ctx).as_ref(ctx).get_ai_client();
+    let Some(ai_client) = ServerApiProvider::handle(ctx).as_ref(ctx).ai_client() else {
+        return;
+    };
     let window_id = ctx.window_id();
     ctx.spawn(
         async move { ai_client.cancel_ambient_agent_task(&task_id).await },
@@ -616,7 +619,9 @@ pub fn cancel_task_with_toast<V: View>(task_id: AmbientAgentTaskId, ctx: &mut Vi
 
 /// Cancel an ambient agent task without surfacing a toast to the user.
 pub fn cancel_task_silently<V: View>(task_id: AmbientAgentTaskId, ctx: &mut ViewContext<V>) {
-    let ai_client = ServerApiProvider::handle(ctx).as_ref(ctx).get_ai_client();
+    let Some(ai_client) = ServerApiProvider::handle(ctx).as_ref(ctx).ai_client() else {
+        return;
+    };
     ctx.spawn(
         async move { ai_client.cancel_ambient_agent_task(&task_id).await },
         move |_view, result, _| {

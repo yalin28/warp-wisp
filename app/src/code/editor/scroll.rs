@@ -4,6 +4,7 @@ use warp_util::path::LineAndColumnArg;
 #[cfg_attr(target_family = "wasm", allow(dead_code))]
 #[derive(Clone)]
 pub enum ScrollPosition {
+    #[cfg_attr(not(any(test, feature = "server_transport")), expect(dead_code))]
     LineAndColumn(LineAndColumnArg),
     FocusedDiffHunk,
 }

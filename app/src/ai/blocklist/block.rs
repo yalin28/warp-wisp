@@ -307,9 +307,11 @@ pub fn init(app: &mut AppContext) {
         ),
     ]);
 
-    code_diff_view::init(app);
-    requested_command::init(app);
-    cli::init(app);
+    if !crate::warp_lite::is_active() {
+        code_diff_view::init(app);
+        requested_command::init(app);
+        cli::init(app);
+    }
 }
 
 #[cfg(feature = "local_fs")]
@@ -6253,7 +6255,9 @@ impl TypedActionView for AIBlock {
                     ctx.open_url(&url);
                     return;
                 }
-                let ai_client = ServerApiProvider::handle(ctx).as_ref(ctx).get_ai_client();
+                let Some(ai_client) = ServerApiProvider::handle(ctx).as_ref(ctx).ai_client() else {
+                    return;
+                };
                 let artifact_uid = artifact_uid.clone();
                 let artifact_uid_for_error = artifact_uid.clone();
                 ctx.spawn(

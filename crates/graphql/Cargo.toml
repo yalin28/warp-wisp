@@ -11,17 +11,17 @@ anyhow.workspace = true
 async-channel = { workspace = true, optional = true }
 chrono.workspace = true
 cynic.workspace = true
-http_client.workspace = true
+http_client = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
-http.workspace = true
-instant.workspace = true
+http = { workspace = true, optional = true }
+instant = { workspace = true, optional = true }
 log.workspace = true
 persistence.workspace = true
-reqwest.workspace = true
+reqwest = { workspace = true, optional = true }
 serde.workspace = true
 thiserror.workspace = true
 warp_core.workspace = true
-warp_errors = { workspace = true, features = ["reqwest-errors"] }
+warp_errors.workspace = true
 warp_graphql_schema.workspace = true
 websocket = { workspace = true, optional = true }
 
@@ -32,6 +32,10 @@ graphql-ws-client = { workspace = true, optional = true, features = ["client-cyn
 graphql-ws-client = { workspace = true, optional = true, features = ["client-cynic", "ws_stream_wasm"] }
 
 [dev-dependencies]
+http.workspace = true
+instant.workspace = true
+reqwest.workspace = true
+warp_errors = { workspace = true, features = ["reqwest-errors"] }
 http_client = { workspace = true, features = ["test-util"] }
 
 [build-dependencies]
@@ -39,10 +43,11 @@ anyhow.workspace = true
 cynic-codegen.workspace = true
 
 [features]
-default = ["cloud_sync", "api_keys", "codebase_indexing", "agent_harnesses"]
-agent_harnesses = []
-codebase_indexing = []
-api_keys = []
-cloud_sync = ["dep:async-channel", "dep:futures", "dep:graphql-ws-client", "dep:websocket", "websocket/graphql"]
+transport = ["dep:http_client", "dep:http", "dep:instant", "dep:reqwest", "warp_errors/reqwest-errors"]
+default = ["transport", "cloud_sync", "api_keys", "codebase_indexing", "agent_harnesses"]
+agent_harnesses = ["transport"]
+codebase_indexing = ["transport"]
+api_keys = ["transport"]
+cloud_sync = ["transport", "dep:async-channel", "dep:futures", "dep:graphql-ws-client", "dep:websocket", "websocket/graphql"]
 # Enables utilities for testing.
 test-util = []

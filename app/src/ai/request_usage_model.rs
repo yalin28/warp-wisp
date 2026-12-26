@@ -180,8 +180,9 @@ struct ServerAvailabilityState {
     last_error: Option<String>,
 }
 
+#[derive(Default)]
 pub struct AIRequestUsageModel {
-    ai_client: Arc<dyn AIClient>,
+    ai_client: Option<Arc<dyn AIClient>>,
 
     /// The last time at which `request_limit_info` was updated.
     last_update_time: Option<Instant>,
@@ -220,7 +221,7 @@ impl AIRequestUsageModel {
         let request_limit_info = cached_request_limit_info.unwrap_or_default();
 
         Self {
-            ai_client,
+            ai_client: Some(ai_client),
             request_limit_info,
             last_update_time: None,
             bonus_grants: vec![],
@@ -231,7 +232,7 @@ impl AIRequestUsageModel {
     #[cfg(test)]
     pub fn new_for_test(ai_client: Arc<dyn AIClient>) -> Self {
         Self {
-            ai_client,
+            ai_client: Some(ai_client),
             last_update_time: None,
             request_limit_info: RequestLimitInfo::default(),
             bonus_grants: vec![],
@@ -258,7 +259,10 @@ impl AIRequestUsageModel {
             return receiver;
         }
 
-        let ai_client = self.ai_client.clone();
+        let Some(ai_client) = self.ai_client.clone() else {
+            let _ = sender.send(None);
+            return receiver;
+        };
         let mut sender = Some(sender);
         ctx.spawn(
             async move { ai_client.get_request_limit_info().await },
@@ -338,9 +342,10 @@ impl AIRequestUsageModel {
         if self.server_availability.refresh_in_flight {
             return;
         }
+        let Some(ai_client) = self.ai_client.clone() else {
+            return;
+        };
         self.server_availability.refresh_in_flight = true;
-
-        let ai_client = self.ai_client.clone();
         ctx.spawn(
             async move { ai_client.get_ai_credit_availability().await },
             |model, result, ctx| {
@@ -411,7 +416,9 @@ impl AIRequestUsageModel {
             return;
         }
 
-        let ai_client = self.ai_client.clone();
+        let Some(ai_client) = self.ai_client.clone() else {
+            return;
+        };
         ctx.spawn(
             async move {
                 ai_client

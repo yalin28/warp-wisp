@@ -63,7 +63,7 @@ warpui_core.workspace = true
 wgpu = { workspace = true, optional = true }
 
 [dev-dependencies]
-asset_cache.workspace = true
+asset_cache = { workspace = true, features = ["remote"] }
 env_logger.workspace = true
 futures-timer = "3.0.2"
 image = { workspace = true, default-features = false, features = ["png"] }

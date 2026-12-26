@@ -5,7 +5,9 @@ use warp_core::ui::theme::AnsiColorIdentifier;
 use warpui::elements::{ChildView, Element, Empty, ParentElement, Wrap};
 use warpui::{AppContext, Entity, TypedActionView, View, ViewContext, ViewHandle};
 
-use super::{Artifact, file_button_label};
+use super::Artifact;
+#[cfg(any(test, feature = "server_transport"))]
+use super::file_button_label;
 use crate::notebooks::NotebookId;
 use crate::terminal::input::MenuPositioning;
 use crate::view_components::action_button::{
@@ -18,6 +20,7 @@ const BUTTON_MAX_TEXT_WIDTH: f32 = 200.;
 /// A view that renders a set of artifact buttons (plans, branches, PRs)
 pub struct ArtifactButtonsRow {
     buttons: Vec<ViewHandle<ActionButton>>,
+    #[cfg(any(test, feature = "server_transport"))]
     theme: Arc<dyn ActionButtonTheme>,
 }
 
@@ -26,10 +29,12 @@ impl ArtifactButtonsRow {
         let theme: Arc<dyn ActionButtonTheme> = Arc::new(SecondaryTheme);
         Self {
             buttons: collect_buttons(artifacts, &theme, ctx),
+            #[cfg(any(test, feature = "server_transport"))]
             theme,
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn update_artifacts(&mut self, artifacts: &[Artifact], ctx: &mut ViewContext<Self>) {
         self.buttons = collect_buttons(artifacts, &self.theme, ctx);
         ctx.notify();
@@ -37,20 +42,44 @@ impl ArtifactButtonsRow {
 }
 
 pub enum ArtifactButtonsRowEvent {
-    OpenPlan { notebook_uid: NotebookId },
-    CopyBranch { branch: String },
-    OpenPullRequest { url: String },
-    ViewScreenshots { artifact_uids: Vec<String> },
-    DownloadFile { artifact_uid: String },
+    OpenPlan {
+        notebook_uid: NotebookId,
+    },
+    CopyBranch {
+        branch: String,
+    },
+    OpenPullRequest {
+        url: String,
+    },
+    #[cfg(any(test, feature = "server_transport"))]
+    ViewScreenshots {
+        artifact_uids: Vec<String>,
+    },
+    #[cfg(any(test, feature = "server_transport"))]
+    DownloadFile {
+        artifact_uid: String,
+    },
 }
 
 #[derive(Debug, Clone)]
 pub enum ArtifactButtonAction {
-    OpenPlan { notebook_uid: NotebookId },
-    CopyBranch { branch: String },
-    OpenPullRequest { url: String },
-    ViewScreenshots { artifact_uids: Vec<String> },
-    DownloadFile { artifact_uid: String },
+    OpenPlan {
+        notebook_uid: NotebookId,
+    },
+    CopyBranch {
+        branch: String,
+    },
+    OpenPullRequest {
+        url: String,
+    },
+    #[cfg(any(test, feature = "server_transport"))]
+    ViewScreenshots {
+        artifact_uids: Vec<String>,
+    },
+    #[cfg(any(test, feature = "server_transport"))]
+    DownloadFile {
+        artifact_uid: String,
+    },
 }
 
 impl Entity for ArtifactButtonsRow {
@@ -93,11 +122,13 @@ impl TypedActionView for ArtifactButtonsRow {
             ArtifactButtonAction::OpenPullRequest { url } => {
                 ArtifactButtonsRowEvent::OpenPullRequest { url: url.clone() }
             }
+            #[cfg(any(test, feature = "server_transport"))]
             ArtifactButtonAction::ViewScreenshots { artifact_uids } => {
                 ArtifactButtonsRowEvent::ViewScreenshots {
                     artifact_uids: artifact_uids.clone(),
                 }
             }
+            #[cfg(any(test, feature = "server_transport"))]
             ArtifactButtonAction::DownloadFile { artifact_uid } => {
                 ArtifactButtonsRowEvent::DownloadFile {
                     artifact_uid: artifact_uid.clone(),
@@ -115,6 +146,7 @@ fn collect_buttons(
     ctx: &mut ViewContext<ArtifactButtonsRow>,
 ) -> Vec<ViewHandle<ActionButton>> {
     let mut buttons = Vec::new();
+    #[cfg(any(test, feature = "server_transport"))]
     let mut screenshot_uids = Vec::new();
 
     for artifact in artifacts {
@@ -155,6 +187,7 @@ fn collect_buttons(
                     }));
                 }
             }
+            #[cfg(any(test, feature = "server_transport"))]
             Artifact::Screenshot {
                 artifact_uid,
                 mime_type: _,
@@ -162,6 +195,7 @@ fn collect_buttons(
             } => {
                 screenshot_uids.push(artifact_uid.clone());
             }
+            #[cfg(any(test, feature = "server_transport"))]
             Artifact::File {
                 artifact_uid,
                 filepath,
@@ -176,10 +210,13 @@ fn collect_buttons(
             }
             // External references are reported for reverse-lookup and have no
             // actionable button in the artifact row.
+            #[cfg(not(any(test, feature = "server_transport")))]
+            Artifact::Screenshot { .. } | Artifact::File { .. } => {}
             Artifact::ExternalReference { .. } => {}
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     if !screenshot_uids.is_empty() {
         let theme = theme.clone();
         buttons.push(ctx.add_typed_action_view(move |_| {
@@ -238,6 +275,7 @@ fn make_pr_button(
     )
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 fn make_screenshot_button(
     label: String,
     artifact_uids: Vec<String>,
@@ -253,6 +291,7 @@ fn make_screenshot_button(
     )
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 fn make_file_button(
     label: String,
     artifact_uid: String,

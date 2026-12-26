@@ -187,6 +187,7 @@ pub fn initialize(
 
 // Reconstruct sqlite database as part of Logout v0.
 #[cfg_attr(not(feature = "local_fs"), allow(unused_variables))]
+#[cfg(any(test, feature = "server_transport"))]
 pub fn reconstruct(sender: &Option<SyncSender<ModelEvent>>) {
     cfg_if::cfg_if! {
         if #[cfg(feature = "local_fs")] {

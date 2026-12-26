@@ -1469,7 +1469,9 @@ impl LLMPreferences {
             return;
         }
 
-        let ai_api_client = ServerApiProvider::as_ref(ctx).get_ai_client();
+        let Some(ai_api_client) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return;
+        };
         ctx.spawn(
             async move { ai_api_client.get_feature_model_choices().await },
             |me, result, ctx| match result {
@@ -1492,7 +1494,9 @@ impl LLMPreferences {
 
     /// No auth required (i.e. to populate the pre-login onboarding picker).
     fn refresh_public_models(&self, ctx: &mut ModelContext<Self>) {
-        let ai_api_client = ServerApiProvider::as_ref(ctx).get_ai_client();
+        let Some(ai_api_client) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return;
+        };
         ctx.spawn(
             async move { ai_api_client.get_free_available_models(None).await },
             |me, result, ctx| match result {

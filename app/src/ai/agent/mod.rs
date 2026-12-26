@@ -754,6 +754,7 @@ impl RenderableAIError {
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     fn is_transient_network_transport_error(error: &reqwest::Error) -> bool {
         // If reqwest has an HTTP status, the server responded. Preserve the existing generic
         // rendering for those failures rather than calling them lost connections.
@@ -835,6 +836,7 @@ impl From<&Arc<AIApiError>> for RenderableAIError {
                 user_display_message: user_display_message.clone(),
             },
             AIApiError::ServerOverloaded => Self::ServerOverloaded,
+            #[cfg(any(test, feature = "server_transport"))]
             AIApiError::Transport(error)
             | AIApiError::Deserialization(DeserializationError::Transport(error)) => {
                 // A transport error with no HTTP status is a lost-connection failure; one that

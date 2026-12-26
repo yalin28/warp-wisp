@@ -1,25 +1,9 @@
 use anyhow::{Context as _, Result};
 use serde::de::DeserializeOwned;
 use warp_core::channel::ChannelState;
-use warp_errors::{ErrorExt, register_error};
+pub use warp_errors::HttpStatusError;
 
 use crate::base_client::{AmbientHeaderPolicy, BaseClient};
-
-/// Typed error for HTTP operations so retry classifiers can inspect status failures.
-#[derive(Debug, thiserror::Error)]
-#[error("HTTP request failed with status {status}: {body}")]
-pub struct HttpStatusError {
-    pub status: u16,
-    pub body: String,
-}
-
-impl ErrorExt for HttpStatusError {
-    fn is_actionable(&self) -> bool {
-        !matches!(self.status, 408 | 429)
-    }
-}
-
-register_error!(HttpStatusError);
 
 #[derive(serde::Deserialize)]
 struct PublicApiError {

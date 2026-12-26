@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::convert::TryInto;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+#[cfg(any(test, feature = "server_transport"))]
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Once};
 use std::{fs, thread};
@@ -616,6 +617,7 @@ fn ensure_owner_only_file(_path: &Path) -> Result<()> {
     Ok(())
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 pub(super) fn reconstruct(sender: SyncSender<ModelEvent>) {
     report_if_error!(
         sender

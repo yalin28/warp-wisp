@@ -1,33 +1,47 @@
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 use std::time::Duration;
 
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 use anyhow::anyhow;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 use futures::future::Either;
+#[cfg(any(test, feature = "server_transport"))]
 use warp_core::send_telemetry_from_ctx;
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 use warpui::r#async::Timer;
-use warpui::{AppContext, Entity, ModelContext, SingletonEntity};
+#[cfg(any(test, feature = "server_transport"))]
+use warpui::{AppContext, SingletonEntity};
+use warpui::{Entity, ModelContext};
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::agent::conversation::AIConversationId;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::agent::{
     AIAgentAction, AIAgentActionResultType, AIAgentActionType, SendMessageToAgentResult,
 };
 use crate::ai::ambient_agents::AmbientAgentTaskId;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::blocklist::history_model::BlocklistAIHistoryModel;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::blocklist::telemetry::{
     BlocklistOrchestrationTelemetryEvent, TeamAgentCommunicationFailedEvent,
     TeamAgentCommunicationFailureReason, TeamAgentCommunicationKind,
     TeamAgentCommunicationTransport, TeamAgentOrchestrationVersion,
 };
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ServerApiProvider;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ai::{SendAgentMessageRequest, SendAgentMessageResponse};
 
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 const SEND_AGENT_MESSAGE_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct SendMessageToAgentExecutor {
@@ -35,12 +49,14 @@ pub struct SendMessageToAgentExecutor {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg(any(test, feature = "server_transport"))]
 enum SendMessageTaskResolution {
     ConversationTask,
     AmbientTaskFallback,
     NoTaskContext,
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 fn sender_run_id_and_task_id_for_send(
     conversation_id: AIConversationId,
     ambient_agent_task_id: Option<AmbientAgentTaskId>,
@@ -68,6 +84,7 @@ fn sender_run_id_and_task_id_for_send(
 }
 
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 async fn send_agent_message_with_timeout(
     server_api: std::sync::Arc<crate::server::server_api::ServerApi>,
     ai_client: std::sync::Arc<dyn crate::server::server_api::ai::AIClient>,
@@ -101,6 +118,7 @@ async fn send_agent_message_with_timeout(
 }
 
 #[cfg(target_family = "wasm")]
+#[cfg(any(test, feature = "server_transport"))]
 async fn send_agent_message_with_timeout(
     server_api: std::sync::Arc<crate::server::server_api::ServerApi>,
     ai_client: std::sync::Arc<dyn crate::server::server_api::ai::AIClient>,
@@ -136,6 +154,16 @@ impl SendMessageToAgentExecutor {
         true
     }
 
+    #[cfg(not(any(test, feature = "server_transport")))]
+    pub(super) fn execute(
+        &mut self,
+        _: ExecuteActionInput,
+        _: &mut ModelContext<Self>,
+    ) -> AnyActionExecution {
+        ActionExecution::<()>::InvalidAction.into()
+    }
+
+    #[cfg(any(test, feature = "server_transport"))]
     pub(super) fn execute(
         &mut self,
         input: ExecuteActionInput,

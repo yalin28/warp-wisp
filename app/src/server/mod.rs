@@ -6,7 +6,9 @@ pub mod graphql;
 #[cfg(all(not(target_family = "wasm"), feature = "warp_managed_secrets"))]
 pub mod iap_identity_minter;
 pub mod ids;
+#[cfg(any(test, feature = "server_transport"))]
 pub mod network_log_pane_manager;
+#[cfg(any(test, feature = "server_transport"))]
 pub mod network_log_view;
 pub mod retry_strategies;
 pub mod server_api;
@@ -14,6 +16,8 @@ pub mod server_api;
 pub mod sync_queue;
 pub mod team_scope;
 pub mod telemetry;
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) mod telemetry_ext;
 
+#[cfg(any(test, feature = "server_transport"))]
 pub use warp_core::operating_system_info::OperatingSystemInfo;

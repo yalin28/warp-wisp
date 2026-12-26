@@ -29,6 +29,7 @@ pub enum RecordingTelemetryEvent {
     },
     /// Emitted when a `StopRecording` action's finalization resolves, carrying
     /// the outcome and finalized recording metadata.
+    #[cfg_attr(not(any(test, feature = "server_transport")), expect(dead_code))]
     Stopped {
         /// Client-generated UUID identifying this recording, matching the
         /// `Started` event.

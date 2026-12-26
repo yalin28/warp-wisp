@@ -1,10 +1,14 @@
 // Session-sharing specific logic for BlocklistAIController.
 // This module extends BlocklistAIController with methods used when viewing a shared session
 // and defines state used only for session sharing.
+#[cfg(any(test, feature = "server_transport"))]
 use std::collections::HashMap;
 
 use itertools::Itertools;
-use session_sharing_protocol::common::{AgentAttachment, ParticipantId, ServerConversationToken};
+#[cfg(any(test, feature = "server_transport"))]
+use session_sharing_protocol::common::AgentAttachment;
+use session_sharing_protocol::common::{ParticipantId, ServerConversationToken};
+#[cfg(any(test, feature = "server_transport"))]
 use warp_core::features::FeatureFlag;
 use warp_errors::report_error;
 use warp_multi_agent_api::client_action::Action;
@@ -14,13 +18,18 @@ use warpui::{AppContext, ModelContext, SingletonEntity};
 
 use super::response_stream::ResponseStreamId;
 use super::{BlocklistAIController, RequestInput, SessionContext};
+use crate::ai::agent::AIAgentActionId;
 use crate::ai::agent::conversation::{AIConversationId, ConversationStatus};
-use crate::ai::agent::{AIAgentActionId, AIAgentAttachment, EntrypointType};
+#[cfg(any(test, feature = "server_transport"))]
+use crate::ai::agent::{AIAgentAttachment, EntrypointType};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::attachment_utils::{
     DownloadedAttachment, build_file_attachment_map, download_file, sanitize_filename,
 };
 use crate::ai::blocklist::history_model::BlocklistAIHistoryModel;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ServerApiProvider;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::terminal::model::block::BlockId;
 
 #[derive(Default)]
@@ -650,6 +659,7 @@ impl BlocklistAIController {
     }
 
     /// Execute an agent prompt on behalf of the viewer.
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn execute_agent_prompt_for_shared_session(
         &mut self,
         prompt: String,
@@ -824,6 +834,7 @@ impl BlocklistAIController {
 
     /// Helper to send a shared-session query, used both for immediate sends
     /// (no file attachments) and deferred sends (after file downloads complete).
+    #[cfg(any(test, feature = "server_transport"))]
     fn send_shared_session_query(
         &mut self,
         prompt: String,

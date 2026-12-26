@@ -46,6 +46,7 @@ pub struct AICreditAvailability {
 }
 
 impl AICreditAvailability {
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn available_with_source(credit_source: Option<AICreditSource>) -> Self {
         Self {
             available: true,
@@ -54,6 +55,7 @@ impl AICreditAvailability {
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn unavailable(denial_reason: AICreditDenialReason) -> Self {
         Self {
             available: false,

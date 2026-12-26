@@ -1,14 +1,14 @@
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
 use agent_history::agent::action_result::{RecordingStopped, StopRecordingResult};
 use futures::FutureExt;
 use futures::future::BoxFuture;
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
 use warpui::SingletonEntity;
 use warpui::{Entity, ModelContext};
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::ai::agent::AIAgentActionType;
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
 use crate::ai::{
     agent::AIAgentActionResultType,
     blocklist::{
@@ -20,7 +20,7 @@ use crate::ai::{
         },
     },
 };
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
 use crate::send_telemetry_from_ctx;
 
 pub struct StopRecordingExecutor;
@@ -30,7 +30,10 @@ impl StopRecordingExecutor {
         Self
     }
 
-    #[cfg_attr(target_family = "wasm", allow(unused_variables))]
+    #[cfg_attr(
+        any(target_family = "wasm", not(any(test, feature = "server_transport"))),
+        allow(unused_variables)
+    )]
     pub(super) fn should_autoexecute(
         &self,
         input: ExecuteActionInput,
@@ -41,18 +44,21 @@ impl StopRecordingExecutor {
             && warp_core::features::FeatureFlag::VideoRecording.is_enabled()
     }
 
-    #[cfg_attr(target_family = "wasm", allow(unused_variables))]
+    #[cfg_attr(
+        any(target_family = "wasm", not(any(test, feature = "server_transport"))),
+        allow(unused_variables)
+    )]
     pub(super) fn execute(
         &mut self,
         input: ExecuteActionInput,
         ctx: &mut ModelContext<Self>,
     ) -> AnyActionExecution {
-        #[cfg(target_family = "wasm")]
+        #[cfg(any(target_family = "wasm", not(any(test, feature = "server_transport"))))]
         {
             ActionExecution::<()>::InvalidAction.into()
         }
 
-        #[cfg(not(target_family = "wasm"))]
+        #[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
         {
             let ExecuteActionInput {
                 action,
@@ -155,7 +161,7 @@ impl Entity for StopRecordingExecutor {
 /// its own claimed reason.
 ///
 /// [`RecordingFinalization::resolve`]: super::super::recording_finalize::RecordingFinalization::resolve
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
 fn recording_stopped_telemetry(
     recording_id: &str,
     reason: FinalizeReason,

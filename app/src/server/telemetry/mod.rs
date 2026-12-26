@@ -1,42 +1,53 @@
+#[cfg(any(test, feature = "server_transport"))]
 mod collector;
+#[cfg(any(test, feature = "server_transport"))]
 mod context;
+#[cfg(any(test, feature = "server_transport"))]
 pub mod context_provider;
 mod events;
 mod macros;
+#[cfg(any(test, feature = "server_transport"))]
 pub mod rudder_message;
+#[cfg(any(test, feature = "server_transport"))]
 pub mod secret_redaction;
 
-use std::fs::File;
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
 use std::fs::OpenOptions;
-use std::future::Future;
-use std::path::{Path, PathBuf};
 
-use anyhow::Result;
-use chrono::Utc;
+#[cfg(any(test, feature = "server_transport"))]
 pub use collector::*;
+#[cfg(any(test, feature = "server_transport"))]
 pub use context::telemetry_context;
 pub use events::*;
-use futures::FutureExt;
-use rudder_message::{
-    Batch as RudderBatch, BatchMessage as RudderBatchMessageWithMetadata,
-    BatchMessageItem as RudderBatchMessage, Message as RudderMessage,
+#[cfg(any(test, feature = "server_transport"))]
+use {
+    crate::ChannelState,
+    crate::auth::UserUid,
+    crate::features::FeatureFlag,
+    crate::server::telemetry::context::AttachContext,
+    crate::server::telemetry_ext::TelemetryExt,
+    crate::settings::PrivacySettingsSnapshot,
+    anyhow::Result,
+    chrono::Utc,
+    futures::FutureExt,
+    rudder_message::{
+        Batch as RudderBatch, BatchMessage as RudderBatchMessageWithMetadata,
+        BatchMessageItem as RudderBatchMessage, Message as RudderMessage,
+    },
+    std::fs::File,
+    std::future::Future,
+    std::path::{Path, PathBuf},
+    warp_core::channel::RudderStackDestination,
+    warp_errors::report_error,
+    warpui::telemetry::Event,
 };
-use warp_core::channel::RudderStackDestination;
-use warp_errors::report_error;
-use warpui::telemetry::Event;
-
-use crate::ChannelState;
-use crate::auth::UserUid;
-use crate::features::FeatureFlag;
-use crate::server::telemetry::context::AttachContext;
-use crate::server::telemetry_ext::TelemetryExt;
-use crate::settings::PrivacySettingsSnapshot;
 
 /// Filename for file where telemetry events are written on app quit.
+#[cfg(any(test, feature = "server_transport"))]
 const RUDDER_TELEMETRY_EVENTS_FILE_NAME: &str = "rudder_telemetry_events.json";
 
 /// Filepath where the Rudder events should be written on app quit.
+#[cfg(any(test, feature = "server_transport"))]
 fn rudder_event_file_path() -> PathBuf {
     warp_core::paths::secure_state_dir()
         .unwrap_or_else(warp_core::paths::state_dir)
@@ -44,20 +55,24 @@ fn rudder_event_file_path() -> PathBuf {
 }
 
 /// Removes all telemetry events from the app telemetry event queue.
+#[cfg(any(test, feature = "server_transport"))]
 pub fn clear_event_queue() {
     let _ = warpui::telemetry::flush_events();
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 pub struct TelemetryApi {
     pub(super) client: http_client::Client,
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl Default for TelemetryApi {
     fn default() -> Self {
         Self::new()
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl TelemetryApi {
     pub fn new() -> Self {
         cfg_if::cfg_if! {

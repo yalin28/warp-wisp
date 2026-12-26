@@ -14,8 +14,16 @@
 
 mod execute;
 mod preprocess;
+#[cfg_attr(
+    not(any(test, feature = "server_transport")),
+    expect(
+        dead_code,
+        reason = "Only the upload flow consumes finalized recordings"
+    )
+)]
 pub(crate) mod recording_controller;
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) mod recording_finalize;
 pub(crate) mod recording_telemetry;
 use std::cell::RefCell;
@@ -53,6 +61,7 @@ use self::execute::{
     RunningActionPhase, TryExecuteResult,
 };
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 use self::recording_finalize::{FinalizeReason, finalize_recording_for_conversation};
 use super::BlocklistAIHistoryModel;
 use crate::ai::agent::conversation::{
@@ -1111,6 +1120,7 @@ impl BlocklistAIActionModel {
         self.executor().update(ctx, |executor, ctx| {
             executor.cancel_all_running_async_actions_for_conversation(conversation_id, reason, ctx)
         });
+        #[cfg(any(test, feature = "server_transport"))]
         #[cfg(not(target_family = "wasm"))]
         {
             // Cancelling a conversation kills the running ffmpeg process

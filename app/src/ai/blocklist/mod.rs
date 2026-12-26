@@ -11,6 +11,7 @@ pub(crate) mod diff_storage;
 pub(crate) mod diff_types;
 pub(crate) mod handoff;
 
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) mod local_agent_task_sync_model;
 #[cfg(feature = "agent_events")]
 pub(crate) mod orchestration_child_tracker;

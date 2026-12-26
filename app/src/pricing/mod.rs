@@ -1,7 +1,9 @@
 use warp_graphql::billing::{
     AddonCreditsOption, OveragesPricing, PlanPricing, PricingInfo, StripeSubscriptionPlan,
 };
-use warpui::{Entity, ModelContext, SingletonEntity};
+#[cfg(any(test, feature = "server_transport"))]
+use warpui::ModelContext;
+use warpui::{Entity, SingletonEntity};
 
 /// A global model for maintaining pricing information from the server.
 #[derive(Debug)]
@@ -16,6 +18,7 @@ impl PricingInfoModel {
     }
 
     /// Updates the model with the latest pricing information from the server.
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn update_pricing_info(&mut self, pricing_info: PricingInfo, ctx: &mut ModelContext<Self>) {
         self.pricing_info = Some(pricing_info);
         ctx.emit(PricingInfoModelEvent::PricingInfoUpdated);
@@ -66,6 +69,7 @@ impl Default for PricingInfoModel {
 
 #[derive(Debug, Clone)]
 pub enum PricingInfoModelEvent {
+    #[cfg_attr(not(any(test, feature = "server_transport")), expect(dead_code))]
     PricingInfoUpdated,
 }
 

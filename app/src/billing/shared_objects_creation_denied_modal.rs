@@ -1,12 +1,12 @@
 use std::default::Default;
 
+#[cfg(any(test, feature = "server_transport"))]
+use warpui::SingletonEntity;
 use warpui::fonts::Weight;
 use warpui::keymap::FixedBinding;
 use warpui::presenter::ChildView;
 use warpui::ui_components::components::{Coords, UiComponentStyles};
-use warpui::{
-    AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
-};
+use warpui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
 
 use super::shared_objects_creation_denied_body::{
     SharedObjectsCreationDeniedBody, SharedObjectsCreationDeniedBodyEvent,
@@ -126,6 +126,9 @@ impl SharedObjectsCreationDeniedModal {
                 // If team_uid is set, then open up the manage billing page for the team
                 // directly. The actual logic that opens the billing portal url in the
                 // browser is in the handle_model_event method of TeamsPageView.
+                #[cfg(not(any(test, feature = "server_transport")))]
+                Some(_) => {}
+                #[cfg(any(test, feature = "server_transport"))]
                 Some(team_uid) => {
                     UserWorkspaces::handle(ctx).update(ctx, move |user_workspaces, ctx| {
                         user_workspaces.generate_stripe_billing_portal_link(team_uid, ctx);

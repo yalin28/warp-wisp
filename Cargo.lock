@@ -15170,7 +15170,6 @@ dependencies = [
  "pin-project",
  "rand 0.8.6",
  "regex",
- "reqwest",
  "schemars 1.0.4",
  "serde",
  "serde_json",
@@ -15260,6 +15259,7 @@ dependencies = [
  "log",
  "reqwest",
  "sentry",
+ "thiserror 2.0.17",
  "tokio",
  "websocket",
 ]

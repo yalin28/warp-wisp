@@ -77,6 +77,7 @@ use warp_core::ui::theme::phenomenon::PhenomenonStyle;
 use warp_core::ui::theme::{AnsiColors, Fill};
 use warp_editor::editor::NavigationKey;
 use warp_errors::{report_error, report_if_error};
+#[cfg(any(test, feature = "server_transport"))]
 use warp_server_client::auth::AuthEvent;
 use warp_util::path::{LineAndColumnArg, user_friendly_path};
 use warpui::accessibility::{
@@ -245,11 +246,13 @@ use crate::network::{NetworkStatus, NetworkStatusEvent};
 use crate::notebooks::CloudNotebook;
 use crate::notification::NotificationContext;
 use crate::palette::PaletteMode;
+#[cfg(any(test, feature = "server_transport"))]
+use crate::pane_group::NetworkLogPane;
 use crate::pane_group::pane::ActionOrigin;
 use crate::pane_group::{
     self, AnyPaneContent, ChildAgentOrigin, CodeReviewPanelArg, Direction as PaneGroupDirection,
-    Direction, NetworkLogPane, NewTerminalOptions, PaneGroup, PaneId, PanesLayout,
-    TabBarHoverIndex, TerminalPaneId,
+    Direction, NewTerminalOptions, PaneGroup, PaneId, PanesLayout, TabBarHoverIndex,
+    TerminalPaneId,
 };
 use crate::persistence::ModelEvent;
 use crate::projects::ProjectManagementModel;
@@ -278,6 +281,7 @@ use crate::server::cloud_objects::update_manager::{
     ObjectOperation, OperationSuccessType, UpdateManager, UpdateManagerEvent,
 };
 use crate::server::ids::{ObjectUid, ServerId, SyncId};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::network_log_pane_manager::NetworkLogPaneManager;
 use crate::server::server_api::{ServerApi, ServerApiProvider, ServerTime};
 use crate::server::telemetry::{
@@ -986,6 +990,7 @@ pub struct Workspace {
     user_menu: ViewHandle<Menu<WorkspaceAction>>,
     native_modal: ViewHandle<NativeModal>,
     shared_objects_creation_denied_modal: ViewHandle<SharedObjectsCreationDeniedModal>,
+    #[cfg(any(test, feature = "server_transport"))]
     shown_staging_banner_count: u32,
 
     // When user's open WEB for the first time, we ask them to select a preference of
@@ -2108,6 +2113,7 @@ impl Workspace {
     }
 
     /// Subscribe to the [`ServerApiProvider`] model to report status changes.
+    #[cfg(any(test, feature = "server_transport"))]
     fn observe_server_api(ctx: &mut ViewContext<Self>) {
         let server_api_events = ServerApiProvider::handle(ctx);
         ctx.subscribe_to_model(&server_api_events, |me, _, event, ctx| {
@@ -2574,6 +2580,7 @@ impl Workspace {
         let import_modal = (!crate::warp_lite::is_active()).then(|| Self::build_import_modal(ctx));
 
         if !crate::warp_lite::is_active() {
+            #[cfg(any(test, feature = "server_transport"))]
             Self::observe_server_api(ctx);
         }
 
@@ -2752,6 +2759,7 @@ impl Workspace {
             left_panel_views,
             right_panel_view,
             working_directories_model,
+            #[cfg(any(test, feature = "server_transport"))]
             shown_staging_banner_count: 0,
 
             #[cfg(target_family = "wasm")]
@@ -3490,6 +3498,9 @@ impl Workspace {
         ambient_agent_task_id: Option<AmbientAgentTaskId>,
         ctx: &mut ViewContext<Self>,
     ) {
+        let Some(ai_client) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return;
+        };
         // Create the tab immediately with a loading state
         let new_pane_group = ctx.add_typed_action_view(|ctx| {
             PaneGroup::new_for_conversation_transcript_viewer_loading(
@@ -3512,7 +3523,6 @@ impl Workspace {
             .push(self.tabs[new_tab_index].pane_group.id());
         self.activate_tab_internal(new_tab_index, ctx);
 
-        let ai_client = ServerApiProvider::as_ref(ctx).get_ai_client();
         let server_token = conversation_id;
         let local_conversation_id =
             BlocklistAIHistoryModel::handle(ctx).update(ctx, |history, _| {
@@ -10319,7 +10329,9 @@ impl Workspace {
         ctx: &mut ViewContext<Self>,
     ) {
         let window_id = ctx.window_id();
-        let ai_client = ServerApiProvider::as_ref(ctx).get_ai_client();
+        let Some(ai_client) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return;
+        };
 
         ctx.spawn(
             async move {
@@ -10479,8 +10491,9 @@ impl Workspace {
             // errors during cloud-to-cloud handoff replay.
             let should_server_fork =
                 cloud_storage_enabled && fork_from_exchange.is_none();
-            if let Some(source_token) = source_server_token.filter(|_| should_server_fork) {
-                let ai_client = ServerApiProvider::as_ref(ctx).get_ai_client();
+            if let Some(source_token) = source_server_token.filter(|_| should_server_fork)
+                && let Some(ai_client) = ServerApiProvider::as_ref(ctx).ai_client()
+            {
                 ctx.spawn(
                     async move {
                         ai_client
@@ -11600,6 +11613,7 @@ impl Workspace {
     ) {
         match event {
             SettingsViewEvent::LaunchNetworkLogging => {
+                #[cfg(any(test, feature = "server_transport"))]
                 self.open_network_log_pane(ctx);
             }
             SettingsViewEvent::OpenWarpDrive if !FeatureFlag::WarpLite.is_enabled() => {
@@ -11662,6 +11676,7 @@ impl Workspace {
     /// group. If a pane already exists for the current window, refreshes its
     /// snapshot from the in-memory model and focuses it instead of opening
     /// another one.
+    #[cfg(any(test, feature = "server_transport"))]
     pub(crate) fn open_network_log_pane(&mut self, ctx: &mut ViewContext<Self>) {
         let manager = NetworkLogPaneManager::handle(ctx);
 
@@ -18724,6 +18739,7 @@ impl TypedActionView for Workspace {
                 self.show_create_auth_secret_modal(*harness, ctx);
             }
             OpenNetworkLogPane => {
+                #[cfg(any(test, feature = "server_transport"))]
                 self.open_network_log_pane(ctx);
             }
             FixSettingsWithOz { error_description } => {
@@ -19256,14 +19272,17 @@ impl TypedActionView for Workspace {
                 }
             }
             CopyAccessTokenToClipboard => {
-                // Blocking is ok here only because this action is only registered in dev and local
-                // builds to aid in debugging and development.
-                let access_token =
-                    warpui::r#async::block_on(self.server_api.get_or_refresh_access_token());
-                if let Ok(token) = access_token
-                    && let Some(bearer) = token.bearer_token()
+                #[cfg(any(test, feature = "server_transport"))]
                 {
-                    ctx.clipboard().write(ClipboardContent::plain_text(bearer));
+                    // Blocking is ok here only because this action is only registered in dev and local
+                    // builds to aid in debugging and development.
+                    let access_token =
+                        warpui::r#async::block_on(self.server_api.get_or_refresh_access_token());
+                    if let Ok(token) = access_token
+                        && let Some(bearer) = token.bearer_token()
+                    {
+                        ctx.clipboard().write(ClipboardContent::plain_text(bearer));
+                    }
                 }
             }
             CopyTextToClipboard(text) => {

@@ -14,6 +14,7 @@ use crate::ai::agent::AIAgentActionType;
 use crate::ai::blocklist::action_model::RecordingTelemetryEvent;
 use crate::ai::blocklist::action_model::recording_controller::RecordingController;
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::blocklist::action_model::recording_finalize::spawn_recording_exit_watcher;
 use crate::send_telemetry_from_ctx;
 
@@ -135,6 +136,7 @@ impl StartRecordingExecutor {
                             target,
                         );
                     });
+                    #[cfg(any(test, feature = "server_transport"))]
                     #[cfg(not(target_family = "wasm"))]
                     controller.update(ctx, |_controller, ctx| {
                         spawn_recording_exit_watcher(recording_id.clone(), ctx);

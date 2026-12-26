@@ -26,6 +26,7 @@ pub struct CreateAnonymousUser {
     #[arguments(input: $input, requestContext: $request_context)]
     pub create_anonymous_user: CreateAnonymousUserResult,
 }
+#[cfg(any(test, feature = "transport"))]
 crate::client::define_operation! {
     create_anonymous_user(CreateAnonymousUserVariables) -> CreateAnonymousUser;
 }

@@ -173,7 +173,9 @@ use crate::ai::blocklist::conversation_selection::ConversationSelectionHandle;
 use crate::ai::blocklist::handoff::{
     HandoffLaunchAttachments, PendingCloudLaunch, suggest_handoff_environment,
 };
-use crate::ai::blocklist::prompt::prompt_alert::{PromptAlertEvent, PromptAlertView};
+#[cfg(any(test, feature = "server_transport"))]
+use crate::ai::blocklist::prompt::prompt_alert::PromptAlertEvent;
+use crate::ai::blocklist::prompt::prompt_alert::PromptAlertView;
 use crate::ai::blocklist::telemetry_banner::should_collect_ai_ugc_telemetry;
 use crate::ai::blocklist::{
     AttachmentType, BlocklistAIActionModel, BlocklistAIContextEvent, BlocklistAIContextModel,
@@ -244,10 +246,13 @@ use crate::search::ai_context_menu::view::AIContextMenuAction;
 use crate::search::slash_command_menu::static_commands::commands::{self, COMMAND_REGISTRY};
 use crate::server::cloud_objects::update_manager::UpdateManager;
 use crate::server::ids::SyncId;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ServerApi;
 #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
 use crate::server::server_api::ai::AttachmentInput;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ai::{AIClient, AttachmentFileInfo};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::presigned_upload::upload_to_target;
 use crate::server::telemetry::{
     AICommandSearchEntrypoint, AgentModeAutoDetectionFalsePositivePayload,
@@ -316,7 +321,9 @@ use crate::terminal::view::ambient_agent::{
 use crate::terminal::view::ambient_agent::{
     HarnessSelector, HarnessSelectorEvent, HostSelector, HostSelectorEvent, NakedHeaderButtonTheme,
 };
-use crate::terminal::view::inline_banner::{PromptSuggestionsEvent, PromptSuggestionsView};
+#[cfg(any(test, feature = "server_transport"))]
+use crate::terminal::view::inline_banner::PromptSuggestionsEvent;
+use crate::terminal::view::inline_banner::PromptSuggestionsView;
 use crate::terminal::view::{AIQueryRouting, CodeDiffAction, resolve_ai_query_routing};
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
@@ -1806,6 +1813,7 @@ impl DeferredRemoteOperations {
 }
 
 /// Per-attachment outcome from [`upload_pending_attachments_to_task`].
+#[cfg(any(test, feature = "server_transport"))]
 enum TaskAttachmentUploadOutcome {
     /// Successfully uploaded to the task's storage bucket. `attachment_id` is the
     /// server-assigned identifier the new VM downloads at startup.
@@ -1826,6 +1834,7 @@ enum TaskAttachmentUploadOutcome {
 /// (meaning no individual uploads were attempted). Decode errors, size-limit violations,
 /// and individual HTTP failures are surfaced as [`TaskAttachmentUploadOutcome::Failed`]
 /// entries so each caller can choose its own error-handling policy (fail-fast vs. best-effort).
+#[cfg(any(test, feature = "server_transport"))]
 async fn upload_pending_attachments_to_task(
     ai_client: Arc<dyn AIClient>,
     server_api: Arc<ServerApi>,
@@ -1956,7 +1965,9 @@ pub fn init(app: &mut AppContext) {
         "Show Warp network log",
         WorkspaceAction::OpenNetworkLogPane,
     )
-    .with_enabled(|| ContextFlag::NetworkLogConsole.is_enabled())]);
+    .with_enabled(|| {
+        !crate::warp_lite::is_active() && ContextFlag::NetworkLogConsole.is_enabled()
+    })]);
 
     app.register_editable_bindings([EditableBinding::new(
         "input:clear_screen",
@@ -2110,39 +2121,41 @@ pub fn init(app: &mut AppContext) {
         ]);
     }
 
-    let slash_command_bindings = COMMAND_REGISTRY
-        .all_commands()
-        .map(|command| {
-            use crate::search::slash_command_menu::static_commands::{
-                bindings as slash_command_bindings, bindings::DefaultSlashCommandBinding,
-            };
+    if !crate::warp_lite::is_active() {
+        let slash_command_bindings = COMMAND_REGISTRY
+            .all_commands()
+            .map(|command| {
+                use crate::search::slash_command_menu::static_commands::{
+                    bindings as slash_command_bindings, bindings::DefaultSlashCommandBinding,
+                };
 
-            let context_predicate = id!("Input")
-                & !id!("IMEOpen")
-                & id!(command.name)
-                & !id!(flags::ACTIVE_INLINE_AGENT_VIEW)
-                & (id!(flags::ACTIVE_AGENT_VIEW) | id!(flags::SLASH_COMMANDS_IN_TERMINAL_FLAG));
+                let context_predicate = id!("Input")
+                    & !id!("IMEOpen")
+                    & id!(command.name)
+                    & !id!(flags::ACTIVE_INLINE_AGENT_VIEW)
+                    & (id!(flags::ACTIVE_AGENT_VIEW) | id!(flags::SLASH_COMMANDS_IN_TERMINAL_FLAG));
 
-            let mut binding = EditableBinding::new(
-                command.name,
-                slash_command_bindings::binding_description(command),
-                InputAction::TriggerSlashCommandFromKeybinding(command.name),
-            )
-            .with_context_predicate(context_predicate);
+                let mut binding = EditableBinding::new(
+                    command.name,
+                    slash_command_bindings::binding_description(command),
+                    InputAction::TriggerSlashCommandFromKeybinding(command.name),
+                )
+                .with_context_predicate(context_predicate);
 
-            binding = match slash_command_bindings::default_binding_for_command(command.name) {
-                DefaultSlashCommandBinding::None => binding,
-                DefaultSlashCommandBinding::Single(keys) => binding.with_key_binding(keys),
-                DefaultSlashCommandBinding::PerPlatform(keys) => binding
-                    .with_mac_key_binding(keys.mac)
-                    .with_linux_or_windows_key_binding(keys.linux_and_windows),
-            };
+                binding = match slash_command_bindings::default_binding_for_command(command.name) {
+                    DefaultSlashCommandBinding::None => binding,
+                    DefaultSlashCommandBinding::Single(keys) => binding.with_key_binding(keys),
+                    DefaultSlashCommandBinding::PerPlatform(keys) => binding
+                        .with_mac_key_binding(keys.mac)
+                        .with_linux_or_windows_key_binding(keys.linux_and_windows),
+                };
 
-            binding
-        })
-        .collect::<Vec<_>>();
+                binding
+            })
+            .collect::<Vec<_>>();
 
-    app.register_editable_bindings(slash_command_bindings);
+        app.register_editable_bindings(slash_command_bindings);
+    }
 
     // Fixed bindings for passive code diffs
     app.register_fixed_bindings([FixedBinding::new(
@@ -2760,6 +2773,9 @@ impl Input {
                             ctx,
                         );
                     }
+                    #[cfg(not(any(test, feature = "server_transport")))]
+                    AgentInputFooterEvent::PromptAlert(_) => {}
+                    #[cfg(any(test, feature = "server_transport"))]
                     AgentInputFooterEvent::PromptAlert(prompt_alert_event) => {
                         me.handle_prompt_alert(prompt_alert_event, ctx);
                     }
@@ -3517,6 +3533,7 @@ impl Input {
 
         let prompt_suggestions_view = ctx
             .add_typed_action_view(|ctx| PromptSuggestionsView::new(ai_input_model.clone(), ctx));
+        #[cfg(any(test, feature = "server_transport"))]
         ctx.subscribe_to_view(&prompt_suggestions_view, move |me, _, event, ctx| {
             me.handle_prompt_suggestions_event(event, ctx);
         });
@@ -4137,6 +4154,9 @@ impl Input {
                 }
                 true
             }
+            #[cfg(not(any(test, feature = "server_transport")))]
+            AIQueryRouting::NewCloudVm { .. } => true,
+            #[cfg(any(test, feature = "server_transport"))]
             AIQueryRouting::NewCloudVm { task_id } => {
                 if FeatureFlag::HandoffCloudCloud.is_enabled() {
                     let prompt = self.editor.as_ref(ctx).buffer_text(ctx).trim().to_owned();
@@ -4180,6 +4200,7 @@ impl Input {
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     fn should_upload_cloud_followup_attachments(pending_attachments: &[PendingAttachment]) -> bool {
         !pending_attachments.is_empty() && FeatureFlag::CloudModeImageContext.is_enabled()
     }
@@ -6564,6 +6585,7 @@ impl Input {
         });
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     fn handle_prompt_alert(
         &mut self,
         prompt_alert: &PromptAlertEvent,
@@ -6708,6 +6730,9 @@ impl Input {
                 self.focus_input_box(ctx);
                 self.set_ai_context_menu_open(*open, ctx);
             }
+            #[cfg(not(any(test, feature = "server_transport")))]
+            UniversalDeveloperInputButtonBarEvent::PromptAlert(_) => {}
+            #[cfg(any(test, feature = "server_transport"))]
             UniversalDeveloperInputButtonBarEvent::PromptAlert(prompt_alert_event) => {
                 self.handle_prompt_alert(prompt_alert_event, ctx);
             }
@@ -7441,6 +7466,7 @@ impl Input {
     /// [`Self::unfreeze_agent_input`], this path runs on a disconnected cloud pane rather than an
     /// active shared-session viewer, so it must restore the visible prompt and editable state
     /// directly.
+    #[cfg(any(test, feature = "server_transport"))]
     fn restore_cloud_followup_input_after_upload_failure(
         &mut self,
         prompt: &str,
@@ -13414,6 +13440,7 @@ impl Input {
             if self.editor.as_ref(ctx).buffer_text(ctx).is_empty() {
                 self.freeze_input_in_loading_state_with_text(&prompt, ctx);
             }
+            #[cfg(any(test, feature = "server_transport"))]
             let queued_query_retry = QueuedQueryModel::as_ref(ctx)
                 .queue(conversation_id)
                 .iter()
@@ -13426,6 +13453,7 @@ impl Input {
                 vec![],
                 images,
                 files,
+                #[cfg(any(test, feature = "server_transport"))]
                 queued_query_retry,
                 ctx,
             );
@@ -13857,6 +13885,7 @@ impl Input {
             attachments,
             pending_images,
             pending_files,
+            #[cfg(any(test, feature = "server_transport"))]
             None,
             ctx,
         );
@@ -13869,6 +13898,7 @@ impl Input {
     /// the prompt and attachment payloads until the async upload either succeeds and submits the
     /// prompt or fails and restores the input. A new VM execution downloads these task attachments
     /// during startup.
+    #[cfg(any(test, feature = "server_transport"))]
     fn upload_files_then_submit_cloud_followup(
         &mut self,
         task_id: crate::ai::ambient_agents::AmbientAgentTaskId,
@@ -13946,15 +13976,22 @@ impl Input {
         base_attachments: Vec<AgentAttachment>,
         images: Vec<ImageContext>,
         files: Vec<PendingFile>,
-        queued_query_retry: Option<(AIConversationId, usize, QueuedQuery)>,
+        #[cfg(any(test, feature = "server_transport"))] queued_query_retry: Option<(
+            AIConversationId,
+            usize,
+            QueuedQuery,
+        )>,
         ctx: &mut ViewContext<Self>,
     ) {
+        #[cfg(any(test, feature = "server_transport"))]
         let ambient_agent_task_id = self
             .ambient_agent_view_model()
             .and_then(|ambient_agent_model| ambient_agent_model.as_ref(ctx).task_id());
+        #[cfg(any(test, feature = "server_transport"))]
         let has_uploads = (!images.is_empty() || !files.is_empty())
             && FeatureFlag::CloudModeImageContext.is_enabled();
 
+        #[cfg(any(test, feature = "server_transport"))]
         if let Some(task_id) = ambient_agent_task_id.filter(|_| has_uploads) {
             // Upload files first, then send prompt with file references in callback
             Self::upload_files_then_send_prompt(
@@ -13967,22 +14004,22 @@ impl Input {
                 queued_query_retry,
                 ctx,
             );
-        } else {
-            // No files to upload, send prompt immediately
-            if !images.is_empty() || !files.is_empty() {
-                log::warn!("Cannot upload files: no task_id available");
-            }
-            ctx.emit(Event::SendAgentPrompt {
-                server_conversation_token,
-                prompt,
-                attachments: base_attachments,
-            });
+            return;
         }
+        if !images.is_empty() || !files.is_empty() {
+            log::warn!("Cannot upload files: no task_id available");
+        }
+        ctx.emit(Event::SendAgentPrompt {
+            server_conversation_token,
+            prompt,
+            attachments: base_attachments,
+        });
     }
 
     /// Uploads image and file attachments to GCS via presigned URLs, then emits `SendAgentPrompt`
     /// with the resulting `FileReference` attachments appended.
     #[allow(clippy::too_many_arguments)]
+    #[cfg(any(test, feature = "server_transport"))]
     fn upload_files_then_send_prompt(
         task_id: crate::ai::ambient_agents::AmbientAgentTaskId,
         server_conversation_token: Option<
@@ -15213,6 +15250,7 @@ impl Input {
         InputSettings::as_ref(app).is_universal_developer_input_enabled(app)
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     fn handle_prompt_suggestions_event(
         &mut self,
         event: &PromptSuggestionsEvent,

@@ -111,6 +111,7 @@ pub struct GetUser {
     #[arguments(requestContext: $request_context)]
     pub user: UserResult,
 }
+#[cfg(any(test, feature = "transport"))]
 crate::client::define_operation! {
     get_user(GetUserVariables) -> GetUser;
 }

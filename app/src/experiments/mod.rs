@@ -27,6 +27,7 @@ use warpui::{AppContext, SingletonEntity};
 
 use crate::auth::auth_state::AuthStateProvider;
 use crate::channel::{Channel, ChannelState};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::send_telemetry_sync_from_app_ctx;
 
 /// Number of buckets we are using to partition user traffic. The largest valid
@@ -334,6 +335,7 @@ pub trait Experiment<T: Experiment<T>>: FromStr {
             let anonymous_id = AuthStateProvider::as_ref(ctx).get().anonymous_id();
             assigned_group = Self::layer().get_assigned_group(&anonymous_id);
 
+            #[cfg(any(test, feature = "server_transport"))]
             if let Some(group) = assigned_group.as_ref() {
                 let group_assignment = group.variant();
                 // Send synchronously since this we rely on this event to collect experiment data.

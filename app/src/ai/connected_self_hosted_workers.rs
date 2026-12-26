@@ -43,7 +43,11 @@ impl ConnectedSelfHostedWorkersModel {
             AuthManagerEvent::AuthComplete => {
                 me.refresh(ctx);
             }
-            AuthManagerEvent::AuthFailed(_) | AuthManagerEvent::NeedsReauth => {
+            #[cfg(any(test, feature = "server_transport"))]
+            AuthManagerEvent::AuthFailed(_) => {
+                me.clear_workers(ctx);
+            }
+            AuthManagerEvent::NeedsReauth => {
                 me.clear_workers(ctx);
             }
         });

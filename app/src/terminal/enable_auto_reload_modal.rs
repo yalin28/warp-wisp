@@ -400,6 +400,9 @@ impl warpui::TypedActionView for EnableAutoReloadModalBody {
                 send_auto_reload_dismissed_telemetry(ctx);
                 ctx.emit(EnableAutoReloadModalBodyEvent::Close);
             }
+            #[cfg(not(any(test, feature = "server_transport")))]
+            Action::Enable => {}
+            #[cfg(any(test, feature = "server_transport"))]
             Action::Enable => {
                 let workspaces = UserWorkspaces::as_ref(ctx);
                 let Some(team_uid) = workspaces.team_uid_for_window(ctx.window_id()) else {

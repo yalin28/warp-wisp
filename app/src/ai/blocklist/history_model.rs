@@ -13,6 +13,7 @@ use itertools::Itertools as _;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use warp_cli::agent::Harness;
+#[cfg(any(test, feature = "server_transport"))]
 use warp_core::features::FeatureFlag;
 use warp_multi_agent_api::client_action::{Action, StartNewConversation};
 use warp_multi_agent_api::message::tool_call::Tool;
@@ -45,6 +46,7 @@ use crate::persistence::ModelEvent;
 use crate::persistence::model::{AgentConversation, AgentConversationData};
 #[cfg(feature = "local_fs")]
 use crate::persistence::{database_file_path_for_current_scope, establish_ro_connection};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ServerApiProvider;
 use crate::terminal::model::block::BlockId;
 use crate::terminal::view::blocklist_filter;
@@ -1870,10 +1872,12 @@ impl BlocklistAIHistoryModel {
 
         // If this conversation doesn't have server metadata yet, and it has a server conversation token,
         // fetch the metadata from the server.
+        #[cfg(any(test, feature = "server_transport"))]
         let should_fetch_metadata = FeatureFlag::CloudConversations.is_enabled()
             && conversation.server_metadata().is_none()
             && conversation.server_conversation_token().is_some();
 
+        #[cfg(any(test, feature = "server_transport"))]
         if should_fetch_metadata {
             let server_token = conversation
                 .server_conversation_token()

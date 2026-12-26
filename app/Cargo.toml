@@ -114,7 +114,7 @@ fuzzy_match.workspace = true
 handlebars.workspace = true
 hex.workspace = true
 http.workspace = true
-http_client.workspace = true
+http_client = { workspace = true, optional = true }
 image.workspace = true
 infer = "0.19.0"
 # Built WITHOUT the `symbolize` feature: `dump_pprof()` then returns a raw
@@ -161,7 +161,7 @@ rangemap.workspace = true
 rayon.workspace = true
 regex-automata = "0.4.6"
 regex.workspace = true
-reqwest.workspace = true
+reqwest = { workspace = true, optional = true }
 rust-embed.workspace = true
 sentry-log = { workspace = true, optional = true }
 inventory = "0.3"
@@ -216,13 +216,13 @@ warp_assets.workspace = true
 warp_channel_config.workspace = true
 warp_completer.workspace = true
 warp_core.workspace = true
-warp_errors = { workspace = true, features = ["reqwest-errors"] }
+warp_errors = { workspace = true, features = ["http-status"] }
 warp_editor.workspace = true
 warp_graphql.workspace = true
 warp_js = { workspace = true, optional = true }
 warp_search_core.workspace = true
 warp_server_auth.workspace = true
-warp_server_client.workspace = true
+warp_server_client = { workspace = true, optional = true }
 warp_util.workspace = true
 warpui = { workspace = true, features = ["schema_gen", "settings_value"] }
 warpui_core.workspace = true
@@ -295,13 +295,13 @@ git2 = { version = "0.20.4", default-features = false, features = [
     "vendored-libgit2",
 ] }
 http_server = { workspace = true, optional = true }
-hyper.workspace = true
+hyper = { workspace = true, optional = true }
 libsqlite3-sys = { version = "0.33.0", features = ["bundled"] }
 opentelemetry = { workspace = true, optional = true }
 opentelemetry-http = { workspace = true, optional = true }
 opentelemetry-otlp = { workspace = true, optional = true }
 opentelemetry_sdk = { workspace = true, optional = true }
-tokio.workspace = true
+tokio = { workspace = true, features = ["fs"] }
 tokio-util.workspace = true
 tracing-opentelemetry = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true, optional = true }
@@ -389,6 +389,7 @@ winreg.workspace = true
 
 [dev-dependencies]
 async-stream.workspace = true
+reqwest.workspace = true
 websocket.workspace = true
 warp_managed_secrets.workspace = true
 warp_graphql = { workspace = true, features = ["cloud_sync", "agent_harnesses"] }
@@ -421,6 +422,7 @@ warp_files = { workspace = true, features = ["test-util"] }
 repo_metadata = { workspace = true, features = ["test-util"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+hyper.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "time"] }
 
 [build-dependencies]
@@ -495,7 +497,7 @@ ask_user_question = []
 async_find = []
 clear_autosuggestion_on_escape = []
 cloud_object_initial_load = ["cloud_sync", "enforce_revisions_to_cloud_objects"]
-codebase_indexing = ["codebase_context/indexing", "warp_graphql/codebase_indexing"]
+codebase_indexing = ["server_transport", "codebase_context/indexing", "warp_graphql/codebase_indexing"]
 codebase_index_speedbump = []
 cocoa_sentry = ["crash_reporting"]
 command_predictor = []
@@ -552,7 +554,6 @@ warp_lite = [
     "kitty_keyboard_protocol",
     "inline_menu_headers",
     "warpify_footer",
-    "configurable_toolbar",
     "vertical_tabs",
     "tab_configs",
     "grouped_tabs",
@@ -874,7 +875,7 @@ log_expensive_frames_in_sentry = []
 jupyter_notebook_rendering = []
 markdown_tables = []
 markdown_mermaid = []
-mcp_server = ["dep:mcp", "agent_history/mcp", "dep:rmcp"]
+mcp_server = ["server_transport", "dep:mcp", "agent_history/mcp", "dep:rmcp"]
 mcp_oauth = []
 mcp_debugging_ids = []
 notebook_parameter = []
@@ -921,9 +922,17 @@ session_transport = [
     "warp_server_client/websocket",
     "warp_errors/websocket-errors",
 ]
-staging_iap = ["warp_server_client/staging_iap"]
+server_transport = [
+    "dep:http_client",
+    "dep:hyper",
+    "dep:reqwest",
+    "dep:warp_server_client",
+    "asset_cache/remote",
+    "warp_graphql/transport",
+]
+staging_iap = ["server_transport", "warp_server_client/staging_iap"]
 session_sharing_acls = ["session_transport"]
-skip_login = ["warp_server_client/skip_login"]
+skip_login = ["server_transport", "warp_server_client/skip_login"]
 # This feature should only be enabled when building a self-contained binary with the bundle script.
 standalone = ["warp_assets/standalone", "warp_core/standalone"]
 prompt_suggestions_via_maa = []
@@ -1057,8 +1066,9 @@ revert_to_checkpoints = []
 rewind_slash_command = []
 agent_view = []
 agent_view_block_context = ["agent_view"]
-ai_providers = ["dep:ai", "warp_graphql/agent_harnesses"]
+ai_providers = ["server_transport", "dep:ai", "warp_graphql/agent_harnesses"]
 warp_managed_secrets = [
+    "server_transport",
     "staging_iap",
     "ai_providers",
     "dep:warp_managed_secrets",

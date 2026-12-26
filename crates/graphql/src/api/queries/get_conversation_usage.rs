@@ -72,6 +72,7 @@ pub struct GetConversationUsage {
     #[arguments(requestContext: $request_context)]
     pub user: UserResult,
 }
+#[cfg(any(test, feature = "transport"))]
 crate::client::define_operation! {
     get_conversation_usage_history(GetConversationUsageVariables) -> GetConversationUsage;
 }

@@ -1,4 +1,5 @@
 pub mod auth_manager;
+#[cfg(any(test, feature = "server_transport"))]
 mod user_properties;
 pub use auth_manager::AuthManager;
 pub use auth_state::AuthStateProvider;
@@ -7,7 +8,9 @@ use url::Url;
 pub use user_uid::UserUid;
 #[cfg(any(test, feature = "tui"))]
 use warp_core::channel::ChannelState;
-pub use warp_server_auth::{auth_state, credentials, user, user_uid};
+pub use warp_server_auth::{auth_state, user_uid};
+#[cfg(any(test, feature = "server_transport"))]
+pub use warp_server_auth::{credentials, user};
 
 /// Returns the configured Warp web logout URL.
 ///

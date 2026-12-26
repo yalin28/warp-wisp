@@ -142,6 +142,7 @@ use warp_util::path::LineAndColumnArg;
 use warp_util::path::ShellFamily;
 use warpui::accessibility::{AccessibilityContent, ActionAccessibilityContent, WarpA11yRole};
 use warpui::assets::asset_cache::{AssetCache, AssetCacheEvent};
+#[cfg(any(test, feature = "server_transport"))]
 use warpui::r#async::executor::Background;
 use warpui::r#async::{SpawnedFutureHandle, Timer};
 use warpui::clipboard::ClipboardContent;
@@ -327,12 +328,13 @@ use crate::resource_center::{
 use crate::search::slash_command_menu::static_commands::commands;
 use crate::server::cloud_objects::update_manager::UpdateManager;
 use crate::server::ids::{ObjectUid, SyncId};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ServerApi;
 use crate::server::telemetry::{
-    self, AgentModeAttachContextMethod, AgentModeRewindEntrypoint, BootstrappingInfo,
-    InteractionSource, NotificationAgentVariant, NotificationsTurnedOnSource, PaletteSource,
-    PromptSuggestionViewType, SaveAsWorkflowModalSource, SecretInteraction, SharingDialogSource,
-    SlowBootstrapInfo, TelemetryEvent, ToggleBlockFilterSource, WorkflowTelemetryMetadata,
+    self, AgentModeAttachContextMethod, AgentModeRewindEntrypoint, InteractionSource,
+    NotificationAgentVariant, NotificationsTurnedOnSource, PaletteSource, PromptSuggestionViewType,
+    SaveAsWorkflowModalSource, SecretInteraction, SharingDialogSource, TelemetryEvent,
+    ToggleBlockFilterSource, WorkflowTelemetryMetadata,
 };
 use crate::session_management::{CommandContext, SessionNavigationPromptElements};
 use crate::settings::ai::FocusedTerminalInfo;
@@ -524,7 +526,12 @@ use crate::workspace::{
 use crate::workspaces::user_workspaces::{UserWorkspaces, UserWorkspacesEvent};
 use crate::{
     AIAgentActionResultType, AIRequestUsageModel, ActiveSession as WindowActiveSession, safe_error,
-    safe_warn, send_telemetry_from_ctx, send_telemetry_sync_from_ctx,
+    safe_warn, send_telemetry_from_ctx,
+};
+#[cfg(any(test, feature = "server_transport"))]
+use crate::{
+    send_telemetry_sync_from_ctx,
+    server::telemetry::{BootstrappingInfo, SlowBootstrapInfo},
 };
 
 lazy_static! {
@@ -2467,6 +2474,7 @@ pub struct TerminalView {
 
     mouse_states: TerminalViewMouseStates,
 
+    #[cfg(any(test, feature = "server_transport"))]
     server_api: Arc<ServerApi>,
     auth_state: Arc<AuthState>,
 
@@ -2491,6 +2499,7 @@ pub struct TerminalView {
 
     last_hover_fragment_boundary: Option<WithinModel<FragmentBoundary>>,
 
+    #[cfg(any(test, feature = "server_transport"))]
     bootstrap_start: Option<Instant>,
     is_login_shell_bootstrapped: bool,
     /// Set when a pending command is submitted to the shell. Cleared on the
@@ -2553,6 +2562,7 @@ pub struct TerminalView {
 
     /// Background executor for sending telemetry when a TerminalView is
     /// dropped.
+    #[cfg(any(test, feature = "server_transport"))]
     background_executor: Arc<Background>,
 
     inline_banners_state: InlineBannersState,
@@ -4024,6 +4034,7 @@ impl TerminalView {
             mouse_states: Default::default(),
             open_grid_link_tool_tip: None,
             open_rich_content_link_tool_tip: None,
+            #[cfg(any(test, feature = "server_transport"))]
             server_api: resources.server_api.clone(),
             auth_state: AuthStateProvider::as_ref(ctx).get().clone(),
             find_bar,
@@ -4032,6 +4043,7 @@ impl TerminalView {
             find_link_tx,
             highlighted_link: HighlightedLinkOption::default(),
             last_hover_fragment_boundary: None,
+            #[cfg(any(test, feature = "server_transport"))]
             bootstrap_start: None,
             is_login_shell_bootstrapped: false,
             awaiting_pending_command_completion: false,
@@ -4058,6 +4070,7 @@ impl TerminalView {
             last_exit_code: None,
             canonical_session_pwd_cache: RefCell::new(None),
             block_text_selection_start_position: None,
+            #[cfg(any(test, feature = "server_transport"))]
             background_executor: ctx.background_executor().clone(),
             inline_banners_state: Default::default(),
             bookmarked_blocks: Default::default(),
@@ -14601,7 +14614,7 @@ impl TerminalView {
     /// Will send telemetry if the current session is not bootstrapped and will show a banner to
     /// the user if this is the first bootstrap in the session.
     fn on_bootstrap_failed_timer_complete(&mut self, _: (), ctx: &mut ViewContext<Self>) {
-        let (is_ssh, shell, is_subshell, was_triggered_by_rc_file, is_wsl, is_msys2) = {
+        let (is_ssh, shell) = {
             let model = self.model.lock();
 
             // If we did actually bootstrap, or if the session is no longer usable
@@ -14614,22 +14627,7 @@ impl TerminalView {
             let shell = model
                 .pending_shell_type()
                 .map_or("unknown", |shell| shell.name());
-            let pending_subshell_info = model.pending_subshell_session();
-            let is_subshell = pending_subshell_info.is_some();
-            let was_triggered_by_rc_file = pending_subshell_info
-                .map(|info| info.was_triggered_by_rc_file_snippet)
-                .unwrap_or(false);
-            let is_wsl = model.is_pending_wsl();
-            let is_msys2 = model.is_pending_msys2();
-
-            (
-                is_ssh,
-                shell,
-                is_subshell,
-                was_triggered_by_rc_file,
-                is_wsl,
-                is_msys2,
-            )
+            (is_ssh, shell)
         };
 
         log::warn!("Bootstrapping failed for shell {shell:?} on ssh {is_ssh}");
@@ -14640,41 +14638,51 @@ impl TerminalView {
             block.unhide();
         });
 
-        // Send the bootstrapping slow event synchronously to ensure that we don't drop
-        // the event if the user quits the app before the event queue is flushed and then
-        // never reopens the app.
-        send_telemetry_sync_from_ctx!(
-            TelemetryEvent::BootstrappingSlow(BootstrappingInfo {
-                shell,
-                is_ssh,
-                is_subshell,
-                is_wsl,
-                is_msys2,
-                was_triggered_by_rc_file,
-                bootstrap_duration_seconds: None,
-                shell_version: None,
-                rcfiles_duration_seconds: None,
-                warp_attributed_bootstrap_duration_seconds: None,
-                terminal_session_id: None,
-            }),
-            ctx
-        );
+        #[cfg(any(test, feature = "server_transport"))]
+        {
+            let (is_subshell, was_triggered_by_rc_file, is_wsl, is_msys2, bootstrap_block_contents) = {
+                let model = self.model.lock();
+                let pending = model.pending_subshell_session();
+                (
+                    pending.is_some(),
+                    pending.is_some_and(|info| info.was_triggered_by_rc_file_snippet),
+                    model.is_pending_wsl(),
+                    model.is_pending_msys2(),
+                    model.block_list().bootstrap_block_contents(),
+                )
+            };
+            // Send the bootstrapping slow event synchronously to ensure that we don't drop
+            // the event if the user quits the app before the event queue is flushed and then
+            // never reopens the app.
+            send_telemetry_sync_from_ctx!(
+                TelemetryEvent::BootstrappingSlow(BootstrappingInfo {
+                    shell,
+                    is_ssh,
+                    is_subshell,
+                    is_wsl,
+                    is_msys2,
+                    was_triggered_by_rc_file,
+                    bootstrap_duration_seconds: None,
+                    shell_version: None,
+                    rcfiles_duration_seconds: None,
+                    warp_attributed_bootstrap_duration_seconds: None,
+                    terminal_session_id: None,
+                }),
+                ctx
+            );
 
-        let bootstrap_block_contents = {
-            let model = self.model.lock();
-            model.block_list().bootstrap_block_contents()
-        };
-        send_telemetry_sync_from_ctx!(
-            TelemetryEvent::BootstrappingSlowContents(SlowBootstrapInfo {
-                shell,
-                is_ssh,
-                is_subshell,
-                is_wsl,
-                is_msys2,
-                bootstrap_block_contents,
-            }),
-            ctx
-        );
+            send_telemetry_sync_from_ctx!(
+                TelemetryEvent::BootstrappingSlowContents(SlowBootstrapInfo {
+                    shell,
+                    is_ssh,
+                    is_subshell,
+                    is_wsl,
+                    is_msys2,
+                    bootstrap_block_contents,
+                }),
+                ctx
+            );
+        }
 
         if !self.is_login_shell_bootstrapped {
             log::warn!("Showing bootstrap slow toast");
@@ -25050,6 +25058,7 @@ impl TypedActionView for TerminalView {
                 self.generate_codebase_index(ctx);
             }
             LoadAgentModeConversation => {
+                #[cfg(any(test, feature = "server_transport"))]
                 self.load_agent_mode_conversation(ctx);
             }
             ShowWarpifySettings => {}
@@ -26419,27 +26428,31 @@ impl Drop for TerminalView {
             if crate::warp_lite::is_active() {
                 return;
             }
-            let was_ever_visible = self.was_ever_visible;
-            let duration_since_start = self.bootstrap_start.unwrap_or_else(Instant::now).elapsed();
-            let server_api = self.server_api.clone();
-            let privacy_settings_snapshot = self.privacy_settings_snapshot;
-            let task = self.background_executor.spawn(async move {
-                if let Err(error) = server_api
-                    .send_telemetry_event(
-                        TelemetryEvent::SessionAbandonedBeforeBootstrap {
-                            pending_shell,
-                            has_pending_ssh_session,
-                            was_ever_visible,
-                            duration_since_start,
-                        },
-                        privacy_settings_snapshot,
-                    )
-                    .await
-                {
-                    log::warn!("Error occurred with sending telemetry event: {error}");
-                }
-            });
-            task.detach();
+            #[cfg(any(test, feature = "server_transport"))]
+            {
+                let was_ever_visible = self.was_ever_visible;
+                let duration_since_start =
+                    self.bootstrap_start.unwrap_or_else(Instant::now).elapsed();
+                let server_api = self.server_api.clone();
+                let privacy_settings_snapshot = self.privacy_settings_snapshot;
+                let task = self.background_executor.spawn(async move {
+                    if let Err(error) = server_api
+                        .send_telemetry_event(
+                            TelemetryEvent::SessionAbandonedBeforeBootstrap {
+                                pending_shell,
+                                has_pending_ssh_session,
+                                was_ever_visible,
+                                duration_since_start,
+                            },
+                            privacy_settings_snapshot,
+                        )
+                        .await
+                    {
+                        log::warn!("Error occurred with sending telemetry event: {error}");
+                    }
+                });
+                task.detach();
+            }
         };
     }
 }

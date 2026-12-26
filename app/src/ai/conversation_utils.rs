@@ -15,12 +15,12 @@ pub fn delete_conversation(
     ctx: &mut AppContext,
 ) {
     let server_conversation_token = get_server_conversation_token(&conversation_id, ctx);
-    let server_api = ServerApiProvider::as_ref(ctx).get_ai_client();
+    let server_api = ServerApiProvider::as_ref(ctx).ai_client();
 
     BlocklistAIHistoryModel::handle(ctx).update(ctx, |history, model_ctx| {
         history.delete_conversation(conversation_id, terminal_view_id, model_ctx);
 
-        if let Some(token) = server_conversation_token {
+        if let (Some(token), Some(server_api)) = (server_conversation_token, server_api) {
             if FeatureFlag::CloudConversations.is_enabled() {
                 // Delete the conversation from the cloud.
                 let server_api = server_api.clone();
@@ -70,7 +70,7 @@ pub fn remove_conversation(
     let (server_conversation_token, server_api) = if delete_from_cloud {
         (
             get_server_conversation_token(&conversation_id, ctx),
-            Some(ServerApiProvider::as_ref(ctx).get_ai_client()),
+            ServerApiProvider::as_ref(ctx).ai_client(),
         )
     } else {
         (None, None)

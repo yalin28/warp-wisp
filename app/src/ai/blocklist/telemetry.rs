@@ -15,6 +15,7 @@ use crate::ai::agent::{AIAgentActionResultType, AIAgentActionType};
 #[derive(Debug, EnumDiscriminants)]
 #[strum_discriminants(derive(EnumIter))]
 pub enum BlocklistOrchestrationTelemetryEvent {
+    #[cfg_attr(not(any(test, feature = "server_transport")), expect(dead_code))]
     TeamAgentCommunicationFailed(TeamAgentCommunicationFailedEvent),
     RunAgentsCompleted(RunAgentsCompletedEvent),
     #[cfg(feature = "tui")]

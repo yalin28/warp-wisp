@@ -791,7 +791,9 @@ impl AmbientAgentViewModel {
         task_id: AmbientAgentTaskId,
         ctx: &mut ModelContext<Self>,
     ) {
-        let ai_client = ServerApiProvider::as_ref(ctx).get_ai_client();
+        let Some(ai_client) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return;
+        };
 
         // Store the task ID for later use
         self.task_id = Some(task_id);
@@ -1503,7 +1505,9 @@ impl AmbientAgentViewModel {
     }
 
     fn cancel_spawned_task(task_id: AmbientAgentTaskId, ctx: &mut ModelContext<Self>) {
-        let ai_client = ServerApiProvider::as_ref(ctx).get_ai_client();
+        let Some(ai_client) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return;
+        };
         ctx.spawn(
             async move {
                 if let Err(error) = ai_client.cancel_ambient_agent_task(&task_id).await {

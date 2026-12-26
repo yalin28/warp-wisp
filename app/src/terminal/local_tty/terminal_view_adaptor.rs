@@ -67,6 +67,7 @@ use crate::terminal::shared_session::{
     SharedSessionStatus, max_session_size,
 };
 use crate::terminal::view::{ConversationRestorationInNewPaneType, Event as TerminalViewEvent};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::terminal::writeable_pty::terminal_manager_util::wire_up_remote_server_controller_with_view;
 use crate::terminal::{TerminalManager as TerminalManagerTrait, TerminalModel, TerminalView};
 use crate::view_components::ToastFlavor;
@@ -215,6 +216,7 @@ pub(crate) fn create_terminal_view_surface(
                 });
             }
 
+            #[cfg(any(test, feature = "server_transport"))]
             wire_up_remote_server_controller_with_view(
                 &terminal_manager.remote_server_controller(),
                 view,
@@ -1377,6 +1379,7 @@ impl TerminalManager<TerminalView> {
                 }
 
                 // Execute the agent prompt in the Oz-harness case
+                #[cfg(any(test, feature = "server_transport"))]
                 terminal_view.update(ctx, |view, ctx| {
                     // Restore the sharer's frozen visual state. The buffer is cleared by
                     // system_clear_buffer when SentRequest fires from execute_agent_prompt_for_shared_session.

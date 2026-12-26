@@ -141,6 +141,7 @@ use ai::blocklist::{BlocklistAIHistoryModel, BlocklistAIPermissions};
 use ai::execution_profiles::profiles::AIExecutionProfilesModel;
 use ai::metadata_project_rules::read_project_rule_contents;
 use ai::persisted_workspace::PersistedWorkspace;
+#[cfg(any(test, feature = "server_transport"))]
 use auth::auth_manager::AuthManager;
 use auth::auth_state::{AuthState, AuthStateProvider};
 use code::opened_files::OpenedFilesModel;
@@ -163,7 +164,9 @@ use quit_warning::UnsavedStateSummary;
 use repo_metadata::{
     RepoMetadataModel, repositories::DetectedRepositories, watcher::DirectoryWatcher,
 };
+#[cfg(any(test, feature = "server_transport"))]
 use server::network_log_pane_manager::NetworkLogPaneManager;
+#[cfg(any(test, feature = "server_transport"))]
 use server::telemetry::context_provider::AppTelemetryContextProvider;
 #[cfg(feature = "local_fs")]
 use settings_view::pane_manager::SettingsPaneManager;
@@ -230,6 +233,7 @@ use warp_logging::{LogDestination, LogFrontend};
 use warp_managed_secrets::ManagedSecretManager;
 #[cfg(any(test, feature = "staging_iap"))]
 use warp_server_client::iap::{IapManager, IapManagerEvent, IapState, ManagedIapMint};
+#[cfg(any(test, feature = "server_transport"))]
 use warp_server_client::network_logging::NetworkLogModel;
 use warpui::integration::TestDriver;
 use warpui::platform::TerminationMode;
@@ -243,6 +247,7 @@ use workspace::sync_inputs::SyncedInputState;
 use self::features::FeatureFlag;
 use crate::ai::AIRequestUsageModel;
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::ambient_agents::AmbientAgentTaskId;
 use crate::ai::ambient_agents::github_auth_notifier::GitHubAuthNotifier;
 use crate::ai::blocklist::RecordingController;
@@ -293,11 +298,14 @@ use crate::server::experiments::ServerExperiments;
 use crate::server::iap_identity_minter::ManagedSecretsIapMinter;
 #[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::{QueueItem, SyncQueue};
+#[cfg(any(test, feature = "server_transport"))]
+use crate::server::telemetry::TelemetryCollector;
 pub use crate::server::telemetry::{
     AgentModeEntrypoint, AgentModeEntrypointSelectionType, TelemetryEvent,
 };
-use crate::server::telemetry::{AppStartupInfo, CloseTarget, PaletteSource, TelemetryCollector};
+use crate::server::telemetry::{AppStartupInfo, CloseTarget, PaletteSource};
 use crate::session_management::{RunningSessionSummary, SessionNavigationData};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::settings::cloud_preferences_syncer::initialize_cloud_preferences_syncer;
 use crate::settings::manager::SettingsManager;
 use crate::settings::{AccessibilitySettings, ScrollSettings, SelectionSettings};
@@ -323,7 +331,9 @@ use crate::workflows::local_workflows::LocalWorkflows;
 use crate::workspace::{
     ActiveSession, OneTimeModalModel, PaneViewLocator, ToastStack, Workspace, WorkspaceAction,
 };
+#[cfg(any(test, feature = "server_transport"))]
 use crate::workspaces::team_tester::TeamTesterStatus;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::workspaces::update_manager::TeamUpdateManager;
 use crate::workspaces::user_profiles::UserProfiles;
 use crate::workspaces::user_workspaces::{UserWorkspaces, UserWorkspacesEvent};
@@ -332,6 +342,7 @@ use crate::workspaces::user_workspaces::{UserWorkspaces, UserWorkspacesEvent};
 pub static ASSETS: warp_assets::Assets = warp_assets::Assets;
 const TUI_SECURE_STORAGE_SERVICE_SUFFIX: &str = ".tui";
 
+#[cfg(any(test, feature = "server_transport"))]
 fn determine_agent_source(
     launch_mode: &LaunchMode,
 ) -> Option<crate::ai::ambient_agents::AgentSource> {
@@ -374,6 +385,7 @@ pub(crate) enum LaunchMode {
     App {
         args: warp_cli::AppArgs,
         /// API key for server authentication, if provided via `--api-key` or `WARP_API_KEY`.
+        #[cfg(any(test, feature = "server_transport"))]
         api_key: Option<String>,
     },
 
@@ -423,6 +435,7 @@ enum TuiEntryPoint {
     },
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 enum AuthInitialization {
     Local,
     #[cfg(feature = "firebase_auth")]
@@ -441,6 +454,7 @@ impl LaunchMode {
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     fn api_key(&self) -> Option<String> {
         match self {
             LaunchMode::App { api_key, .. }
@@ -456,6 +470,7 @@ impl LaunchMode {
         }
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     fn auth_initialization(&self) -> AuthInitialization {
         if matches!(self, Self::App { .. } | Self::Test { .. }) && warp_lite::is_active() {
             return AuthInitialization::Local;
@@ -771,6 +786,7 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     let api_key = if warp_lite::is_active() {
         None
     } else {
@@ -778,6 +794,7 @@ pub fn run() -> Result<()> {
     };
     run_internal(LaunchMode::App {
         args: args.into_app_args(),
+        #[cfg(any(test, feature = "server_transport"))]
         api_key,
     })
 }
@@ -1135,6 +1152,9 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
         let mut tracing_initialization = tracing_initialization.take();
         warpui::platform::AppCallbacks {
             on_will_terminate: Some(Box::new(move |ctx| {
+                #[cfg(not(any(test, feature = "server_transport")))]
+                let _ = ctx;
+                #[cfg(any(test, feature = "server_transport"))]
                 if !warp_lite::is_active() {
                     TelemetryCollector::handle(ctx).update(ctx, |telemetry_collector, ctx| {
                         telemetry_collector.flush_telemetry_events_for_shutdown(ctx);
@@ -1314,11 +1334,13 @@ pub struct UpdateQuakeModeEventArg {
 }
 
 #[derive(Clone)]
+#[cfg(any(test, feature = "server_transport"))]
 enum StartupUserAuthentication {
     RefreshUser,
     ApiKey(String),
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl StartupUserAuthentication {
     fn start(self, ctx: &mut AppContext) {
         AuthManager::handle(ctx).update(ctx, |auth_manager, ctx| match self {
@@ -1454,6 +1476,7 @@ pub(crate) fn initialize_app(
         ctx.set_zoom_factor(WindowSettings::as_ref(ctx).zoom_level.as_zoom_factor());
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     let (auth_state, pending_api_key) = match launch_mode.auth_initialization() {
         AuthInitialization::Local => (AuthState::new_local(), None),
         #[cfg(feature = "firebase_auth")]
@@ -1463,14 +1486,18 @@ pub(crate) fn initialize_app(
             Some(api_key),
         ),
     };
+    #[cfg(not(any(test, feature = "server_transport")))]
+    let auth_state = AuthState::new_local();
     let auth_state = Arc::new(auth_state);
     timer.mark_interval_end("AUTH_MANAGER_SET_USER");
 
+    #[cfg(any(test, feature = "server_transport"))]
     let agent_source = determine_agent_source(launch_mode);
 
     // NetworkLogModel must be registered before ServerApiProvider so that
     // `NetworkLogModel::install_on_clients` can reach it when forwarding items
     // captured by the HTTP client hooks.
+    #[cfg(any(test, feature = "server_transport"))]
     if !warp_lite::is_active() {
         ctx.add_singleton_model(|_ctx| NetworkLogModel::default());
     }
@@ -1485,6 +1512,7 @@ pub(crate) fn initialize_app(
     #[cfg(target_family = "wasm")]
     let iap_state: Option<Arc<IapState>> = None;
 
+    #[cfg(any(test, feature = "server_transport"))]
     let server_api_provider = ctx.add_singleton_model({
         let auth_state = auth_state.clone();
         #[cfg(any(test, feature = "staging_iap"))]
@@ -1496,11 +1524,15 @@ pub(crate) fn initialize_app(
         move |ctx| ServerApiProvider::new(auth_state, agent_source, iap_token_provider, ctx)
     });
 
+    #[cfg(not(any(test, feature = "server_transport")))]
+    let server_api_provider = ctx.add_singleton_model(|_| ServerApiProvider::local());
+    #[cfg(any(test, feature = "server_transport"))]
     let server_api = server_api_provider.as_ref(ctx).get();
     // Parse the ambient-agent task id once. A set-but-unparseable OZ_RUN_ID is
     // treated as absent everywhere: it identifies no task and must not enable the
     // runner-context IAP WIF mint below.
     #[cfg(not(target_family = "wasm"))]
+    #[cfg(any(test, feature = "server_transport"))]
     let ambient_agent_task_id: Option<AmbientAgentTaskId> = if warp_lite::is_active() {
         None
     } else {
@@ -1515,10 +1547,10 @@ pub(crate) fn initialize_app(
             })
     };
     #[cfg(not(target_family = "wasm"))]
+    #[cfg(any(test, feature = "server_transport"))]
     if !warp_lite::is_active() {
         server_api.set_ambient_agent_task_id(ambient_agent_task_id);
     }
-    let ai_client = server_api_provider.as_ref(ctx).get_ai_client();
     #[cfg(cloud_tracing)]
     if !FeatureFlag::WarpLite.is_enabled() {
         // Refresh starts only after the authenticated server client exists; tracing initialization
@@ -1531,6 +1563,7 @@ pub(crate) fn initialize_app(
 
     ctx.add_singleton_model(|_ctx| AuthStateProvider::new(auth_state.clone()));
 
+    #[cfg(any(test, feature = "server_transport"))]
     if !warp_lite::is_active() {
         ctx.add_singleton_model(AppTelemetryContextProvider::new_context_provider);
         ctx.add_singleton_model(|ctx| {
@@ -1588,6 +1621,7 @@ pub(crate) fn initialize_app(
     // in `initialize_cloud_preferences_syncer`; InvalidSettings means TOML
     // parsed but individual values were wrong, which doesn't mean local
     // state is unusable.
+    #[cfg(any(test, feature = "server_transport"))]
     let startup_toml_parse_error_for_syncer = user_defaults_on_startup
         .settings_file_error
         .as_ref()
@@ -1615,8 +1649,7 @@ pub(crate) fn initialize_app(
 
     let (
         cloud_objects,
-        cached_workspaces,
-        current_workspace_uid,
+        workspace_metadata,
         app_state,
         command_history,
         restored_user_profiles,
@@ -1636,8 +1669,7 @@ pub(crate) fn initialize_app(
         .map(|sqlite_data| {
             (
                 sqlite_data.cloud_objects,
-                sqlite_data.workspaces,
-                sqlite_data.current_workspace_uid,
+                (sqlite_data.workspaces, sqlite_data.current_workspace_uid),
                 sqlite_data.app_state,
                 sqlite_data.command_history,
                 sqlite_data.user_profiles,
@@ -1674,7 +1706,6 @@ pub(crate) fn initialize_app(
                 Default::default(),
                 Default::default(),
                 Default::default(),
-                Default::default(),
             )
         });
 
@@ -1694,14 +1725,23 @@ pub(crate) fn initialize_app(
         ctx.add_singleton_model(|ctx| ServerExperiments::new_from_cache(experiments, ctx));
     }
 
-    ctx.add_singleton_model(|ctx| AIRequestUsageModel::new(ai_client, ctx));
+    ctx.add_singleton_model(|ctx| {
+        server_api_provider
+            .as_ref(ctx)
+            .ai_client()
+            .map(|client| AIRequestUsageModel::new(client, ctx))
+            .unwrap_or_default()
+    });
 
+    #[cfg(not(any(test, feature = "server_transport")))]
+    ctx.add_singleton_model(|_| UserWorkspaces::local(workspace_metadata));
+    #[cfg(any(test, feature = "server_transport"))]
     ctx.add_singleton_model(|ctx| {
         UserWorkspaces::new(
             server_api_provider.as_ref(ctx).get_team_client(),
             server_api_provider.as_ref(ctx).get_workspace_client(),
-            cached_workspaces,
-            current_workspace_uid,
+            workspace_metadata.0,
+            workspace_metadata.1,
             ctx,
         )
     });
@@ -1789,7 +1829,10 @@ pub(crate) fn initialize_app(
     }
     timer.mark_interval_end("INIT_CRASH_REPORTING");
 
-    ctx.set_fallback_font_source_provider(|url| ::asset_cache::url_source(url));
+    #[cfg(any(test, feature = "server_transport"))]
+    if !warp_lite::is_active() {
+        ctx.set_fallback_font_source_provider(|url| ::asset_cache::url_source(url));
+    }
 
     ctx.set_default_binding_validator(is_binding_cross_platform);
 
@@ -1802,7 +1845,10 @@ pub(crate) fn initialize_app(
 
     ctx.add_singleton_model(|_| SettingsPaneManager::new());
     ctx.add_singleton_model(|_| RecordingController::new());
-    ctx.add_singleton_model(|_| NetworkLogPaneManager::default());
+    #[cfg(any(test, feature = "server_transport"))]
+    if !warp_lite::is_active() {
+        ctx.add_singleton_model(|_| NetworkLogPaneManager::default());
+    }
     ctx.add_singleton_model(|_| pricing::PricingInfoModel::new());
     #[cfg(feature = "warp_managed_secrets")]
     if !warp_lite::is_active() {
@@ -1916,6 +1962,7 @@ pub(crate) fn initialize_app(
     } else if !warp_lite::is_active() {
         // If the app was opened while logged out, record an event for measuring new users.
         // This is sent immediately in case they quit the app on the signup screen.
+        #[cfg(any(test, feature = "server_transport"))]
         send_telemetry_sync_from_app_ctx!(TelemetryEvent::LoggedOutStartup, ctx);
         download_method::determine_and_report(
             auth_state.clone(),
@@ -2014,6 +2061,7 @@ pub(crate) fn initialize_app(
 
     ctx.add_singleton_model(CustomSecretRegexUpdater::new);
 
+    #[cfg(any(test, feature = "server_transport"))]
     if !warp_lite::is_active() {
         // Register the `TelemetryCollection` singleton model.
         let server_api_clone = server_api.clone();
@@ -2180,6 +2228,7 @@ pub(crate) fn initialize_app(
         ctx.add_singleton_model(
             ai::blocklist::orchestration_events::OrchestrationEventService::new,
         );
+        #[cfg(any(test, feature = "server_transport"))]
         ctx.add_singleton_model(
             ai::blocklist::local_agent_task_sync_model::LocalAgentTaskSyncModel::new,
         );
@@ -2213,6 +2262,7 @@ pub(crate) fn initialize_app(
 
     ctx.add_singleton_model(|_| AudibleBell::new());
 
+    #[cfg(any(test, feature = "server_transport"))]
     if !warp_lite::is_active() {
         // This model has to be registered after the user workspaces model because it relies on it,
         // and before the UpdateManager models because they rely on the TeamTester model.
@@ -2308,6 +2358,7 @@ pub(crate) fn initialize_app(
         ctx.add_singleton_model(system::SystemInfo::new);
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     if !warp_lite::is_active() {
         // In a sandboxed Oz runner, mint IAP tokens by self-minting via Workload
         // Identity Federation (impersonating the IAP access service account). Gated
@@ -2617,6 +2668,7 @@ pub(crate) fn app_callbacks(
                     auth_state.user_id().map(|uid| uid.as_string()),
                     auth_state.anonymous_id(),
                 );
+                #[cfg(any(test, feature = "server_transport"))]
                 TelemetryCollector::handle(ctx).update(ctx, |telemetry_collector, ctx| {
                     telemetry_collector.flush_telemetry_events_for_shutdown(ctx);
                 });

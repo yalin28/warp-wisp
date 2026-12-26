@@ -1,50 +1,63 @@
 use std::collections::{HashMap, HashSet};
+#[cfg(any(test, feature = "server_transport"))]
 use std::sync::Arc;
 
 use anyhow::Result;
 use warp_core::features::FeatureFlag;
 use warp_core::settings::{ChangeEventReason, Setting};
+#[cfg(any(test, feature = "server_transport"))]
 use warp_errors::report_error;
+#[cfg(any(test, feature = "server_transport"))]
 use warp_graphql::workspace::FeatureModelChoice;
 use warpui::{
     AppContext, Entity, ModelContext, SingletonEntity, Tracked, ViewContext, WeakViewHandle,
     WindowId,
 };
+#[cfg(any(test, feature = "server_transport"))]
+use {
+    super::team::MembershipRole,
+    crate::cloud_object::CloudObjectEventEntrypoint,
+    crate::settings::{AISettingsChangedEvent, CodeSettingsChangedEvent},
+    crate::workspaces::workspace::AiOverages,
+};
 
 #[cfg(test)]
 use super::team::TeamVisibility;
-use super::team::{DiscoverableTeam, MembershipRole, Team};
+use super::team::{DiscoverableTeam, Team};
 #[cfg(test)]
 use super::workspace::WorkspaceMemberUsageInfo;
 use super::workspace::{
     AdminEnablementSetting, EnterpriseSecretRegex, HostEnablementSetting,
     UgcCollectionEnablementSetting, Workspace, WorkspaceUid,
 };
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::credit_availability::AICreditAvailability;
 use crate::ai::llms::LLMModelHost;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::request_usage_model::AIRequestUsageModel;
 use crate::auth::{AuthStateProvider, UserUid};
 use crate::channel::ChannelState;
 use crate::cloud_object::model::persistence::CloudModel;
-use crate::cloud_object::{CloudObjectEventEntrypoint, ObjectType, Owner, Space};
+use crate::cloud_object::{ObjectType, Owner, Space};
+#[cfg(any(test, feature = "server_transport"))]
 use crate::pricing::PricingInfoModel;
-use crate::server::experiments::{ServerExperiment, ServerExperiments, ServerExperimentsEvent};
+#[cfg(any(test, feature = "server_transport"))]
+use crate::server::experiments::ServerExperimentsEvent;
+use crate::server::experiments::{ServerExperiment, ServerExperiments};
 use crate::server::ids::ServerId;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::team::TeamClient;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::workspace::{PurchaseAddonCreditsOutcome, WorkspaceClient};
 #[cfg(test)]
 use crate::server::server_api::{team::MockTeamClient, workspace::MockWorkspaceClient};
-use crate::settings::{
-    AISettings, AISettingsChangedEvent, CodeSettings, CodeSettingsChangedEvent, PrivacySettings,
-};
+use crate::settings::{AISettings, CodeSettings, PrivacySettings};
 #[cfg(test)]
 use crate::workspaces::workspace::{
     AIAutonomyPolicy, AiAutonomySettings, BillingMetadata, CustomerType, SplitListSetting,
     WorkspaceMember, WorkspaceSettings,
 };
-use crate::workspaces::workspace::{
-    AiOverages, PurchaseAddOnCreditsPolicy, UsageBasedPricingSettings,
-};
+use crate::workspaces::workspace::{PurchaseAddOnCreditsPolicy, UsageBasedPricingSettings};
 pub(crate) mod billing_workspace_settings;
 pub(crate) mod team_workspace_settings;
 #[cfg(test)]
@@ -125,12 +138,15 @@ pub struct UserWorkspaces {
     /// filtered out of `workspaces` — this is the only place their purchase
     /// policy survives.
     user_purchase_policy: Option<PurchaseAddOnCreditsPolicy>,
+    #[cfg(any(test, feature = "server_transport"))]
     team_client: Arc<dyn TeamClient>,
+    #[cfg(any(test, feature = "server_transport"))]
     workspace_client: Arc<dyn WorkspaceClient>,
 }
 
 /// Represents the workspaces a user potentially has access to.
 #[derive(Clone)]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct WorkspacesMetadataResponse {
     /// The list of workspaces the user is currently on.
     pub workspaces: Vec<Workspace>,
@@ -154,11 +170,13 @@ pub struct WorkspacesMetadataResponse {
 // A representation of all data we fetch at a single time via our 10 minute poll.
 // Prefer adding to this struct if you need relatively fresh data vs making
 // independent queries.
+#[cfg(any(test, feature = "server_transport"))]
 pub struct WorkspacesMetadataWithPricing {
     pub metadata: WorkspacesMetadataResponse,
     pub pricing_info: Option<warp_graphql::billing::PricingInfo>,
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 pub struct CreateTeamResponse {
     pub workspace: Workspace,
     pub team: Team,
@@ -173,6 +191,19 @@ pub enum SoleTeamError {
 }
 
 impl UserWorkspaces {
+    #[cfg(not(any(test, feature = "server_transport")))]
+    pub fn local(
+        (workspaces, current_workspace_uid): (Vec<Workspace>, Option<WorkspaceUid>),
+    ) -> Self {
+        Self {
+            current_workspace_uid: current_workspace_uid.into(),
+            workspaces: workspaces.into(),
+            window_team_uids: Default::default(),
+            joinable_teams: Default::default(),
+            user_purchase_policy: None,
+        }
+    }
+
     #[cfg(any(test, all(feature = "tui", feature = "test-util")))]
     pub fn mock(
         team_client: Arc<dyn TeamClient>,
@@ -204,6 +235,7 @@ impl UserWorkspaces {
         )
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn new(
         team_client: Arc<dyn TeamClient>,
         workspace_client: Arc<dyn WorkspaceClient>,
@@ -901,7 +933,10 @@ impl UserWorkspaces {
         ));
         ctx.notify();
     }
+}
 
+#[cfg(any(test, feature = "server_transport"))]
+impl UserWorkspaces {
     // TODO follow up with moving other modifying calls out of UserWorkspaces to TeamUpdateManager
     fn on_workspaces_updated(
         &mut self,
@@ -1504,7 +1539,9 @@ impl UserWorkspaces {
             }
         }
     }
+}
 
+impl UserWorkspaces {
     pub fn usage_based_pricing_settings(&self) -> UsageBasedPricingSettings {
         self.current_workspace()
             .map(|workspace| workspace.settings.usage_based_pricing_settings.clone())

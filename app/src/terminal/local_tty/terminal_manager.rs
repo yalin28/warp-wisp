@@ -61,8 +61,10 @@ use crate::terminal::shell::ShellName;
 use crate::terminal::terminal_manager::BlockSpacing;
 use crate::terminal::warpify::settings::WarpifySettings;
 use crate::terminal::writeable_pty::pty_controller::{EventLoopSendError, EventLoopSender};
+#[cfg(any(test, feature = "server_transport"))]
+use crate::terminal::writeable_pty::terminal_manager_util::init_remote_server_controller;
 use crate::terminal::writeable_pty::terminal_manager_util::{
-    init_pty_controller_model, init_remote_server_controller, wire_up_pty_controller_with_surface,
+    init_pty_controller_model, wire_up_pty_controller_with_surface,
 };
 use crate::terminal::writeable_pty::{self, Message, PtyIntentEvent, TerminalSurface};
 use crate::terminal::{
@@ -71,6 +73,7 @@ use crate::terminal::{
 };
 
 type PtyController = writeable_pty::PtyController<mio_channel::Sender<Message>>;
+#[cfg(any(test, feature = "server_transport"))]
 type RemoteServerController =
     writeable_pty::remote_server_controller::RemoteServerController<mio_channel::Sender<Message>>;
 
@@ -125,6 +128,7 @@ pub struct TerminalManager<S> {
     pty_controller: ModelHandle<PtyController>,
 
     /// The manager is responsible for managing the lifetime of the remote server controller.
+    #[cfg(any(test, feature = "server_transport"))]
     remote_server_controller: ModelHandle<RemoteServerController>,
 
     /// The process ID of the PTY. Purely used for integration tests. None if the PTY has not yet
@@ -453,6 +457,7 @@ impl<S> TerminalManager<S> {
         );
 
         // Initialize the RemoteServerController.
+        #[cfg(any(test, feature = "server_transport"))]
         let remote_server_controller =
             init_remote_server_controller(&pty_controller, &model_events, ctx);
         let size_info = model.lock().block_list().size().to_owned();
@@ -484,6 +489,7 @@ impl<S> TerminalManager<S> {
             #[cfg(unix)]
             terminal_attributes_poller: None,
             pty_controller,
+            #[cfg(any(test, feature = "server_transport"))]
             remote_server_controller,
             #[cfg(feature = "integration_tests")]
             pid: None,
@@ -549,6 +555,7 @@ impl<S> TerminalManager<S> {
     }
 
     /// Returns the remote server controller owned by this manager.
+    #[cfg(any(test, feature = "server_transport"))]
     pub(super) fn remote_server_controller(&self) -> ModelHandle<RemoteServerController> {
         self.remote_server_controller.clone()
     }

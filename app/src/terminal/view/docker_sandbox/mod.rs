@@ -247,7 +247,7 @@ impl TerminalView {
         let terminal_driver = TerminalDriver::create_from_existing_view(terminal_view.clone(), ctx);
         // Local Docker sandbox tabs are not backed by an Oz run ID, so setup event reporting is
         // intentionally disabled for this environment preparation path.
-        let ai_client = ServerApiProvider::as_ref(ctx).get_ai_client().clone();
+        let ai_client = ServerApiProvider::as_ref(ctx).ai_client();
         let background = ctx.background_executor().clone();
         let setup_events = SetupClientEventReporter::noop(ai_client, background);
 

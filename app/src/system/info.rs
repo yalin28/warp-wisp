@@ -11,10 +11,12 @@ use sysinfo::ProcessesToUpdate;
 use warp_core::channel::ChannelState;
 use warpui::{App, AppContext, Entity, ModelContext, SingletonEntity};
 
+#[cfg(any(test, feature = "server_transport"))]
+use crate::send_telemetry_sync_from_ctx;
 use crate::server::telemetry;
 use crate::system::memory_footprint;
 use crate::terminal::TerminalView;
-use crate::{TelemetryEvent, send_telemetry_from_app_ctx, send_telemetry_sync_from_ctx};
+use crate::{TelemetryEvent, send_telemetry_from_app_ctx};
 
 /// The threshold at which we emit a memory usage warning, in bytes.
 const MEMORY_USAGE_WARNING_THRESHOLD_BYTES: u64 = Byte::GIGABYTE.as_u64() * 10;
@@ -155,9 +157,8 @@ impl SystemInfo {
             cpu: self.cpu_usage(),
         });
 
-        let rss = self.used_memory();
         let footprint = self.memory_footprint();
-        self.check_for_excessive_memory_usage(rss, footprint, ctx);
+        self.check_for_excessive_memory_usage(footprint, ctx);
 
         // Once we have a full buffer of statistics, consider sending a report
         // each time we store new resource usage data.
@@ -181,7 +182,6 @@ impl SystemInfo {
     /// spike doesn't silence the process for the rest of its lifetime.
     fn check_for_excessive_memory_usage(
         &mut self,
-        rss: Byte,
         memory_footprint: Byte,
         ctx: &mut ModelContext<Self>,
     ) {
@@ -207,6 +207,7 @@ impl SystemInfo {
                  {triggering_footprint_bytes} bytes; skipping the excessive-memory-usage report \
                  for what looks like a transient spike."
             );
+            #[cfg(any(test, feature = "server_transport"))]
             send_telemetry_sync_from_ctx!(
                 TelemetryEvent::TransientMemorySpike {
                     triggering_footprint_bytes,
@@ -218,6 +219,7 @@ impl SystemInfo {
         }
 
         // Collect a detailed memory breakdown for diagnostics.
+        #[cfg(any(test, feature = "server_transport", feature = "heap_usage_tracking"))]
         let memory_breakdown = memory_footprint::memory_breakdown();
 
         // If we're tracking heap usage and detect excessive memory usage,
@@ -233,7 +235,9 @@ impl SystemInfo {
 
         // Send a telemetry event indicating that memory usage is extreme.
         // Report RSS here to keep Rudderstack dashboards consistent.
-        let total_application_usage_bytes = rss.as_u64();
+        #[cfg(any(test, feature = "server_transport"))]
+        let total_application_usage_bytes = self.used_memory().as_u64();
+        #[cfg(any(test, feature = "server_transport"))]
         send_telemetry_sync_from_ctx!(
             TelemetryEvent::MemoryUsageHigh {
                 total_application_usage_bytes,

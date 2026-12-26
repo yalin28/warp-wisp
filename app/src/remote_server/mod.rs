@@ -19,6 +19,7 @@ use crate::ai::{AIRequestUsageModel, AIRequestUsageModelEvent};
 use crate::server::server_api::ServerApiProvider;
 
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 pub mod auth_context;
 #[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg(not(target_family = "wasm"))]
@@ -41,6 +42,7 @@ pub mod server_buffer_tracker;
 #[cfg(not(target_family = "wasm"))]
 pub mod server_model;
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 pub mod ssh_transport;
 #[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg(unix)]

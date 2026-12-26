@@ -11,7 +11,7 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
     name = package[1]
     if (name == "warp") {
       found = 1
-      if ($2 !~ /(^|,)warp_lite(,|$)/ || $2 ~ /(^|,)(default|ai_providers|agent_mode|agent_edits|agent_events|agent_skills|codebase_indexing|cloud_sync|cloud_mode|firebase_auth|mcp_server|session_transport|staging_iap|warp_managed_secrets)(,|$)/) {
+      if ($2 !~ /(^|,)warp_lite(,|$)/ || $2 ~ /(^|,)(default|ai_providers|agent_mode|agent_edits|agent_events|agent_skills|codebase_indexing|cloud_sync|cloud_mode|firebase_auth|mcp_server|server_transport|session_transport|staging_iap|warp_managed_secrets)(,|$)/) {
         print "Unexpected Lite features: " $2
         failed = 1
       }
@@ -22,11 +22,12 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
     if (name ~ /^(axum|local_control|jaq-.*)$/ ||
         name ~ /^(ai|aws-config|aws-sdk-.*|warp_multi_agent_client|mcp|rmcp|opentelemetry|opentelemetry-otlp|input_classifier|natural_language_detection|http_server|app-installation-detection)$/ ||
         name ~ /^(graphql-ws-client|firebase|hpke|tink-.*|oauth2|aha-reqwest-eventsource|eventsource-stream)$/ ||
-        (name ~ /^(http_client|warp_server_client)$/ && $2 ~ /(^|,)eventsource(,| |$)/) ||
-        (name ~ /^(warp_server_auth|warp_server_client)$/ && $2 ~ /(^|,)(api_keys|firebase_auth|managed_secrets|staging_iap)(,| |$)/) ||
+        name ~ /^(http_client|warp_server_client|reqwest|hyper)$/ ||
+        (name == "asset_cache" && $2 ~ /(^|,)remote(,| |$)/) ||
+        (name == "warp_server_auth" && $2 ~ /(^|,)(api_keys|firebase_auth|managed_secrets|staging_iap)(,| |$)/) ||
         (name == "codebase_context" && $2 ~ /(^|,)indexing(,| |$)/) ||
         (name == "agent_history" && $2 ~ /(^|,)(diff_matching|mcp|skill_loading)(,| |$)/) ||
-        (name == "warp_graphql" && $2 ~ /(^|,)(agent_harnesses|api_keys|cloud_sync|codebase_indexing)(,| |$)/) ||
+        (name == "warp_graphql" && $2 ~ /(^|,)(agent_harnesses|api_keys|cloud_sync|codebase_indexing|transport)(,| |$)/) ||
         name ~ /^(websocket|async-tungstenite|tungstenite|async-stream|async-stream-impl)$/ ||
         name ~ /^(cloud_object_client|lsp|lsp-types|node_runtime|jsonrpc)$/ ||
         (name == "computer_use" && $2 ~ /(^|,)native(,| |$)/) ||

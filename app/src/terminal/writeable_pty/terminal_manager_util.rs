@@ -16,6 +16,7 @@ use crate::terminal::writeable_pty::{
 };
 use crate::terminal::{ModelEventDispatcher, TerminalModel};
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 use crate::terminal::{TerminalView, view};
 
 /// Wires up bi-directional communication between the PtyController and a terminal surface.
@@ -149,6 +150,7 @@ pub fn wire_up_pty_controller_with_surface<T: EventLoopSender, S: TerminalSurfac
 /// in the subscription callbacks because that will create a reference cycle. Instead,
 /// we should use weak handles and upgrade them lazily.
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 pub fn wire_up_remote_server_controller_with_view<T: EventLoopSender>(
     remote_server_controller: &ModelHandle<
         super::remote_server_controller::RemoteServerController<T>,
@@ -204,6 +206,7 @@ pub fn init_pty_controller_model<Sender: EventLoopSender>(
 
 /// Creates a [`RemoteServerController`] that orchestrates the SSH init flow.
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 pub fn init_remote_server_controller<Sender: EventLoopSender>(
     pty_controller: &ModelHandle<PtyController<Sender>>,
     model_events: &ModelHandle<ModelEventDispatcher>,

@@ -1,4 +1,4 @@
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
 use std::path::PathBuf;
 
 #[cfg(test)]
@@ -7,14 +7,14 @@ mod tests;
 
 use futures::FutureExt;
 use futures::future::BoxFuture;
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
 use warpui::SingletonEntity;
 use warpui::{Entity, EntityId, ModelContext, ModelHandle};
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::terminal::model::session::active_session::ActiveSession;
 use crate::workspaces::user_workspaces::TeamContext;
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
 use crate::{
     ai::{
         agent::{AIAgentAction, AIAgentActionResultType, AIAgentActionType, UploadArtifactResult},
@@ -25,7 +25,7 @@ use crate::{
     server::server_api::ServerApiProvider,
 };
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
 fn format_upload_artifact_error(err: &anyhow::Error) -> String {
     let error_chain = format!("{err:#}");
 
@@ -37,9 +37,15 @@ fn format_upload_artifact_error(err: &anyhow::Error) -> String {
 }
 
 pub struct UploadArtifactExecutor {
-    #[cfg_attr(target_family = "wasm", allow(dead_code))]
+    #[cfg_attr(
+        any(target_family = "wasm", not(any(test, feature = "server_transport"))),
+        allow(dead_code)
+    )]
     active_session: ModelHandle<ActiveSession>,
-    #[cfg_attr(target_family = "wasm", allow(dead_code))]
+    #[cfg_attr(
+        any(target_family = "wasm", not(any(test, feature = "server_transport"))),
+        allow(dead_code)
+    )]
     terminal_view_id: EntityId,
 }
 
@@ -51,19 +57,23 @@ impl UploadArtifactExecutor {
         }
     }
 
-    #[cfg_attr(target_family = "wasm", allow(unused_variables), allow(dead_code))]
+    #[cfg_attr(
+        any(target_family = "wasm", not(any(test, feature = "server_transport"))),
+        allow(unused_variables),
+        allow(dead_code)
+    )]
     pub(super) fn should_autoexecute(
         &self,
         input: ExecuteActionInput,
         scope: &TeamContext<'_>,
         ctx: &ModelContext<Self>,
     ) -> bool {
-        #[cfg(target_family = "wasm")]
+        #[cfg(any(target_family = "wasm", not(any(test, feature = "server_transport"))))]
         {
             false
         }
 
-        #[cfg(not(target_family = "wasm"))]
+        #[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
         {
             let ExecuteActionInput {
                 action:
@@ -90,18 +100,22 @@ impl UploadArtifactExecutor {
         }
     }
 
-    #[cfg_attr(target_family = "wasm", allow(unused_variables), allow(dead_code))]
+    #[cfg_attr(
+        any(target_family = "wasm", not(any(test, feature = "server_transport"))),
+        allow(unused_variables),
+        allow(dead_code)
+    )]
     pub(super) fn execute(
         &mut self,
         input: ExecuteActionInput,
         ctx: &mut ModelContext<Self>,
     ) -> AnyActionExecution {
-        #[cfg(target_family = "wasm")]
+        #[cfg(any(target_family = "wasm", not(any(test, feature = "server_transport"))))]
         {
             ActionExecution::<()>::InvalidAction.into()
         }
 
-        #[cfg(not(target_family = "wasm"))]
+        #[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
         {
             let ExecuteActionInput {
                 action,
@@ -179,7 +193,7 @@ impl UploadArtifactExecutor {
         futures::future::ready(()).boxed()
     }
 
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "server_transport")))]
     fn resolve_path(&self, file_path: &str, ctx: &ModelContext<Self>) -> PathBuf {
         let current_working_directory = self
             .active_session

@@ -1,26 +1,37 @@
 use std::path::Path;
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "server_transport"))]
 use std::path::PathBuf;
 
 use anyhow::anyhow;
+#[cfg(any(test, feature = "server_transport"))]
 use ui_components::lightbox::{LightboxImage, LightboxImageSource};
 use warp_errors::report_error;
 use warp_multi_agent_api as api;
+#[cfg(any(test, feature = "server_transport"))]
 use warpui::SingletonEntity;
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "server_transport"))]
 use warpui::platform::SaveFilePickerConfiguration;
 
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::artifact_download::default_download_filename;
 use crate::ai::artifact_download::sanitized_basename;
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::artifact_download::{default_download_directory, download_artifact_bytes};
 use crate::notebooks::NotebookId;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ServerApiProvider;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ai::ArtifactDownloadResponse;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::view_components::DismissibleToast;
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "server_transport"))]
 use crate::view_components::ToastLink;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::workspace::{ToastStack, WorkspaceAction};
 
 pub mod buttons;
@@ -355,6 +366,7 @@ where
         .collect())
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 pub fn file_button_label(filename: &str, filepath: &str) -> String {
     if let Some(filename) = non_empty_trimmed(filename) {
         return filename.to_string();
@@ -368,6 +380,7 @@ pub fn file_button_label(filename: &str, filepath: &str) -> String {
     "File".to_string()
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 pub fn open_screenshot_lightbox<V: warpui::View>(
     artifact_uids: &[String],
     ctx: &mut warpui::ViewContext<V>,
@@ -411,6 +424,7 @@ pub fn open_screenshot_lightbox<V: warpui::View>(
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 fn screenshot_lightbox_image_from_download_result(
     result: anyhow::Result<ArtifactDownloadResponse>,
     uid_for_callback: &str,
@@ -439,6 +453,7 @@ fn screenshot_lightbox_image_from_download_result(
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 pub fn download_file_artifact<V: warpui::View>(
     artifact_uid: &str,
     ctx: &mut warpui::ViewContext<V>,
@@ -467,6 +482,7 @@ pub fn download_file_artifact<V: warpui::View>(
     );
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 fn open_file_download_result<V: warpui::View>(
     artifact_uid: &str,
     artifact: ArtifactDownloadResponse,
@@ -491,6 +507,7 @@ fn open_file_download_result<V: warpui::View>(
 }
 
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "server_transport"))]
 fn open_file_download_picker<V: warpui::View>(
     artifact: ArtifactDownloadResponse,
     ctx: &mut warpui::ViewContext<V>,
@@ -541,6 +558,7 @@ fn open_file_download_picker<V: warpui::View>(
     );
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 fn show_file_download_toast<V: warpui::View>(
     artifact_uid: &str,
     toast: DismissibleToast<WorkspaceAction>,
@@ -554,6 +572,7 @@ fn show_file_download_toast<V: warpui::View>(
 }
 
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "server_transport"))]
 fn download_toast_filename(path: &Path) -> String {
     path.file_name()
         .and_then(|file_name| file_name.to_str())
@@ -565,6 +584,7 @@ fn download_toast_filename(path: &Path) -> String {
 /// The platform-appropriate label for the toast link that reveals a downloaded
 /// file in the system file manager.
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "server_transport"))]
 fn reveal_in_file_manager_label() -> &'static str {
     #[cfg(target_os = "macos")]
     {
@@ -583,6 +603,7 @@ fn reveal_in_file_manager_label() -> &'static str {
 /// Builds the success message shown after a file artifact is downloaded,
 /// including the directory the file landed in.
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "server_transport"))]
 fn download_success_message(filename: &str, directory: &Path) -> String {
     format!("{filename} was downloaded to {}.", directory.display())
 }
@@ -592,6 +613,7 @@ fn download_success_message(filename: &str, directory: &Path) -> String {
 /// and offers a link to reveal it in the file manager; otherwise it falls back
 /// to a plain confirmation.
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "server_transport"))]
 fn file_download_success_toast(
     filename: &str,
     file_path: &Path,
@@ -608,6 +630,7 @@ fn file_download_success_toast(
     )
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 fn non_empty_trimmed(value: &str) -> Option<&str> {
     let trimmed = value.trim();
     (!trimmed.is_empty()).then_some(trimmed)

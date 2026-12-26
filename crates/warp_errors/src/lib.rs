@@ -14,6 +14,10 @@ mod registration;
 // Built-in `ErrorExt` classifications for common third-party error types. These pull heavier
 // dependencies (reqwest/tokio/websocket), so they are feature-gated and enabled by `warp_core`;
 // leaf crates that only need `report_error!` don't pull them in.
+#[cfg(feature = "http-status")]
+mod http_status;
+#[cfg(feature = "http-status")]
+pub use http_status::HttpStatusError;
 #[cfg(feature = "reqwest-errors")]
 mod reqwest;
 #[cfg(feature = "tokio-errors")]

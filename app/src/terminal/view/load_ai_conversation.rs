@@ -1,12 +1,16 @@
+#[cfg(any(test, feature = "server_transport"))]
 use std::ops::Not;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use agent_history::document::DEFAULT_PLANNING_DOCUMENT_TITLE;
+#[cfg(any(test, feature = "server_transport"))]
 use itertools::Itertools;
+#[cfg(any(test, feature = "server_transport"))]
 use prost::Message;
 use vec1::Vec1;
+#[cfg(any(test, feature = "server_transport"))]
 use warp_core::channel::ChannelState;
 use warp_core::features::FeatureFlag;
 use warp_errors::report_error;
@@ -38,6 +42,7 @@ use crate::ai::document::ai_document_model::AIDocumentModel;
 #[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::get_relevant_files::controller::GetRelevantFilesController;
 use crate::persistence::model::AgentConversationData;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::ServerApiProvider;
 use crate::terminal::conversation_restoration::{
     command_block_indices_for_exchanges, prepare_conversation_block_restoration,
@@ -986,6 +991,7 @@ impl TerminalView {
 
     /// Loads an agent mode conversation from a debug link in the clipboard.
     /// This is used for debugging purposes only when in dogfood channel state.
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn load_agent_mode_conversation(&mut self, ctx: &mut ViewContext<Self>) {
         if !ChannelState::channel().is_dogfood() {
             return;

@@ -1,42 +1,47 @@
-use std::result::Result as StdResult;
-use std::sync::Arc;
-
-use settings::Setting as _;
-use warp_core::features::FeatureFlag;
-use warp_errors::{report_error, report_if_error};
-use warp_server_auth::API_KEY_PREFIX;
 #[cfg(feature = "firebase_auth")]
 use warp_server_auth::user::persistence::PersistedUser;
-use warpui::{Entity, ModelContext, SingletonEntity, UpdateModel};
+use warpui::{Entity, SingletonEntity};
+#[cfg(any(test, feature = "server_transport"))]
+use {
+    super::AuthStateProvider,
+    super::auth_state::AuthState,
+    super::credentials::{Credentials, LoginToken},
+    super::user::User,
+    super::user_properties::UserProperties,
+    crate::ai::AIRequestUsageModel,
+    crate::ai::llms::LLMPreferences,
+    crate::persistence::ModelEvent,
+    crate::server::cloud_objects::update_manager::UpdateManager,
+    crate::server::server_api::auth::{AuthClient, FetchUserResult, UserAuthenticationError},
+    crate::server::server_api::{ServerApi, ServerApiProvider},
+    crate::settings::PrivacySettings,
+    crate::settings::cloud_preferences_syncer::CloudPreferencesSyncer,
+    crate::settings::initializer::SettingsInitializer,
+    crate::terminal::general_settings::GeneralSettings,
+    crate::terminal::shared_session::manager::Manager as SharedSessionManager,
+    crate::workspaces::team_tester::TeamTesterStatus,
+    crate::{GlobalResourceHandlesProvider, TelemetryEvent, persistence, send_telemetry_from_ctx},
+    settings::Setting as _,
+    std::result::Result as StdResult,
+    std::sync::Arc,
+    warp_core::features::FeatureFlag,
+    warp_errors::{report_error, report_if_error},
+    warp_server_auth::API_KEY_PREFIX,
+    warpui::{ModelContext, UpdateModel},
+};
 
-use super::AuthStateProvider;
-use super::auth_state::AuthState;
 #[cfg(feature = "firebase_auth")]
 use super::auth_state::PersistAction;
-use super::credentials::{Credentials, LoginToken};
-use super::user::User;
-use super::user_properties::UserProperties;
-use crate::ai::AIRequestUsageModel;
-use crate::ai::llms::LLMPreferences;
 #[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::persisted_workspace::PersistedWorkspace;
-use crate::persistence::ModelEvent;
-use crate::server::cloud_objects::update_manager::UpdateManager;
-use crate::server::server_api::auth::{AuthClient, FetchUserResult, UserAuthenticationError};
-use crate::server::server_api::{ServerApi, ServerApiProvider};
-use crate::settings::PrivacySettings;
-use crate::settings::cloud_preferences_syncer::CloudPreferencesSyncer;
-use crate::settings::initializer::SettingsInitializer;
-use crate::terminal::general_settings::GeneralSettings;
-use crate::terminal::shared_session::manager::Manager as SharedSessionManager;
-use crate::workspaces::team_tester::TeamTesterStatus;
-use crate::{GlobalResourceHandlesProvider, TelemetryEvent, persistence, send_telemetry_from_ctx};
 
 #[derive(Debug)]
+#[cfg_attr(not(any(test, feature = "server_transport")), expect(dead_code))]
 pub enum AuthManagerEvent {
     /// Successfully authenticated a user with no errors.
     AuthComplete,
     /// Failed to authenticate a user, due to a particular `UserAuthenticationError`.
+    #[cfg(any(test, feature = "server_transport"))]
     AuthFailed(#[cfg_attr(not(feature = "tui"), allow(dead_code))] UserAuthenticationError),
     /// The user now needs to reauthenticate. If the user needs to reauth, an `AuthFailed`
     /// event might be triggered instead, but there are some code paths where we don't
@@ -49,11 +54,15 @@ pub type LoginGatedFeature = &'static str;
 /// AuthManager is a singleton model which manages the currently logged-in user's state.
 /// If you need to access the state, use `AuthStateProvider`.
 pub struct AuthManager {
+    #[cfg(any(test, feature = "server_transport"))]
     auth_state: Arc<AuthState>,
+    #[cfg(any(test, feature = "server_transport"))]
     server_api: Arc<ServerApi>,
+    #[cfg(any(test, feature = "server_transport"))]
     auth_client: Arc<dyn AuthClient>,
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl AuthManager {
     /// Creates a new instance of the AuthManager. The auth state must already be initialized through
     /// [`AuthStateProvider`].

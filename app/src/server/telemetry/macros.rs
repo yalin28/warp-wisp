@@ -2,6 +2,7 @@
 /// periodically flushed. This is useful under certain conditions where we want to ensure an event
 /// is immediately sent to Rudderstack even if the user quits before the queue is flushed.
 #[macro_export]
+#[cfg(any(test, feature = "server_transport"))]
 macro_rules! send_telemetry_sync_from_ctx {
     ($event:expr_2021, $ctx:expr_2021) => {
         #[allow(unused_imports)]
@@ -37,6 +38,7 @@ macro_rules! send_telemetry_sync_from_ctx {
 /// but can be used when the caller only has access to an [`App`] and not a
 /// `ViewContext`.
 #[macro_export]
+#[cfg(any(test, feature = "server_transport"))]
 macro_rules! send_telemetry_sync_from_app_ctx {
     ($event:expr_2021, $app_ctx:expr_2021) => {
         #[allow(unused_imports)]

@@ -903,9 +903,10 @@ impl AgentConversationsModel {
             // If we don't have AI enabled, don't pull tasks
             return;
         }
+        let Some(ai_client) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return;
+        };
         self.initial_load_state = InitialConversationLoadState::LoadingCloud;
-
-        let ai_client = ServerApiProvider::as_ref(ctx).get_ai_client();
 
         ctx.spawn_with_retry_on_error(
             move || {
@@ -1142,7 +1143,9 @@ impl AgentConversationsModel {
             return;
         }
 
-        let ai_client = ServerApiProvider::as_ref(ctx).get_ai_client();
+        let Some(ai_client) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return;
+        };
 
         let future = ctx.spawn_with_retry_on_error(
             move || {
@@ -1711,6 +1714,9 @@ impl AgentConversationsModel {
 
     /// Consult fetch-state guards and spawn a fetch if allowed.
     fn async_fetch_task(&mut self, task_id: &AmbientAgentTaskId, ctx: &mut ModelContext<Self>) {
+        let Some(ai_client) = ServerApiProvider::as_ref(ctx).ai_client() else {
+            return;
+        };
         match self.task_fetch_state.get(task_id) {
             Some(TaskFetchState::InFlight) => return,
             Some(TaskFetchState::PermanentlyFailed { at, .. }) => {
@@ -1743,7 +1749,6 @@ impl AgentConversationsModel {
         // Otherwise, spawn a task to fetch it. Use the `_when` variant so non-transient errors
         // (e.g. 401/403/404) bail after the first attempt instead of issuing all 4 requests in
         // the retry chain before being cached.
-        let ai_client = ServerApiProvider::as_ref(ctx).get_ai_client();
         let task_id_clone = *task_id;
 
         self.task_fetch_state

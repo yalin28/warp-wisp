@@ -4,13 +4,13 @@ use std::time::Duration;
 
 #[cfg(any(test, feature = "session_transport"))]
 use anyhow::{Result, anyhow};
+use warp_errors::HttpStatusError;
 #[cfg(any(test, feature = "session_transport"))]
 use warpui::r#async::Timer;
 use warpui::{RetryOption, duration_with_jitter};
 
 #[cfg(feature = "warp_managed_secrets")]
 use crate::server::graphql::GraphQLError;
-use crate::server::server_api::presigned_upload::HttpStatusError;
 
 /// Common duration for a periodic poll. In our app, we generally have the following to update the same data:
 /// - RTC messages
@@ -20,6 +20,7 @@ use crate::server::server_api::presigned_upload::HttpStatusError;
 /// is borked, etc.
 /// For team memberships, we also don't yet process messages for joining or leaving a team, so the user would see these
 /// updates only after a periodic poll.
+#[cfg(any(test, feature = "server_transport"))]
 pub const PERIODIC_POLL: Duration = Duration::from_secs(60 * 10);
 
 /// For a periodic poll, it's fine to wait for longer period of time between retries. However, we don't want this to be so

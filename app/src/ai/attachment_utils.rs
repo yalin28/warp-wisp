@@ -1,11 +1,13 @@
 //! Shared utilities for file-attachment handling (download, filename sanitization,
 //! and building attachment maps).
+#[cfg(any(test, feature = "server_transport"))]
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Max file attachment size is 10 MB.
 pub(crate) const MAX_ATTACHMENT_SIZE_BYTES: usize = 10 * 1024 * 1024;
 
+#[cfg(any(test, feature = "server_transport"))]
 use crate::ai::agent::AIAgentAttachment;
 
 /// Returns the per-session directory for downloading file attachments,
@@ -16,6 +18,7 @@ pub(crate) fn attachments_download_dir(working_dir: &Path) -> PathBuf {
 }
 
 /// Extracts the filename component from a path, stripping any directory prefixes.
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) fn sanitize_filename(raw: &str) -> &str {
     Path::new(raw)
         .file_name()
@@ -24,6 +27,7 @@ pub(crate) fn sanitize_filename(raw: &str) -> &str {
 }
 
 /// A downloaded file attachment with its resolved path on disk.
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) struct DownloadedAttachment {
     /// The UUID of the attachment.
     pub file_id: String,
@@ -35,6 +39,7 @@ pub(crate) struct DownloadedAttachment {
 
 /// Builds a `HashMap<String, AIAgentAttachment>` keyed by (deduplicated) filename
 /// from a list of successfully downloaded attachments.
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) fn build_file_attachment_map(
     downloads: &[DownloadedAttachment],
 ) -> HashMap<String, AIAgentAttachment> {
@@ -64,6 +69,7 @@ pub(crate) fn build_file_attachment_map(
 }
 
 /// Downloads a file from `url` and writes it to `dest`. Returns the number of bytes written.
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) async fn download_file(
     client: &http_client::Client,
     url: &str,

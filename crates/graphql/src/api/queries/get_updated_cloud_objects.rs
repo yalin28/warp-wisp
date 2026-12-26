@@ -39,6 +39,7 @@ pub struct GetUpdatedCloudObjects {
     #[arguments(input: $input, requestContext: $request_context)]
     pub updated_cloud_objects: UpdatedCloudObjectsResult,
 }
+#[cfg(any(test, feature = "transport"))]
 crate::client::define_operation! {
     get_updated_cloud_objects(GetUpdatedCloudObjectsVariables) -> GetUpdatedCloudObjects;
 }

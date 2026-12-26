@@ -1,85 +1,101 @@
 pub mod ai;
+#[cfg(any(test, feature = "server_transport"))]
 pub mod auth;
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) mod download;
+#[cfg(any(test, feature = "server_transport"))]
 pub mod harness_support;
 #[cfg(feature = "warp_managed_secrets")]
 pub mod managed_secrets;
 #[cfg(any(test, feature = "cloud_sync"))]
 pub mod object;
+#[cfg(any(test, feature = "server_transport"))]
 pub(crate) mod presigned_upload;
+#[cfg(any(test, feature = "server_transport"))]
 pub mod team;
 #[cfg(feature = "tui")]
 pub mod tui_onboarding;
+#[cfg(any(test, feature = "server_transport"))]
 pub mod workspace;
 
-use std::ops::Deref;
-use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
-use ::http::header::CONTENT_LENGTH;
 use ai::AIClient;
-use anyhow::{Context, Result, anyhow};
-use auth::AuthClient;
 use chrono::{DateTime, FixedOffset};
 use instant::Instant;
 #[cfg(any(test, feature = "cloud_sync"))]
 use object::ObjectClient;
-use parking_lot::Mutex;
-use reqwest::StatusCode;
+#[cfg(any(test, feature = "server_transport"))]
 use serde::{Deserialize, Serialize};
-use team::TeamClient;
 #[cfg(feature = "tui")]
 use tui_onboarding::TuiOnboardingClient;
-use warp_core::context_flag::ContextFlag;
-use warp_core::telemetry::TelemetryEvent;
-use warp_errors::{AnyhowErrorExt, ErrorExt, register_error, report_error};
+use warp_errors::{AnyhowErrorExt, ErrorExt, register_error};
 #[cfg(feature = "warp_managed_secrets")]
 use warp_managed_secrets::client::ManagedSecretsClient;
-use warp_server_client::HttpStatusError;
-use warp_server_client::auth::{AuthClientImpl, AuthEvent, EXPERIMENT_ID_HEADER};
 #[cfg(any(test, feature = "codebase_indexing"))]
 use warp_server_client::base_client::TEAM_UID_HEADER;
-use warp_server_client::base_client::{
-    AmbientHeaderPolicy, AuthenticatedGraphqlConfig, BaseClient, GraphqlRoutingConfig,
-};
 #[cfg(any(test, feature = "staging_iap"))]
 use warp_server_client::iap::IapManager;
-use warp_server_client::network_logging::NetworkLogModel;
-use warpui::r#async::BoxFuture;
-use warpui::{Entity, ModelContext, SingletonEntity};
-use workspace::WorkspaceClient;
+use warpui::{Entity, SingletonEntity};
+#[cfg(any(test, feature = "server_transport"))]
+use {
+    super::experiments::{ServerExperiment, ServerExperiments},
+    crate::ChannelState,
+    crate::ai::ambient_agents::AmbientAgentTaskId,
+    crate::auth::auth_manager::AuthManager,
+    crate::auth::auth_state::AuthState,
+    crate::server::telemetry::TelemetryApi,
+    crate::settings::PrivacySettingsSnapshot,
+    anyhow::{Context, Result, anyhow},
+    auth::AuthClient,
+    http::header::CONTENT_LENGTH,
+    parking_lot::Mutex,
+    reqwest::StatusCode,
+    std::ops::Deref,
+    std::path::Path,
+    std::time::Duration,
+    team::TeamClient,
+    warp_core::context_flag::ContextFlag,
+    warp_core::telemetry::TelemetryEvent,
+    warp_errors::report_error,
+    warp_server_client::HttpStatusError,
+    warp_server_client::auth::{AuthClientImpl, AuthEvent, EXPERIMENT_ID_HEADER},
+    warp_server_client::base_client::{
+        AmbientHeaderPolicy, AuthenticatedGraphqlConfig, BaseClient, GraphqlRoutingConfig,
+    },
+    warp_server_client::network_logging::NetworkLogModel,
+    warpui::ModelContext,
+    warpui::r#async::BoxFuture,
+    workspace::WorkspaceClient,
+};
 
-use super::experiments::{ServerExperiment, ServerExperiments};
-use crate::ChannelState;
-use crate::ai::ambient_agents::AmbientAgentTaskId;
 #[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::get_relevant_files::api::{GetRelevantFiles, GetRelevantFilesResponse};
-use crate::auth::auth_manager::AuthManager;
-use crate::auth::auth_state::AuthState;
 #[cfg(any(test, feature = "codebase_indexing"))]
 use crate::server::team_scope::RequestTeamScope;
-use crate::server::telemetry::TelemetryApi;
-use crate::settings::PrivacySettingsSnapshot;
 
 /// We use a special error code header `X-Warp-Error-Code` to allow the server to send
 /// more specific error code information, so that the client can discern between different
 /// errors with the same error code.
 /// See errors/http_error_codes.go on the server for possible values.
+#[cfg(any(test, feature = "server_transport"))]
 const WARP_ERROR_CODE_HEADER: &str = "X-Warp-Error-Code";
 
 /// An error indicating the user is out of credits. The server sends 429s to communicate this
 /// state, but if Cloud Run is overloaded, it can also send 429s that aren't credit-related.
 /// So we use this to distinguish between the two cases.
+#[cfg(any(test, feature = "server_transport"))]
 const WARP_ERROR_CODE_OUT_OF_CREDITS: &str = "OUT_OF_CREDITS";
 
 /// Error code indicating the user has reached their cloud agent concurrency limit.
+#[cfg(any(test, feature = "server_transport"))]
 const WARP_ERROR_CODE_AT_CAPACITY: &str = "AT_CLOUD_AGENT_CAPACITY";
 
 /// ResponseType received by Client
 #[derive(thiserror::Error, Debug, Serialize, Deserialize)]
 #[error("{error}")]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct ClientError {
     pub error: String,
     // We unconditionally check for GitHub auth errors in any public API response. It'd be much better
@@ -89,6 +105,7 @@ pub struct ClientError {
     pub auth_url: Option<String>,
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl Deref for ServerApi {
     type Target = BaseClient;
 
@@ -100,12 +117,14 @@ impl Deref for ServerApi {
 /// Error when the user is at their cloud agent concurrency limit.
 #[derive(thiserror::Error, Debug, Clone, Deserialize)]
 #[error("{error} (running agents: {running_agents})")]
+#[cfg(any(test, feature = "server_transport"))]
 pub struct CloudAgentCapacityError {
     pub error: String,
     pub running_agents: i32,
 }
 
 #[derive(Deserialize, Debug)]
+#[cfg(any(test, feature = "server_transport"))]
 struct TimeResponse {
     current_time: DateTime<FixedOffset>,
 }
@@ -131,11 +150,13 @@ impl ServerTime {
 pub enum DeserializationError {
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+    #[cfg(any(test, feature = "server_transport"))]
     #[error(transparent)]
     Transport(reqwest::Error),
 }
 
 #[derive(Deserialize, Debug)]
+#[cfg(any(test, feature = "server_transport"))]
 struct OutOfCreditsResponse {
     #[serde(default, rename = "userDisplayMessage")]
     user_display_message: Option<String>,
@@ -151,6 +172,7 @@ pub enum AIApiError {
     #[error("Warp is currently overloaded. Please try again later.")]
     ServerOverloaded,
 
+    #[cfg(any(test, feature = "server_transport"))]
     #[error("Internal error occurred at transport layer.")]
     Transport(#[source] reqwest::Error),
 
@@ -189,6 +211,7 @@ pub enum AIApiError {
     GrokSubscriptionTokenRefreshFailed,
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl From<http_client::ResponseError> for AIApiError {
     fn from(err: http_client::ResponseError) -> Self {
         let http_client::ResponseError {
@@ -200,6 +223,7 @@ impl From<http_client::ResponseError> for AIApiError {
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl From<reqwest::Error> for AIApiError {
     fn from(err: reqwest::Error) -> Self {
         Self::from_transport_error(err)
@@ -215,6 +239,7 @@ impl From<serde_json::Error> for AIApiError {
 impl AIApiError {
     /// Converts a reqwest error to an AIApiError, using response headers to distinguish
     /// between different types of 429 errors.
+    #[cfg(any(test, feature = "server_transport"))]
     fn from_response_error(
         err: reqwest::Error,
         headers: &::http::HeaderMap,
@@ -230,6 +255,7 @@ impl AIApiError {
     }
 
     /// Converts a transport-level reqwest error (no HTTP response) to an AIApiError.
+    #[cfg(any(test, feature = "server_transport"))]
     fn from_transport_error(err: reqwest::Error) -> Self {
         // Unfortunately, `reqwest` reports some non-decoding errors as decoding errors (e.g.
         // unexpected disconnects or timeouts while deserializing a response body). Since we
@@ -259,6 +285,7 @@ impl AIApiError {
     }
 
     /// Returns the appropriate error for a 429 response by checking the X-Warp-Error-Code header.
+    #[cfg(any(test, feature = "server_transport"))]
     fn error_for_429(headers: &::http::HeaderMap, body: Option<String>) -> Self {
         if headers
             .get(WARP_ERROR_CODE_HEADER)
@@ -323,6 +350,7 @@ impl AIApiError {
 
         match self {
             AIApiError::ErrorStatus(status, _) => is_recoverable_status(*status),
+            #[cfg(any(test, feature = "server_transport"))]
             AIApiError::Transport(e) => {
                 if let Some(status) = e.status() {
                     return is_recoverable_status(status);
@@ -343,8 +371,10 @@ impl ErrorExt for AIApiError {
         match self {
             AIApiError::Deserialization(error) => match error {
                 DeserializationError::Json(_) => true,
+                #[cfg(any(test, feature = "server_transport"))]
                 DeserializationError::Transport(error) => error.is_actionable(),
             },
+            #[cfg(any(test, feature = "server_transport"))]
             AIApiError::Transport(error) => error.is_actionable(),
             AIApiError::Other(error) => error.is_actionable(),
             AIApiError::Stream { source, .. } => source.is_actionable(),
@@ -365,12 +395,16 @@ register_error!(AIApiError);
 /// client trait objects, or create your own. This helps keep `ServerApi` from being overloaded
 /// with disparate types of calls, and allows you to mock methods in tests.
 pub struct ServerApi {
+    #[cfg(any(test, feature = "server_transport"))]
     base_client: std::sync::OnceLock<Arc<BaseClient>>,
     // TODO(jeff): Make `TelemetryApi` another type of client, and move it off `ServerApi`.
+    #[cfg(any(test, feature = "server_transport"))]
     telemetry_api: Option<TelemetryApi>,
+    #[cfg(any(test, feature = "server_transport"))]
     last_server_time: Arc<Mutex<Option<ServerTime>>>,
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl ServerApi {
     fn base_client(&self) -> &Arc<BaseClient> {
         self.base_client.get_or_init(|| {
@@ -973,8 +1007,16 @@ pub struct ServerApiProvider {
 }
 
 impl ServerApiProvider {
+    #[cfg(not(any(test, feature = "server_transport")))]
+    pub fn local() -> Self {
+        Self {
+            server_api: Arc::new(ServerApi {}),
+        }
+    }
+
     /// Constructs a new ServerApiProvider.
     #[cfg_attr(target_family = "wasm", allow(unused_variables))]
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn new(
         auth_state: Arc<AuthState>,
         agent_source: Option<ai::AgentSource>,
@@ -1031,6 +1073,7 @@ impl ServerApiProvider {
     }
 
     /// Handles fetching server-side experiments by updating the appropriate app state.
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn handle_experiments_fetched(
         &self,
         experiments: Vec<ServerExperiment>,
@@ -1057,14 +1100,17 @@ impl ServerApiProvider {
         self.server_api.clone()
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn get_auth_client(&self) -> Arc<dyn AuthClient> {
         Arc::new(AuthClientImpl::new(self.server_api.base_client().clone()))
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn get_workspace_client(&self) -> Arc<dyn WorkspaceClient> {
         self.server_api.clone()
     }
 
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn get_team_client(&self) -> Arc<dyn TeamClient> {
         self.server_api.clone()
     }
@@ -1073,6 +1119,15 @@ impl ServerApiProvider {
         self.server_api.clone()
     }
 
+    pub(crate) fn ai_client(&self) -> Option<Arc<dyn AIClient>> {
+        #[cfg(any(test, feature = "server_transport"))]
+        if !crate::warp_lite::is_active() {
+            return Some(self.get_ai_client());
+        }
+        None
+    }
+
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn get_ai_client(&self) -> Arc<dyn AIClient> {
         self.server_api.clone()
     }
@@ -1089,13 +1144,17 @@ impl ServerApiProvider {
 
     /// Returns the shared HTTP client. This client is wired into network logging
     /// and includes standard Warp request headers.
+    #[cfg(any(test, feature = "server_transport"))]
     pub fn get_http_client(&self) -> Arc<http_client::Client> {
         self.server_api.owned_http_client()
     }
 }
 
 impl Entity for ServerApiProvider {
+    #[cfg(any(test, feature = "server_transport"))]
     type Event = AuthEvent;
+    #[cfg(not(any(test, feature = "server_transport")))]
+    type Event = ();
 }
 
 impl SingletonEntity for ServerApiProvider {}

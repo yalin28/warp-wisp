@@ -29,6 +29,7 @@ use warp_graphql::billing::{
     UsageVisibilityGranularity as GqlUsageVisibilityGranularity,
     UsageVisibilityPolicy as GqlUsageVisibilityPolicy, WarpAiPolicy as GqlWarpAiPolicy,
 };
+#[cfg(any(test, feature = "server_transport"))]
 use warp_graphql::queries::get_workspaces_metadata_for_user::User as GqlUser;
 #[cfg(any(test, feature = "cloud_sync"))]
 use warp_graphql::subscriptions::get_warp_drive_updates::WarpDriveUpdate;
@@ -53,6 +54,7 @@ use warp_graphql::workspace::{
 };
 
 use super::team::{DiscoverableTeam, MembershipRole, Team, TeamMember, TeamVisibility};
+#[cfg(any(test, feature = "server_transport"))]
 use super::user_workspaces::WorkspacesMetadataResponse;
 use super::workspace::{
     AIAutonomyPolicy, AddonCreditsSettings, AdminEnablementSetting, AiAutonomySettings,
@@ -75,7 +77,9 @@ use crate::ai::execution_profiles::{
 };
 use crate::ai::{BonusGrant, BonusGrantScope};
 use crate::auth::UserUid;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::convert_to_server_experiment;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::experiments::ServerExperiment;
 use crate::server::graphql::llm_provider_from_gql;
 #[cfg(any(test, feature = "cloud_sync"))]
@@ -89,6 +93,7 @@ use crate::workspaces::workspace::{
     UsageBasedPricingSettings, WorkspaceUid,
 };
 
+#[cfg(any(test, feature = "server_transport"))]
 pub const PLACEHOLDER_WORKSPACE_UID: &str = "NOT_A_REAL_WORKSPACE_UID";
 
 impl From<GqlTeamMember> for TeamMember {
@@ -109,6 +114,7 @@ impl From<GqlTeamMember> for TeamMember {
 /// they can operate as in the client. Filtering here keeps every consumer of
 /// `Workspace::teams` (team switcher, team spaces, warp drive teams, ...)
 /// scoped to real memberships.
+#[cfg(any(test, feature = "server_transport"))]
 fn retain_authenticated_teams(workspace: &mut Workspace, user_uid: UserUid) {
     workspace
         .teams
@@ -1401,6 +1407,7 @@ impl From<GqlWorkspace> for Workspace {
     }
 }
 
+#[cfg(any(test, feature = "server_transport"))]
 impl From<GqlUser> for WorkspacesMetadataResponse {
     fn from(gql_user: GqlUser) -> WorkspacesMetadataResponse {
         let user_uid = UserUid::new(&gql_user.profile.uid);

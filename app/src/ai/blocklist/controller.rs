@@ -10,6 +10,7 @@ pub(super) mod shared_session;
 mod slash_command;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+#[cfg(any(test, feature = "server_transport"))]
 use std::time::Duration;
 
 use agent_history::skills::{ParsedSkill, SkillPathOrigin, SkillReference};
@@ -63,6 +64,7 @@ use crate::network::NetworkStatus;
 use crate::notebooks::editor::model::FileLinkResolutionContext;
 use crate::persistence::ModelEvent;
 use crate::send_telemetry_from_ctx;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::server::server_api::AIApiError;
 use crate::server::team_scope::RequestTeamScope;
 use crate::server::telemetry::TelemetryEvent;
@@ -75,6 +77,7 @@ use crate::terminal::model::session::active_session::ActiveSession;
 use crate::terminal::model::terminal_model::TerminalModel;
 use crate::terminal::view::inline_banner::ZeroStatePromptSuggestionType;
 use crate::workspace::OneTimeModalModel;
+#[cfg(any(test, feature = "server_transport"))]
 use crate::workspaces::update_manager::TeamUpdateManager;
 use crate::workspaces::user_workspaces::{TeamContext, TeamContextResolver, UserWorkspaces};
 
@@ -2764,6 +2767,7 @@ impl BlocklistAIController {
                         }
                     }
                     Err(e) => {
+                        #[cfg(any(test, feature = "server_transport"))]
                         if matches!(e.as_ref(), AIApiError::QuotaLimit { .. }) {
                             // If the error is a quota limit, we want to refresh workspace metadata
                             // So the current state of AI overages is immediately up to date.
@@ -2987,6 +2991,7 @@ impl BlocklistAIController {
                     request_usage_model.refresh_request_usage_async(ctx);
                 });
 
+                #[cfg(any(test, feature = "server_transport"))]
                 self.maybe_refresh_ai_overages(ctx);
             }
         }
@@ -3013,6 +3018,7 @@ impl BlocklistAIController {
     /// Checks if we should refresh AI overage information after an AI request completes.
     /// This is used to ensure the UI matches the state of the workspace,
     /// especially because overages are not real-time communicated to clients.
+    #[cfg(any(test, feature = "server_transport"))]
     fn maybe_refresh_ai_overages(&mut self, ctx: &mut ModelContext<Self>) {
         let workspace = UserWorkspaces::as_ref(ctx).current_workspace();
         let Some(workspace) = workspace else {

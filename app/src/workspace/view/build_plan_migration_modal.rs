@@ -785,6 +785,9 @@ impl TypedActionView for BuildPlanMigrationModal {
                 self.selected_addon_credits_option = *index;
                 ctx.notify();
             }
+            #[cfg(not(any(test, feature = "server_transport")))]
+            BuildPlanMigrationModalViewAction::GetStartedClicked => {}
+            #[cfg(any(test, feature = "server_transport"))]
             BuildPlanMigrationModalViewAction::GetStartedClicked => {
                 // Get current team UID and workspace data
                 let workspaces = UserWorkspaces::as_ref(ctx);
