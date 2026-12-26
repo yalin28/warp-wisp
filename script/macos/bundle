@@ -745,6 +745,7 @@ if [[ "$ARTIFACT" == "app" ]]; then
   fi
   if [[ "$RELEASE_CHANNEL" == oss ]]; then
     export SKIP_BUNDLED_SKILLS=1
+    export WARP_LITE_FEATURES="$FEATURES"
   fi
   "$WORKSPACE_ROOT_DIR/script/prepare_bundled_resources" "$BUNDLED_RESOURCES_DIR" "$RELEASE_CHANNEL"
 
@@ -948,6 +949,12 @@ fi
 ##############################
 ## Step 3: Codesign the app ##
 ##############################
+
+# Keep local symbols in Cargo's executable and dSYM. Stripping invalidates the linker signature.
+if [[ "$ARTIFACT" == app && "$RELEASE_CHANNEL" == oss && "$CARGO_PROFILE" == release-lto &&
+      ( "$SELFSIGN" == true || "$CODESIGN" == true ) ]]; then
+  xcrun strip -S -x "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/MacOS/$WARP_BIN"
+fi
 
 if [[ $SELFSIGN = true ]]; then
   SIGNING_CERT="$(security find-identity -p codesigning -v | grep "Apple Development" | awk '{print $2}' | head -1)"

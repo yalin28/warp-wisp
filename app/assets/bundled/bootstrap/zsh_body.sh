@@ -535,27 +535,19 @@ if [[ -z $WARP_BOOTSTRAPPED ]]; then
   }
 
 
-  # Format a string value according to JSON syntax.
+  # Bootstrap escapes each metadata field separately. Keep this in zsh to avoid spawning
+  # sed and tr for every field. Byte-wise substitutions leave UTF-8 intact.
   warp_escape_json () {
-      # Explanation of the sed replacements (each command is separated by a `;`):
-      # s/(["\\])/\\\1/g - Replace all double-quote (") and backslash (\) characters with the escaped versions (\" and \\)
-      # s/\b/\\b/g - Replace all backspace characters with \b
-      # s/\t/\\t/g - Replace all tab characters with \t
-      # s/\f/\\f/g - Replace all form feed characters with \f
-      # s/\r/\\r/g - Replace all carriage return characters with \r
-      # $!s/$/\\n/ - On every line except the last, insert the \n escape at the end of the line
-      #              Note: sed acts line-by-line, so it doesn't see the literal newline characters to replace
-      #
-      # tr -d '\n' - Remove the literal newlines from the final output
-      #
-      # Additional note: In a shell script between single quotes ('), no escape sequences are interpreted.
-      # To work around that and insert the literal values into the regular expressions, we stop the single-quote,
-      # then add the literal using ANSI-C syntax ($'\t'), then start a new single-quote. That is the meaning
-      # behind the various `'$'\b''` blocks in the command. All of these separate strings are then concatenated
-      # together to form the full argument to send to sed.
-      #
-      # We also use 'command sed' to ensure that we aren't accidentally executing an alias or function named 'sed'
-      command -p sed -E 's/(["\\])/\\\1/g; s/'$'\b''/\\b/g; s/'$'\t''/\\t/g; s/'$'\f''/\\f/g; s/'$'\r''/\\r/g; $!s/$/\\n/' <<<"$*" | command -p tr -d '\n'
+      emulate -L zsh
+      local LC_ALL=C value="$*"
+      value=${value//\\/\\\\}
+      value=${value//\"/\\\"}
+      value=${value//$'\b'/\\b}
+      value=${value//$'\t'/\\t}
+      value=${value//$'\f'/\\f}
+      value=${value//$'\r'/\\r}
+      value=${value//$'\n'/\\n}
+      builtin print -rn -- "$value"
   }
 
   warp_escape_ps1 () {

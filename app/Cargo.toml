@@ -524,6 +524,7 @@ well_known_mcp_ids = []
 factory_mcp = []
 warp_lite = [
     "warp_assets/warp_lite",
+    "warp_completer/compressed-signatures",
     "osc_hyperlinks",
     "render_continuous_block_selections_with_single_border",
     "shell_selector",
@@ -566,6 +567,7 @@ warp_lite = [
 ]
 firebase_auth = ["staging_iap", "warp_server_client/firebase_auth"]
 default = [
+    "languages/grammars",
     "firebase_auth",
     "local_control",
     "agent_mode",
@@ -1020,7 +1022,7 @@ fallback_model_load_output_messaging = []
 profiles_design_revamp = []
 search_codebase_ui = []
 linked_code_blocks = []
-tabbed_editor_view = []
+tabbed_editor_view = ["languages/grammars"]
 selection_as_context = []
 send_telemetry_to_file = []
 multi_profile = []
@@ -1031,7 +1033,7 @@ conversations_as_context = []
 conversation_api = []
 sync_ambient_plans = []
 projects = []
-vim_code_editor = []
+vim_code_editor = ["languages/grammars"]
 allow_opening_file_links_using_editor_env = []
 undo_closed_panes = []
 revert_diff_hunk = []

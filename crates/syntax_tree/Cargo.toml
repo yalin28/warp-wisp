@@ -21,5 +21,6 @@ streaming-iterator = "0.1.9"
 warp_util.workspace = true
 
 [dev-dependencies]
+languages = { workspace = true, features = ["grammars"] }
 warp_editor = { workspace = true, features = ["test-util"] }
 warpui = { workspace = true, features = ["test-util"] }

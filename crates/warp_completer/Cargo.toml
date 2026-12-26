@@ -44,6 +44,8 @@ warp-command-signatures = {workspace = true}
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 command = { path = "../command" }
 rquickjs = { workspace = true, optional = true }
+# Match warp-command-signatures' RustEmbed version so only its per-command JSON is compressed.
+rust-embed = { version = "6.8", features = ["compression"], optional = true }
 warp-command-signatures = {workspace = true, features = ["embed-signatures"]}
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
@@ -55,6 +57,7 @@ anyhow.workspace = true
 warp_completer = { path = ".", features = ["test-util"] }
 
 [features]
+compressed-signatures = ["dep:rust-embed"]
 # Enables the completions-on-js implementation of the completion engine.
 # Note that this feature is only compatible with non-wasm targets.
 v2 = ["dep:warp_js", "dep:rquickjs"]

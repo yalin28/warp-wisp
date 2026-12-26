@@ -565,6 +565,8 @@ pub struct AppearanceSettingsPageView {
     zoom_level_dropdown: ViewHandle<Dropdown<AppearancePageAction>>,
     zoom_reset_button_mouse_state: MouseStateHandle,
     available_families: HashMap<String, (Option<FamilyId>, FontType)>,
+    #[cfg(not(target_family = "wasm"))]
+    system_fonts_requested: bool,
     view_font_type: FontType,
     alt_screen_padding_editor: ViewHandle<EditorView>,
     color_picker_dot_states: Vec<Vec<MouseStateHandle>>,
@@ -1117,19 +1119,6 @@ impl AppearanceSettingsPageView {
             ctx,
         );
 
-        // Don't load all available system fonts in integration tests; we don't
-        // have any integration tests which interact with the font dropdown, and
-        // loading them in the background slows down test execution.
-        if ChannelState::channel() != Channel::Integration {
-            // There's no such thing as a "system font" on the web, so the
-            // `all_system_fonts` API doesn't exist.
-            #[cfg(not(target_family = "wasm"))]
-            {
-                let all_system_fonts = warpui::fonts::Cache::handle(ctx)
-                    .update(ctx, |font_cache, ctx| font_cache.all_system_fonts(ctx));
-                ctx.spawn(all_system_fonts, Self::set_system_fonts);
-            }
-        }
         let font_family_dropdown = ctx.add_typed_action_view(|ctx| {
             let mut dropdown = FilterableDropdown::new(ctx);
             dropdown.set_top_bar_max_width(FONT_FAMILY_DROPDOWN_WIDTH);
@@ -1365,6 +1354,14 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         let input_type_radio_state = RadioButtonStateHandle::default();
         input_type_radio_state.set_selected_idx(input_type as usize);
 
+        // Every workspace constructs Settings, even when the user only opens terminals.
+        #[cfg(not(target_family = "wasm"))]
+        let system_fonts_requested = !crate::warp_lite::is_active();
+        #[cfg(not(target_family = "wasm"))]
+        if system_fonts_requested {
+            Self::request_system_fonts(ctx);
+        }
+
         AppearanceSettingsPageView {
             page: Self::build_page(ctx),
             window_id: ctx.window_id(),
@@ -1394,6 +1391,8 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             zoom_level_dropdown: Self::build_zoom_level_dropdown(ctx),
             zoom_reset_button_mouse_state: MouseStateHandle::default(),
             available_families: Default::default(),
+            #[cfg(not(target_family = "wasm"))]
+            system_fonts_requested,
             view_font_type: Default::default(),
             color_picker_dot_states: (0..directory_tab_colors(ctx).len())
                 .map(|_| {
@@ -1406,6 +1405,15 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             alt_screen_padding_editor,
             context_chips,
             ps1_grid_info: None,
+        }
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn request_system_fonts(ctx: &mut ViewContext<Self>) {
+        if ChannelState::channel() != Channel::Integration {
+            let fonts = warpui::fonts::Cache::handle(ctx)
+                .update(ctx, |cache, ctx| cache.all_system_fonts(ctx));
+            ctx.spawn(fonts, Self::set_system_fonts);
         }
     }
 
@@ -5694,6 +5702,13 @@ impl SettingsPageMeta for AppearanceSettingsPageView {
     }
 
     fn on_page_selected(&mut self, _: bool, ctx: &mut ViewContext<Self>) {
+        #[cfg(not(target_family = "wasm"))]
+        if !self.system_fonts_requested {
+            self.system_fonts_requested = true;
+            // Preserve the configured family while the list is loading.
+            self.update_font_dropdown(ctx);
+            Self::request_system_fonts(ctx);
+        }
         ctx.notify();
     }
 

@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::sync::mpsc::{self, channel};
 use std::thread;
 use std::time::Duration;
@@ -144,15 +145,28 @@ fn ensure_watchable_path(path: &Path) -> Result<PathBuf> {
     Ok(path.to_path_buf())
 }
 
+type WatcherSender = mpsc::Sender<BackgroundFileWatcherCommand>;
+type StartWatcher = Box<dyn FnOnce() -> WatcherSender + Send + Sync>;
+
 /// Model for watching for all file / folder changes under target directories.
 /// The updates are debounced with a configurable duration.
 pub struct BulkFilesystemWatcher {
-    tx: mpsc::Sender<BackgroundFileWatcherCommand>,
+    // The debouncer wakes periodically even when it has no paths to watch.
+    tx: LazyLock<WatcherSender, StartWatcher>,
 }
 
 impl BulkFilesystemWatcher {
     pub fn new(debounce_duration: Duration, ctx: &mut ModelContext<Self>) -> Self {
         let (tx, rx) = async_channel::unbounded();
+        ctx.spawn_stream_local(rx, Self::handle_watcher_event, |_, _| {});
+        Self {
+            tx: LazyLock::new(Box::new(move || {
+                Self::start(debounce_duration, WatcherEventHandler { tx })
+            })),
+        }
+    }
+
+    fn start(debounce_duration: Duration, handler: WatcherEventHandler) -> WatcherSender {
         let (bg_tx, bg_rx) = channel();
 
         // Note that we keep the file watcher in the background since registering and unregistering file path
@@ -160,11 +174,7 @@ impl BulkFilesystemWatcher {
         if let Err(e) = thread::Builder::new()
             .name("Bulk Filesystem Watcher".into())
             .spawn(move || {
-                match BackgroundFileWatcher::new(
-                    debounce_duration,
-                    WatcherEventHandler { tx },
-                    bg_rx,
-                ) {
+                match BackgroundFileWatcher::new(debounce_duration, handler, bg_rx) {
                     Ok(watcher) => watcher.run(),
                     Err(e) => {
                         // The thread exits, which drops `bg_rx` and the
@@ -182,14 +192,13 @@ impl BulkFilesystemWatcher {
         {
             report_error!(e);
         }
-        ctx.spawn_stream_local(rx, Self::handle_watcher_event, |_, _| {});
-
-        Self { tx: bg_tx }
+        bg_tx
     }
 
     pub fn new_for_test() -> Self {
-        let (bg_tx, _) = channel();
-        Self { tx: bg_tx }
+        Self {
+            tx: LazyLock::new(Box::new(|| channel().0)),
+        }
     }
 
     /// Stop watching a path. The returned future resolves once the path is fully unregistered.

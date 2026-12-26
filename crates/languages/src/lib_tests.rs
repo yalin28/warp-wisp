@@ -1,12 +1,35 @@
 use std::path::Path;
 
+#[cfg(feature = "grammars")]
 use warp_util::standardized_path::StandardizedPath;
 
+use crate::language_name_by_local_filename;
+#[cfg(feature = "grammars")]
 use crate::{SUPPORTED_LANGUAGES, language_by_filename, language_by_local_filename, load_language};
+
+#[test]
+fn file_detection_does_not_require_grammars() {
+    for (path, expected) in [
+        ("项目/示例 文件.rs", Some("rust")),
+        ("script.command", Some("shell")),
+        (".zshrc", Some("shell")),
+        ("Dockerfile.dev", Some("dockerfile")),
+        ("index.htm", Some("html")),
+        ("README.md", Some("markdown")),
+        ("image.png", None),
+    ] {
+        assert_eq!(
+            language_name_by_local_filename(Path::new(path)),
+            expected,
+            "{path}"
+        );
+    }
+}
 
 /// Validate that every supported language can be loaded successfully.
 /// This catches invalid node types, syntax errors, and other issues in .scm query files
 /// (highlights, indents, identifiers) that would otherwise only surface at runtime.
+#[cfg(feature = "grammars")]
 #[test]
 fn all_supported_languages_load_successfully() {
     let failures: Vec<_> = SUPPORTED_LANGUAGES
@@ -30,6 +53,7 @@ fn all_supported_languages_load_successfully() {
 /// and historical web tooling (DOS 8.3 filename limits) and is already treated as
 /// an HTML/text file elsewhere in the codebase
 /// (see `is_development_text_extension` in `crates/warp_util/src/file_type.rs`).
+#[cfg(feature = "grammars")]
 #[test]
 fn html_extensions_resolve_to_html() {
     for filename in ["index.html", "index.htm"] {
@@ -45,6 +69,7 @@ fn html_extensions_resolve_to_html() {
     }
 }
 
+#[cfg(feature = "grammars")]
 #[test]
 fn local_html_extensions_resolve_to_html() {
     for filename in ["index.html", "index.htm"] {
@@ -63,6 +88,7 @@ fn local_html_extensions_resolve_to_html() {
 /// Make sure `language_by_filename` recognizes it as shell so the editor
 /// renders syntax highlighting instead of the
 /// "Language support is unavailable for this file type" footer.
+#[cfg(feature = "grammars")]
 #[test]
 fn command_extension_resolves_to_shell() {
     let path =
@@ -72,6 +98,7 @@ fn command_extension_resolves_to_shell() {
     assert_eq!(language.display_name(), "Shell");
 }
 
+#[cfg(feature = "grammars")]
 #[test]
 fn local_command_extension_resolves_to_shell() {
     let language = language_by_local_filename(Path::new("script.command"))
@@ -81,6 +108,7 @@ fn local_command_extension_resolves_to_shell() {
 
 /// `.md` and `.markdown` should resolve to the Markdown language so the editor applies
 /// syntax highlighting to Markdown source files.
+#[cfg(feature = "grammars")]
 #[test]
 fn markdown_extensions_resolve_to_markdown() {
     for filename in ["README.md", "notes.markdown"] {

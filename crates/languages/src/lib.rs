@@ -89,12 +89,17 @@ impl LanguageRegistry {
 
 /// Find the corresponding language entry by a standardized filename.
 pub fn language_by_filename(path: &StandardizedPath) -> Option<Arc<Language>> {
-    language_by_filename_parts(path.file_name(), path.extension())
+    language_name_by_filename_parts(path.file_name(), path.extension()).and_then(language_by_name)
 }
 
 /// Find the corresponding language entry by a local filesystem filename.
 pub fn language_by_local_filename(path: &Path) -> Option<Arc<Language>> {
-    language_by_filename_parts(
+    language_name_by_local_filename(path).and_then(language_by_name)
+}
+
+/// Identify code files without loading a parser or compiling highlight queries.
+pub fn language_name_by_local_filename(path: &Path) -> Option<&'static str> {
+    language_name_by_filename_parts(
         path.file_name().and_then(|file_name| file_name.to_str()),
         path.extension().and_then(|extension| extension.to_str()),
     )
@@ -127,33 +132,33 @@ pub fn language_by_name(name: &str) -> Option<Arc<Language>> {
     LANGUAGE_REGISTRY.language_by_name(normalized)
 }
 
-fn language_by_filename_parts(
+fn language_name_by_filename_parts(
     filename: Option<&str>,
     extension: Option<&str>,
-) -> Option<Arc<Language>> {
+) -> Option<&'static str> {
     // First check for specific filenames that don't use extensions.
     if let Some(filename) = filename {
         match filename {
             // Bash config files
             ".bashrc" | ".bash_profile" => {
-                return language_by_name("shell");
+                return Some("shell");
             }
             // ZSH config files
             ".zshrc" | ".zsh_profile" | ".zprofile" => {
-                return language_by_name("shell");
+                return Some("shell");
             }
             // Bazel build files
             "BUILD" | "WORKSPACE" => {
-                return language_by_name("starlark");
+                return Some("starlark");
             }
             // Dockerfiles
             "Dockerfile" | "Containerfile" | "dockerfile" | "containerfile" => {
-                return language_by_name("dockerfile");
+                return Some("dockerfile");
             }
             _ => {
                 // Also match Dockerfile variants like Dockerfile.dev, Dockerfile.prod
                 if filename.starts_with("Dockerfile.") || filename.starts_with("Containerfile.") {
-                    return language_by_name("dockerfile");
+                    return Some("dockerfile");
                 }
             }
         }
@@ -161,41 +166,41 @@ fn language_by_filename_parts(
 
     let extension = extension?;
     match extension {
-        "rs" => language_by_name("rust"),
-        "go" => language_by_name("golang"),
-        "yml" | "yaml" => language_by_name("yaml"),
-        "py" | "py3" | "pyw" | "pyi" => language_by_name("python"),
-        "js" | "cjs" | "mjs" => language_by_name("javascript"),
-        "jsx" => language_by_name("jsx"),
-        "tsx" => language_by_name("tsx"),
-        "ts" | "cts" | "mts" => language_by_name("typescript"),
-        "java" | "groovy" | "gvy" | "gy" | "gsh" => language_by_name("java"),
-        "cpp" | "cxx" | "cc" | "h" | "hh" | "hpp" | "hxx" | "H" | "h++" => language_by_name("cpp"),
-        "sh" | "zsh" | "bash" | "command" => language_by_name("shell"),
-        "cs" => language_by_name("csharp"),
-        "html" | "htm" => language_by_name("html"),
-        "css" => language_by_name("css"),
-        "c" => language_by_name("c"),
-        "json" => language_by_name("json"),
-        "jq" => language_by_name("jq"),
-        "tf" | "hcl" | "tfvars" => language_by_name("hcl"),
-        "lua" => language_by_name("lua"),
-        "nix" => language_by_name("nix"),
-        "rb" => language_by_name("ruby"),
-        "php" | "phtml" => language_by_name("php"),
-        "toml" => language_by_name("toml"),
-        "swift" => language_by_name("swift"),
-        "kt" | "kts" => language_by_name("kotlin"),
-        "scala" | "sbt" | "sc" => language_by_name("scala"),
-        "ps1" | "pwsh" => language_by_name("powershell"),
-        "ex" | "exs" => language_by_name("elixir"),
-        "sql" => language_by_name("sql"),
-        "bzl" | "bazel" => language_by_name("starlark"),
-        "m" | "mm" => language_by_name("objective-c"),
-        "xml" => language_by_name("xml"),
-        "vue" => language_by_name("vue"),
-        "dockerfile" => language_by_name("dockerfile"),
-        "md" | "markdown" => language_by_name("markdown"),
+        "rs" => Some("rust"),
+        "go" => Some("golang"),
+        "yml" | "yaml" => Some("yaml"),
+        "py" | "py3" | "pyw" | "pyi" => Some("python"),
+        "js" | "cjs" | "mjs" => Some("javascript"),
+        "jsx" => Some("jsx"),
+        "tsx" => Some("tsx"),
+        "ts" | "cts" | "mts" => Some("typescript"),
+        "java" | "groovy" | "gvy" | "gy" | "gsh" => Some("java"),
+        "cpp" | "cxx" | "cc" | "h" | "hh" | "hpp" | "hxx" | "H" | "h++" => Some("cpp"),
+        "sh" | "zsh" | "bash" | "command" => Some("shell"),
+        "cs" => Some("csharp"),
+        "html" | "htm" => Some("html"),
+        "css" => Some("css"),
+        "c" => Some("c"),
+        "json" => Some("json"),
+        "jq" => Some("jq"),
+        "tf" | "hcl" | "tfvars" => Some("hcl"),
+        "lua" => Some("lua"),
+        "nix" => Some("nix"),
+        "rb" => Some("ruby"),
+        "php" | "phtml" => Some("php"),
+        "toml" => Some("toml"),
+        "swift" => Some("swift"),
+        "kt" | "kts" => Some("kotlin"),
+        "scala" | "sbt" | "sc" => Some("scala"),
+        "ps1" | "pwsh" => Some("powershell"),
+        "ex" | "exs" => Some("elixir"),
+        "sql" => Some("sql"),
+        "bzl" | "bazel" => Some("starlark"),
+        "m" | "mm" => Some("objective-c"),
+        "xml" => Some("xml"),
+        "vue" => Some("vue"),
+        "dockerfile" => Some("dockerfile"),
+        "md" | "markdown" => Some("markdown"),
         _ => None,
     }
 }
@@ -256,7 +261,13 @@ fn to_arborium_name(lang: &str) -> &str {
     }
 }
 
+#[cfg(not(feature = "grammars"))]
+fn get_arborium_highlight_query(_: &str) -> Option<&str> {
+    None
+}
+
 /// Get the bundled highlight query from arborium for a given language.
+#[cfg(feature = "grammars")]
 fn get_arborium_highlight_query(lang: &str) -> Option<&str> {
     match lang {
         "rust" => Some(arborium::lang_rust::HIGHLIGHTS_QUERY),
@@ -299,6 +310,7 @@ fn get_arborium_highlight_query(lang: &str) -> Option<&str> {
 }
 
 fn load_language(lang: &str) -> Option<Language> {
+    let highlight_query_str = get_arborium_highlight_query(lang)?;
     let arborium_name = to_arborium_name(lang);
     let grammar = arborium::get_language(arborium_name)?;
 
@@ -316,7 +328,6 @@ fn load_language(lang: &str) -> Option<Language> {
         })
         .collect();
 
-    let highlight_query_str = get_arborium_highlight_query(lang)?;
     let highlight_query = Query::new(&grammar, highlight_query_str)
         .expect("arborium highlight query should be valid");
 

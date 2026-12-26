@@ -320,6 +320,20 @@ def check_gui(home, env, args):
         raise SystemExit(f"GUI tests failed: {', '.join(failures)}")
 
 
+def observe_background(home, pid, seconds):
+    result = run(
+        home / "observe-idle", str(pid), str(seconds), stdout=subprocess.PIPE, timeout=seconds + 10,
+    )
+    data = json.loads(result.stdout)
+    print(
+        f"Background {seconds}s: CPU {data['cpu_percent']:.4f}%, "
+        f"interrupt wakeups {data['wakeups_per_second']:.2f}/s, "
+        f"RSS {statistics.median(data['rss']) / 2**20:.2f} MiB, "
+        f"footprint {statistics.median(data['footprint']) / 2**20:.2f} MiB",
+        flush=True,
+    )
+
+
 def observe(executable, home, repo, env, args, launch, network):
     rules = sandbox_rules(network)
     marker = home / "ready"
@@ -377,6 +391,10 @@ def observe(executable, home, repo, env, args, launch, network):
                     rss.append(int(value.stdout) / 1024)
                 if ready is not None and elapsed >= ready + args.seconds:
                     if not args.interaction:
+                        if args.background_seconds:
+                            observe_background(home, app.pid, args.background_seconds)
+                            check_sockets(app.pid)
+                            samples += 1
                         break
                     report = home / "interaction-result"
                     if report.exists() and (
@@ -436,6 +454,10 @@ if __name__ == "__main__":
     )
     parser.add_argument("--seconds", type=int, default=10, help="Seconds to observe after bootstrap")
     parser.add_argument(
+        "--background-seconds", type=int, default=0,
+        help="Additionally measure CPU, wakeups and memory with the test app inactive",
+    )
+    parser.add_argument(
         "--require-cycle", action="store_true",
         help="Require real sleep/wake and network loss/recovery during an online audit",
     )
@@ -455,6 +477,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.seconds < 3:
         parser.error("--seconds must be at least 3")
+    if args.background_seconds and (
+        args.background_seconds < 5 or args.interaction or args.require_cycle
+    ):
+        parser.error("--background-seconds needs at least 5 seconds without interaction or sleep")
     if args.runs < 1:
         parser.error("--runs must be positive")
     if args.interaction and (args.runs != 1 or args.legacy or args.online or args.gui):
@@ -472,6 +498,11 @@ if __name__ == "__main__":
         cleanup.callback(unregister, home / "Warp Lite.app")
         executable = prepare_copy(args.app, home, domain, args.interaction)
         repo, env = fixture(home, frames=args.interaction == "frames")
+        if args.background_seconds:
+            run(
+                "swiftc", Path(__file__).with_name("warp_lite_idle.swift"),
+                "-module-cache-path", home / "modules", "-o", home / "observe-idle", env=env,
+            )
         if args.require_cycle:
             run(
                 "swiftc", Path(__file__).with_name("warp_lite_cycle.swift"),

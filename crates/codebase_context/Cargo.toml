@@ -11,6 +11,7 @@ jemalloc = []
 test-util = ["indexing"]
 default = ["indexing"]
 indexing = [
+    "languages/grammars",
     "dep:base16ct",
     "dep:line-span",
     "dep:priority-queue",

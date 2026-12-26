@@ -19,7 +19,11 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
     if (name == "warp_assets" && $2 ~ /(^|,)warp_lite(,| |$)/) {
       lite_assets = 1
     }
+    if (name == "rust-embed" && package[2] ~ /^v6[.]/ && $2 ~ /(^|,)compression(,| |$)/) {
+      compressed_signatures = 1
+    }
     if (name ~ /^(axum|local_control|jaq-.*)$/ ||
+        (name == "arborium" && $2 ~ /(^|,)lang-/) ||
         name ~ /^(ai|aws-config|aws-sdk-.*|warp_multi_agent_client|mcp|rmcp|opentelemetry|opentelemetry-otlp|input_classifier|natural_language_detection|http_server|app-installation-detection)$/ ||
         name ~ /^(graphql-ws-client|firebase|hpke|tink-.*|oauth2|aha-reqwest-eventsource|eventsource-stream)$/ ||
         name ~ /^(http_client|warp_server_client|reqwest|hyper)$/ ||
@@ -38,7 +42,8 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
   }
   END {
     if (!lite_assets) print "Missing Lite resource selection in warp_assets"
-    exit (!found || !lite_assets || failed)
+    if (!compressed_signatures) print "Missing compression for embedded command signatures"
+    exit (!found || !lite_assets || !compressed_signatures || failed)
   }
   '
 done

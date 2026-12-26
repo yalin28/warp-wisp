@@ -6,7 +6,7 @@
 
 已有免登录启动、本地工作区、双语设置、[数据清单](docs/warp-lite/p4-1.md)、[备份回退](docs/warp-lite/p4-3.md)和[旧库双启动](docs/warp-lite/p4-4.md)记录。历史截图见[初始界面](docs/warp-lite/baseline/)、[双尺寸工作区](docs/warp-lite/p2-4/)及[中文设置](docs/warp-lite/p3-5/)。下面只跟踪本轮工作，代码验证与正式包实测分别记账。
 
-**当前状态**　已安装 `26.1226.5`（构建 `20261226.143957`），应用 205.47 MiB，Lite 开发版与正式包均为 736 个依赖包。此前 9 组前台对照和系统简体拼音结果属于构建 `20261226.093634`。整机睡眠和网络切换按此前约定暂缓，P0.4 仍为部分通过。
+**当前状态**　已安装 `26.1226.7`（构建 `20261226.153755`），应用 91.68 MiB，Lite 开发版与正式包均为 709 个依赖包。此前 9 组前台对照和系统简体拼音结果属于构建 `20261226.093634`。整机睡眠和网络切换按此前约定暂缓，P0.4 仍为部分通过。
 
 ## P0　关闭后台外联，移除废弃资源
 
@@ -66,6 +66,7 @@ app="target/release-lto/bundle/osx/Warp Lite.app"
 ./script/macos/test_warp_lite_install "$app"
 ./script/macos/test_warp_lite_startup "$app" --audit-network
 ./script/macos/test_warp_lite_startup "$app" --legacy --runs 4 --audit-network
+./script/macos/test_warp_lite_startup "$app" --legacy --runs 3 --seconds 4 --background-seconds 12
 ./script/macos/test_warp_lite_startup "$app" --interaction pinyin --require-foreground --seconds 5 --audit-network
 for run in {1..9}; do
   ./script/macos/test_warp_lite_startup "$app" --interaction frames --require-foreground --seconds 5 --audit-network || break
@@ -73,6 +74,8 @@ done
 ./script/macos/test_warp_lite_startup "$app" --legacy --online --seconds 610 --audit-network
 git diff --check
 ```
+
+`--background-seconds` 在常规观察结束后启动[后台测量程序](script/macos/warp_lite_idle.swift)。测试窗口保持可见并失去焦点，稳定两秒后每秒检查一次状态和内存。以主进程累计用户态与内核态 CPU 时间之和的增量除以实际墙钟时间，一个核心满载计为 100%。分别记录中断唤醒频率、常驻内存（RSS）和系统计入进程的内存占用（physical footprint）。这些数据不含终端服务和用户 Shell 子进程。首次迁移单独记录，从第二次启动开始统计日常重启。
 
 [启动检查](script/macos/test_warp_lite_startup)会打开测试窗口。它复制并临时重签应用，改用随机的三段式 bundle ID 和独立偏好域，移除副本的协议注册。只改 `HOME` 无法隔离 macOS 的 `NSUserDefaults`。临时副本启动时传入 `WARP_INTEGRATION=1`，跳过系统登录项的注册和注销。此模式下应用日志输出至标准错误流，脚本将每次启动的日志单独保存到临时目录。每次运行结束会注销测试副本的 Launch Services 记录并删除测试域和临时目录。默认限制应用及其子进程的出站 IP 和 mDNSResponder 访问，`--online` 保持系统原网络状态。原始签名、体积和嵌入资源均用[包检查](script/macos/test_warp_lite_bundle)核对原产物。
 
@@ -111,7 +114,9 @@ cargo test --locked -p agent_history --lib -- skills::
 cargo test --locked -p warp_terminal --lib -- grid::flat_storage grid::resize
 cargo test --locked -p warp_assets --lib --no-default-features --features rust-embed/debug-embed
 cargo test --locked -p warp_assets --lib --no-default-features --features rust-embed/debug-embed,warp_lite
-cargo test --locked -p warp_completer --lib --no-default-features
+cargo test --locked -p languages --lib --no-default-features
+cargo test --locked -p languages --lib
+cargo test --locked -p warp_completer --lib --no-default-features --features compressed-signatures
 cargo test --locked -p warp_terminal --lib -- parse_dcs_precmd
 cargo build --locked -p integration --bin integration --features warp/warp_lite
 ./script/macos/test_warp_lite_startup "$app" --audit-network --gui \
@@ -125,6 +130,33 @@ cargo build --locked -p integration --bin integration --features warp/warp_lite
 `--gui` 先完成正式副本的启动、退出与数据库校验，再逐个运行 `target/debug/integration` 的 `test_lite_*` 用例。两段分别校准并审计网络事件。每个 GUI 用例有独立的测试主目录，禁用全局 Git 配置。 单项失败会继续运行后续用例，最后汇总失败项并以非零状态退出。
 
 ## 本轮记录
+
+### 终端启动、内存与后台 CPU（构建 `20261226.153755`）
+
+Lite 首次进入「外观与布局」才请求系统字体列表，保留当前字体和下拉菜单的字体预览。文件监听器按需启动线程，已注册路径的防抖间隔保持不变。zsh 用内置字符串替换转义 JSON 字段，免去每个字段调用 `sed` 和 `tr` 的开销。
+
+同一台 Apple Silicon Mac 上交替运行两个版本。每个版本独立准备 3 份相同的旧库样本，每份首次迁移后再启动 2 次，共 18 次。单窗口、单 zsh、同一中文路径 Git 样本，未打开外观设置。首次启动包括临时重签副本第一次运行的开销。以下均为中位数。每次重启先观察 4 秒，再失焦稳定 2 秒，后台采样 12 秒。内存先对每次采样取中位数，再汇总 6 次结果。
+
+| 主进程指标 | 26.1226.6 | 26.1226.7 | 降幅 | 新版更低 |
+| --- | ---: | ---: | ---: | ---: |
+| 首次迁移至 zsh 可输入 | 1565.4 ms | 1452.4 ms | 7.2% | 2/3 |
+| 日常重启至 zsh 可输入 | 463.1 ms | 416.3 ms | 10.1% | 4/6 |
+| 前台空闲 RSS | 189.72 MiB | 150.20 MiB | 20.8% | 6/6 |
+| 后台空闲 RSS | 190.12 MiB | 150.65 MiB | 20.8% | 6/6 |
+| 后台 physical footprint | 113.01 MiB | 99.20 MiB | 12.2% | 6/6 |
+| 后台 CPU（单核） | 0.194% | 0.139% | 28.5% | 6/6 |
+| 每秒中断唤醒 | 39.40 | 20.76 | 47.3% | 6/6 |
+
+- **波动**　旧版日常重启依次为 500.7、457.5、533.2、426.1、468.7、457.2 ms。新版为 398.8、394.7、428.0、478.1、404.6、459.8 ms。后台 CPU 绝对差约 0.055 个百分点。打开外观页后系统字体会载入并缓存，以上内存差值仅适用于未加载字体列表的场景。
+- **回归**　文件监听 6 项常规测试通过。另行运行默认忽略的文件更新投递测试，沙箱内超时，使用系统文件通知后通过。两组 zsh 选项各 85 个转义样本与原输出一致。旧库数据、偏好和唯一备份均通过检查。独立测试窗口验证了字体下拉菜单，以及 146 批持续输出下的 12 次输入和 12 次分屏拖动。两次网络审计均未观测到应用外联。
+- **安装**　签名和文件比对通过，已恢复 4 个标签和 5 个 Shell。实际工作区安装前后主进程 RSS 单次采样分别为 230.31 和 170.94 MiB，两次运行时长不同，仅供参考。
+
+### 精简语法库、补全资源与调试符号（构建 `20261226.151609`）
+
+- **体积**　相比 `26.1226.5`，应用从 205.47 MiB 降至 91.65 MiB，减少 113.82 MiB（55.4%）。主程序从 199.46 MiB 降至 86.18 MiB。Lite 开发版和正式包依赖均从 736 个降至 709 个。
+- **范围**　Lite 用文件名识别代码文件，继续调用外部编辑器。内置编辑器和代码索引使用的 34 个语法库仅在需要时编译。补全定义按命令压缩。签名前只对应用内的主程序剥离本地符号，保留本地构建文件和 UUID 匹配的 dSYM。
+- **许可**　按 macOS Lite 依赖筛选第三方声明，保留对应的 158 段许可原文和额外的非 Cargo 声明。`cargo about` 仍两次报告旧标识 `GPL-2.0` 解析失败，公开分发前需复核。
+- **验证**　普通版与 Lite 编译检查通过。1,159 条命令定义逐条一致，补全测试 184 项通过、4 项忽略。签名包通过旧配置两次启动、持续输出下输入和分屏拖动检查，期间未观测到应用 IP 或 DNS 请求。覆盖安装后逐文件比对一致，已确认版本号、原有三个窗格及工作目录恢复。
 
 ### 顶栏按钮留白与隐私设置字号（构建 `20261226.143957`）
 
