@@ -15536,7 +15536,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.17",
- "url",
  "warp_core",
  "warp_errors",
  "warp_graphql",

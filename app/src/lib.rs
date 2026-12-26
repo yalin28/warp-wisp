@@ -182,6 +182,7 @@ use crate::ai::aws_credentials::AwsCredentialRefresher as _;
 use crate::ai::geap_credentials::GeapCredentialRefresher as _;
 use crate::ai::mcp::{FileBasedMCPManager, FileMCPWatcher};
 use crate::uri::web_intent_parser::maybe_rewrite_web_url_to_intent;
+#[cfg(any(test, feature = "staging_iap"))]
 use crate::view_components::DismissibleToast;
 pub mod workflows;
 pub mod workspace;
@@ -227,6 +228,7 @@ use warp_files::FileModel;
 use warp_logging::{LogDestination, LogFrontend};
 #[cfg(feature = "warp_managed_secrets")]
 use warp_managed_secrets::ManagedSecretManager;
+#[cfg(any(test, feature = "staging_iap"))]
 use warp_server_client::iap::{IapManager, IapManagerEvent, IapState, ManagedIapMint};
 use warp_server_client::network_logging::NetworkLogModel;
 use warpui::integration::TestDriver;
@@ -1333,10 +1335,12 @@ impl StartupUserAuthentication {
 /// resolve out of band (see [`authenticate_user_after_iap_access`]). Every other
 /// front-end keeps the blocking behavior. IAP config only exists on staging
 /// builds, so this never affects production.
+#[cfg(any(test, feature = "staging_iap"))]
 fn startup_auth_is_non_blocking(launch_mode: &LaunchMode) -> bool {
     matches!(launch_mode, LaunchMode::Tui { .. })
 }
 
+#[cfg(any(test, feature = "staging_iap"))]
 fn authenticate_user_after_iap_access(
     authentication: StartupUserAuthentication,
     non_blocking: bool,
@@ -1474,15 +1478,22 @@ pub(crate) fn initialize_app(
     // Create a shared IAP state for staging builds. The same `Arc<IapState>`
     // is handed to both `ServerApi` (for sync reads on the request path) and
     // `IapManager` (which owns refresh logic on the main thread).
+    #[cfg(any(test, feature = "staging_iap"))]
     #[cfg(not(target_family = "wasm"))]
     let iap_state = ChannelState::iap_config().map(|cfg| Arc::new(IapState::new(&cfg)));
+    #[cfg(any(test, feature = "staging_iap"))]
     #[cfg(target_family = "wasm")]
     let iap_state: Option<Arc<IapState>> = None;
 
     let server_api_provider = ctx.add_singleton_model({
         let auth_state = auth_state.clone();
-        let iap_state = iap_state.clone();
-        move |ctx| ServerApiProvider::new(auth_state, agent_source, iap_state, ctx)
+        #[cfg(any(test, feature = "staging_iap"))]
+        let iap_token_provider = iap_state
+            .clone()
+            .map(|state| state as Arc<dyn http_client::iap::IapTokenProvider>);
+        #[cfg(not(any(test, feature = "staging_iap")))]
+        let iap_token_provider = None;
+        move |ctx| ServerApiProvider::new(auth_state, agent_source, iap_token_provider, ctx)
     });
 
     let server_api = server_api_provider.as_ref(ctx).get();
@@ -2302,11 +2313,13 @@ pub(crate) fn initialize_app(
         // Identity Federation (impersonating the IAP access service account). Gated
         // on a valid ambient-agent task id so local staging clients — and any runner
         // with a stray or malformed OZ_RUN_ID — keep using the gcloud path.
+        #[cfg(any(test, feature = "staging_iap"))]
         #[cfg(all(not(target_family = "wasm"), feature = "warp_managed_secrets"))]
         let managed_iap_mint = ambient_agent_task_id.is_some().then(|| {
             let client = server_api_provider.as_ref(ctx).get_managed_secrets_client();
             ManagedIapMint::new(Arc::new(ManagedSecretsIapMinter::new(client)))
         });
+        #[cfg(any(test, feature = "staging_iap"))]
         #[cfg(any(target_family = "wasm", not(feature = "warp_managed_secrets")))]
         let managed_iap_mint: Option<ManagedIapMint> = None;
 
@@ -2319,6 +2332,7 @@ pub(crate) fn initialize_app(
         // read the singleton without panicking. On wasm `iap_state` is always
         // `None`, making this an inert no-op: `IapManager::new` early-returns from
         // its refresh loop and `iap_state()` yields no proxy-auth header.
+        #[cfg(any(test, feature = "staging_iap"))]
         ctx.add_singleton_model(move |ctx| {
             let path_resolver = Box::new(|_ctx: &mut AppContext| {
                 #[cfg(feature = "local_tty")]
@@ -2335,6 +2349,7 @@ pub(crate) fn initialize_app(
             IapManager::new(iap_state, path_resolver, managed_iap_mint, ctx)
         });
         // Subscribe to IAP manager events to show toasts when refresh fails.
+        #[cfg(any(test, feature = "staging_iap"))]
         ctx.subscribe_to_model(&IapManager::handle(ctx), |_, e, ctx| {
             match e {
                 IapManagerEvent::RefreshFailed {
@@ -2366,11 +2381,14 @@ pub(crate) fn initialize_app(
             .map(StartupUserAuthentication::ApiKey)
             .or_else(|| user_is_logged_in.then_some(StartupUserAuthentication::RefreshUser));
         if let Some(authentication) = startup_authentication {
+            #[cfg(any(test, feature = "staging_iap"))]
             authenticate_user_after_iap_access(
                 authentication,
                 startup_auth_is_non_blocking(launch_mode),
                 ctx,
             );
+            #[cfg(not(any(test, feature = "staging_iap")))]
+            authentication.start(ctx);
         }
     }
 

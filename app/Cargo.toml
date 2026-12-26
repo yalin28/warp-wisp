@@ -462,6 +462,7 @@ bundled_skills = []
 supergrok = ["ai_providers", "ai/grok_subscription"]
 gemini_enterprise = ["warp_managed_secrets"]
 agent_events = [
+    "staging_iap",
     "dep:futures-timer",
     "dep:reqwest-eventsource",
     "warp_server_client/eventsource",
@@ -562,7 +563,7 @@ warp_lite = [
     "terminal_lifecycle_recovery",
     "ime_marked_text",
 ]
-firebase_auth = ["warp_server_client/firebase_auth"]
+firebase_auth = ["staging_iap", "warp_server_client/firebase_auth"]
 default = [
     "firebase_auth",
     "local_control",
@@ -913,7 +914,14 @@ selectable_prompt = []
 settings_file = []
 sequential_storage = []
 session_sharing = ["session_transport"]
-session_transport = ["dep:async-stream", "dep:websocket", "warp_server_client/websocket", "warp_errors/websocket-errors"]
+session_transport = [
+    "dep:async-stream",
+    "dep:websocket",
+    "staging_iap",
+    "warp_server_client/websocket",
+    "warp_errors/websocket-errors",
+]
+staging_iap = ["warp_server_client/staging_iap"]
 session_sharing_acls = ["session_transport"]
 skip_login = ["warp_server_client/skip_login"]
 # This feature should only be enabled when building a self-contained binary with the bundle script.
@@ -1051,6 +1059,7 @@ agent_view = []
 agent_view_block_context = ["agent_view"]
 ai_providers = ["dep:ai"]
 warp_managed_secrets = [
+    "staging_iap",
     "ai_providers",
     "dep:warp_managed_secrets",
     "warp_managed_secrets/manager",

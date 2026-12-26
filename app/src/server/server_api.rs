@@ -44,7 +44,8 @@ use warp_server_client::base_client::TEAM_UID_HEADER;
 use warp_server_client::base_client::{
     AmbientHeaderPolicy, AuthenticatedGraphqlConfig, BaseClient, GraphqlRoutingConfig,
 };
-use warp_server_client::iap::{IapManager, IapState};
+#[cfg(any(test, feature = "staging_iap"))]
+use warp_server_client::iap::IapManager;
 use warp_server_client::network_logging::NetworkLogModel;
 use warpui::r#async::BoxFuture;
 use warpui::{Entity, ModelContext, SingletonEntity};
@@ -396,14 +397,13 @@ impl ServerApi {
         auth_state: Arc<AuthState>,
         event_sender: async_channel::Sender<AuthEvent>,
         agent_source: Option<ai::AgentSource>,
-        iap_state: Option<Arc<IapState>>,
+        iap_token_provider: Option<Arc<dyn http_client::iap::IapTokenProvider>>,
         ctx: &mut ModelContext<ServerApiProvider>,
     ) -> Self {
         let mut client = http_client::Client::new();
-        let iap_token_provider = iap_state.map(|state| {
-            client.set_iap_token_provider(state.clone());
-            state as Arc<dyn http_client::iap::IapTokenProvider>
-        });
+        if let Some(provider) = &iap_token_provider {
+            client.set_iap_token_provider(provider.clone());
+        }
         let mut telemetry_api = (!crate::warp_lite::is_active()).then(TelemetryApi::new);
         if ContextFlag::NetworkLogConsole.is_enabled() {
             NetworkLogModel::handle(ctx).update(ctx, |model, model_ctx| {
@@ -978,7 +978,7 @@ impl ServerApiProvider {
     pub fn new(
         auth_state: Arc<AuthState>,
         agent_source: Option<ai::AgentSource>,
-        iap_state: Option<Arc<IapState>>,
+        iap_token_provider: Option<Arc<dyn http_client::iap::IapTokenProvider>>,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
         if crate::warp_lite::is_active() {
@@ -996,7 +996,7 @@ impl ServerApiProvider {
             auth_state.clone(),
             event_sender,
             agent_source,
-            iap_state,
+            iap_token_provider,
             ctx,
         );
 
@@ -1013,6 +1013,7 @@ impl ServerApiProvider {
                             auth_manager.set_needs_reauth(true, ctx);
                         });
                     }
+                    #[cfg(any(test, feature = "staging_iap"))]
                     AuthEvent::IapChallengeReceived => {
                         IapManager::handle(ctx)
                             .update(ctx, |manager, ctx| manager.handle_challenge(ctx));

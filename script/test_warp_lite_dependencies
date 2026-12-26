@@ -11,7 +11,7 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
     name = package[1]
     if (name == "warp") {
       found = 1
-      if ($2 !~ /(^|,)warp_lite(,|$)/ || $2 ~ /(^|,)(default|ai_providers|agent_mode|agent_edits|agent_events|agent_skills|codebase_indexing|cloud_sync|cloud_mode|firebase_auth|mcp_server|session_transport|warp_managed_secrets)(,|$)/) {
+      if ($2 !~ /(^|,)warp_lite(,|$)/ || $2 ~ /(^|,)(default|ai_providers|agent_mode|agent_edits|agent_events|agent_skills|codebase_indexing|cloud_sync|cloud_mode|firebase_auth|mcp_server|session_transport|staging_iap|warp_managed_secrets)(,|$)/) {
         print "Unexpected Lite features: " $2
         failed = 1
       }
@@ -23,7 +23,7 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
         name ~ /^(ai|aws-config|aws-sdk-.*|warp_multi_agent_client|mcp|rmcp|opentelemetry|opentelemetry-otlp|input_classifier|natural_language_detection|http_server|app-installation-detection)$/ ||
         name ~ /^(graphql-ws-client|firebase|hpke|tink-.*|oauth2|aha-reqwest-eventsource|eventsource-stream)$/ ||
         (name ~ /^(http_client|warp_server_client)$/ && $2 ~ /(^|,)eventsource(,| |$)/) ||
-        (name ~ /^(warp_server_auth|warp_server_client)$/ && $2 ~ /(^|,)(api_keys|firebase_auth|managed_secrets)(,| |$)/) ||
+        (name ~ /^(warp_server_auth|warp_server_client)$/ && $2 ~ /(^|,)(api_keys|firebase_auth|managed_secrets|staging_iap)(,| |$)/) ||
         (name == "codebase_context" && $2 ~ /(^|,)indexing(,| |$)/) ||
         (name == "agent_history" && $2 ~ /(^|,)(diff_matching|mcp|skill_loading)(,| |$)/) ||
         (name == "warp_graphql" && $2 ~ /(^|,)(api_keys|cloud_sync|codebase_indexing)(,| |$)/) ||
@@ -59,6 +59,17 @@ cargo tree --locked -p warp_server_client --no-default-features \
   $1 == "warp_server_client" { found = 1 }
   $1 ~ /^(websocket|ai|agent_history|codebase_context|cloud_objects|cloud_object_client|cloud_object_models|cloud_object_persistence)$/ {
     print "Unexpected server client dependency: " $0
+    failed = 1
+  }
+  END { exit (!found || failed) }
+'
+
+# Staging token helpers and event streams share packages with the terminal, so check direct edges.
+cargo tree --locked -p warp_server_client --no-default-features --depth 1 \
+  --edges normal,build --prefix none --format '{p}' | awk '
+  $1 == "warp_server_client" { found = 1 }
+  $1 ~ /^(base64|blocking|cfg-if|command|futures|tempfile|url)$/ {
+    print "Unexpected server transport dependency: " $0
     failed = 1
   }
   END { exit (!found || failed) }
