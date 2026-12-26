@@ -274,7 +274,7 @@ pub enum WorkspaceAction {
         anchor: NewSessionMenuAnchor,
     },
     SelectNewSessionMenuItem(NewSessionMenuItem),
-    CopyVersion(&'static str),
+    CopyVersion(String),
     ConfigureKeybindingSettings {
         keybinding_name: Option<String>,
     },

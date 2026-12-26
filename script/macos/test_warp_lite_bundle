@@ -8,6 +8,8 @@ import plistlib
 import subprocess
 from pathlib import Path
 
+from warp_lite_version import release_number, release_prefix
+
 
 def check_definitions(schema):
     definitions = {f"#/$defs/{name}": value for name, value in schema["$defs"].items()}
@@ -37,6 +39,10 @@ def check_bundle(app):
     info = plistlib.loads((contents / "Info.plist").read_bytes())
     if info["CFBundleIdentifier"] != "dev.warp.WarpLite":
         raise SystemExit("Expected a Warp Lite bundle")
+    prefix = release_prefix(info["CFBundleVersion"])
+    version = info["CFBundleShortVersionString"]
+    if not release_number(prefix, version):
+        raise SystemExit(f"Expected Warp Lite CalVer {prefix}.R with R >= 1, got {version}")
     schemes = {
         scheme
         for entry in info["CFBundleURLTypes"]
@@ -105,7 +111,7 @@ def check_bundle(app):
         if path.is_file() and not path.is_symlink()
     )
     print(
-        f"Warp Lite {info['CFBundleVersion']}: {size / 2**20:.2f} MiB, "
+        f"Warp Lite {version} ({info['CFBundleVersion']}): {size / 2**20:.2f} MiB, "
         f"executable {executable.stat().st_size / 2**20:.2f} MiB, "
         f"0/{len(images)} excluded images found"
     )

@@ -2,11 +2,43 @@
 """Verify installation and rollback with a signed bundle and a temporary destination."""
 
 import argparse
+import plistlib
 import runpy
 import subprocess
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
+
+from warp_lite_version import version_for_build
+
+
+def check_release_versions():
+    def build(local_time):
+        return datetime.fromisoformat(local_time).astimezone(timezone.utc).strftime("%Y%m%d.%H%M%S")
+
+    with tempfile.TemporaryDirectory() as root:
+        app = Path(root) / "Warp Lite.app"
+        plist = app / "Contents/Info.plist"
+        first = build("2026-12-26T10:00:00")
+        later = build("2026-12-26T23:59:59")
+        assert version_for_build(first, app) == "26.1226.1"
+        plist.parent.mkdir(parents=True)
+        info = {
+            "CFBundleIdentifier": "dev.warp.WarpLite",
+            "CFBundleVersion": first,
+            "CFBundleShortVersionString": "2026.12.26",
+        }
+        plist.write_bytes(plistlib.dumps(info))
+        assert version_for_build(later, app) == "26.1226.1"
+        info["CFBundleShortVersionString"] = "26.1226.1"
+        plist.write_bytes(plistlib.dumps(info))
+        assert version_for_build(first, app) == "26.1226.1"
+        assert version_for_build(build("2026-12-26T11:00:00"), app) == "26.1226.2"
+        assert version_for_build(later, app) == "26.1226.2"
+        assert version_for_build(build("2026-12-27T00:00:00"), app) == "26.1227.1"
+        assert version_for_build(build("2027-01-02T00:00:00"), app) == "27.0102.1"
+        print("CalVer migration, preview, reinstall and local day rollover verified")
 
 
 def install_with_registrar(source, dest, registrar):
@@ -42,4 +74,6 @@ def check_install(source):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
-    check_install(parser.parse_args().app.resolve())
+    args = parser.parse_args()
+    check_release_versions()
+    check_install(args.app.resolve())

@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 from warp_lite_registration import LSREGISTER, unregister
+from warp_lite_version import INSTALL_PATH, version_for_build
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,6 +57,11 @@ def install(source, dest):
         run("ditto", source, staged)
         run("diff", "-qr", source, staged)
         replacing = check_destination(dest)
+        if replacing:
+            candidate = plistlib.loads((staged / "Contents/Info.plist").read_bytes())
+            expected = version_for_build(candidate["CFBundleVersion"], dest)
+            if candidate["CFBundleShortVersionString"] != expected:
+                raise SystemExit(f"候选包版本已过期，请重新打包。当前应安装 {expected}。")
         exchange(staged, dest, replacing)
     except BaseException:
         shutil.rmtree(temp)
@@ -79,7 +85,7 @@ if __name__ == "__main__":
     argparse.ArgumentParser(description=__doc__).parse_args()
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         raise SystemExit("此脚本适用于 Apple Silicon Mac。")
-    dest = Path("/Applications") / APP
+    dest = INSTALL_PATH
     check_destination(dest)
     run("script/macos/bundle", "--channel", "oss", "--arch", "aarch64", "--selfsign", "--app-only")
     install(SOURCE, dest)

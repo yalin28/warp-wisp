@@ -13,11 +13,35 @@ use super::settings_page::{
 };
 use crate::appearance::Appearance;
 use crate::channel::ChannelState;
+use crate::localization::text_owned;
 use crate::themes::theme::ColorScheme;
 use crate::workspace::WorkspaceAction;
 
 pub struct AboutPageView {
     page: PageType<Self>,
+}
+
+pub(super) fn about_version() -> String {
+    if crate::warp_lite::is_active() {
+        #[cfg(target_os = "macos")]
+        {
+            use objc2_foundation::{NSBundle, NSString, ns_string};
+
+            if let Some(version) = NSBundle::mainBundle()
+                .objectForInfoDictionaryKey(ns_string!("CFBundleShortVersionString"))
+                .and_then(|value| value.downcast::<NSString>().ok())
+                .filter(|version| !version.is_empty())
+            {
+                return version.to_string();
+            }
+        }
+        return ChannelState::app_version()
+            .map(str::to_owned)
+            .unwrap_or_else(|| text_owned("Development build"));
+    }
+    ChannelState::app_version()
+        .unwrap_or("v#.##.###")
+        .to_owned()
 }
 
 impl AboutPageView {
@@ -69,10 +93,10 @@ impl SettingsWidget for AboutPageWidget {
             "bundled/svg/warp-logo-with-dark-title.svg"
         };
 
-        let version = ChannelState::app_version().unwrap_or("v#.##.###");
+        let version = about_version();
 
         let version_text = ui_builder
-            .span(version.to_string())
+            .span(version.clone())
             .with_soft_wrap()
             .build()
             .with_margin_top(16.)
@@ -83,7 +107,7 @@ impl SettingsWidget for AboutPageWidget {
             .copy_button(16., self.copy_version_button_mouse_state.clone())
             .build()
             .on_click(move |ctx, _, _| {
-                ctx.dispatch_typed_action(WorkspaceAction::CopyVersion(version));
+                ctx.dispatch_typed_action(WorkspaceAction::CopyVersion(version.clone()));
             })
             .finish();
 
@@ -97,32 +121,28 @@ impl SettingsWidget for AboutPageWidget {
                     .finish(),
             ]);
 
-        Align::new(
-            Flex::column()
-                .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_child(
-                    ConstrainedBox::new(
-                        Image::new(
-                            AssetSource::Bundled { path: image_path },
-                            CacheOption::BySize,
-                        )
-                        .finish(),
-                    )
-                    .with_max_height(100.)
-                    .with_max_width(350.)
-                    .finish(),
-                )
-                .with_child(version_row.finish())
-                .with_child(
-                    ui_builder
-                        .span("Copyright 2026 Warp")
-                        .build()
-                        .with_margin_top(16.)
-                        .finish(),
-                )
-                .finish(),
+        let title = ConstrainedBox::new(
+            Image::new(
+                AssetSource::Bundled { path: image_path },
+                CacheOption::BySize,
+            )
+            .finish(),
         )
-        .finish()
+        .with_max_height(100.)
+        .with_max_width(350.)
+        .finish();
+        let content = Flex::column()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_child(title)
+            .with_child(version_row.finish())
+            .with_child(
+                ui_builder
+                    .span("Copyright 2026 Warp")
+                    .build()
+                    .with_margin_top(16.)
+                    .finish(),
+            );
+        Align::new(content.finish()).finish()
     }
 }
 
