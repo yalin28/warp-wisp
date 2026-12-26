@@ -1,16 +1,18 @@
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::Vector2F;
 use warp_core::features::FeatureFlag;
+#[cfg(any(test, feature = "cloud_sync"))]
+use warpui::elements::Empty;
 use warpui::elements::{
-    Align, ConstrainedBox, Container, CrossAxisAlignment, Empty, Flex, MainAxisAlignment,
-    MainAxisSize, ParentElement, Rect, Shrinkable, Stack,
+    Align, ConstrainedBox, Container, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize,
+    ParentElement, Rect, Shrinkable, Stack,
 };
 use warpui::fonts::Weight;
 use warpui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
 use warpui::ui_components::components::{UiComponent, UiComponentStyles};
 use warpui::{Element, ViewContext};
 
-use crate::drive::sharing::{ContentEditability, SharingAccessLevel};
+use crate::drive::sharing::ContentEditability;
 use crate::env_vars::active_env_var_collection_data::TrashStatus;
 use crate::env_vars::view::env_var_collection::{EnvVarCollectionAction, EnvVarCollectionView};
 use crate::ui_components::breadcrumb::BreadcrumbState;
@@ -38,11 +40,7 @@ impl EnvVarCollectionView {
             })
     }
 
-    pub(super) fn render_trash_banner(
-        &self,
-        access_level: SharingAccessLevel,
-        app: &AppContext,
-    ) -> Option<Box<dyn Element>> {
+    pub(super) fn render_trash_banner(&self, app: &AppContext) -> Option<Box<dyn Element>> {
         let deleted = match self
             .active_env_var_collection_data
             .as_ref(app)
@@ -92,6 +90,7 @@ impl EnvVarCollectionView {
             .finish(),
         );
 
+        #[cfg(any(test, feature = "cloud_sync"))]
         let action_row = if deleted {
             Shrinkable::new(1., Empty::new().finish()).finish()
         } else {
@@ -100,6 +99,10 @@ impl EnvVarCollectionView {
                 .with_main_axis_size(MainAxisSize::Max)
                 .with_cross_axis_alignment(CrossAxisAlignment::Center);
 
+            let access_level = self
+                .active_env_var_collection_data
+                .as_ref(app)
+                .access_level(app);
             if !FeatureFlag::SharedWithMe.is_enabled() || access_level.can_trash() {
                 let ui_builder = appearance.ui_builder().clone();
                 action_row.add_child(
@@ -132,6 +135,7 @@ impl EnvVarCollectionView {
             action_row.finish()
         };
 
+        #[cfg(any(test, feature = "cloud_sync"))]
         stack.add_child(Align::new(action_row).right().finish());
 
         Some(

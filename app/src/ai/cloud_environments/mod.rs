@@ -4,17 +4,21 @@ pub use catalog::CloudEnvironmentCatalog;
 pub(crate) use catalog::sort_environments_by_recency;
 #[cfg(feature = "tui")]
 pub use catalog::{CloudEnvironment, CloudEnvironmentCatalogEvent};
+#[cfg(any(test, feature = "cloud_sync"))]
+pub use cloud_object_models::CloudAmbientAgentEnvironmentModel;
 #[cfg_attr(target_family = "wasm", expect(unused_imports))]
 pub use cloud_object_models::{
-    AmbientAgentEnvironment, CloudAmbientAgentEnvironment, CloudAmbientAgentEnvironmentModel,
-    GithubRepo, SourceRepo,
+    AmbientAgentEnvironment, CloudAmbientAgentEnvironment, GithubRepo, SourceRepo,
 };
 
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::Revision;
 use crate::cloud_object::model::generic_string_model::StringModel;
 use crate::cloud_object::model::json_model::JsonModel;
 use crate::cloud_object::{
-    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, Revision,
+    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType,
 };
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::QueueItem;
 
 /// Oz web app page for viewing and creating cloud environments.
@@ -40,6 +44,7 @@ impl StringModel for AmbientAgentEnvironment {
         self.name.clone()
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,

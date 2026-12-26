@@ -1,10 +1,15 @@
-pub use cloud_object_models::{AgentConfig, CloudAgentConfig, CloudAgentConfigModel};
+#[cfg(any(test, feature = "cloud_sync"))]
+pub use cloud_object_models::CloudAgentConfigModel;
+pub use cloud_object_models::{AgentConfig, CloudAgentConfig};
 
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::Revision;
 use crate::cloud_object::model::generic_string_model::StringModel;
 use crate::cloud_object::model::json_model::JsonModel;
 use crate::cloud_object::{
-    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, Revision,
+    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType,
 };
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::QueueItem;
 
 impl StringModel for AgentConfig {
@@ -26,6 +31,7 @@ impl StringModel for AgentConfig {
         self.name.clone()
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,

@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Utc};
-pub use cloud_object_client::{
-    ObjectAction, ObjectActionHistory, ObjectActionSubtype, ObjectActionType,
-};
+#[cfg(any(test, feature = "cloud_sync"))]
+pub use cloud_object_client::ObjectActionHistory;
+pub use cloud_objects::actions::{ObjectAction, ObjectActionSubtype, ObjectActionType};
 use warpui::{Entity, ModelContext, SingletonEntity};
 
 use crate::server::ids::{HashedSqliteId, ObjectUid};
@@ -146,6 +146,7 @@ impl ObjectActions {
     }
 
     /// Remove the action from the model with the corresponding object_id, timestamp, and pending=true.
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn remove_pending_action(
         &mut self,
         uid: &ObjectUid,
@@ -203,6 +204,7 @@ impl ObjectActions {
     /// Takes a list of ObjectActions for a single object from the server and replaces the existing actions
     /// for this object with the new ones. Any pending actions are persisted so we make sure we don't delete actions
     /// that are currently in the process of syncing.
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn overwrite_action_history_for_object(
         &mut self,
         uid: &ObjectUid,
@@ -337,6 +339,7 @@ impl ObjectActions {
     /// Returns all the actions on the objects specified by the parameter hashed_object_ids.
     /// The return value is a HashMap, which represents a subset of the model, filtered to just the actions
     /// that occurred on the requested objects.
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn get_actions_for_objects(
         &self,
         uids: Vec<&ObjectUid>,
@@ -353,6 +356,7 @@ impl ObjectActions {
             .collect()
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn delete_actions_for_object(&mut self, uid: &ObjectUid, ctx: &mut ModelContext<Self>) {
         self.object_actions_by_id.remove(uid);
         ctx.notify()

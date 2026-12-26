@@ -1,34 +1,46 @@
+#[cfg(any(test, feature = "cloud_sync"))]
 use std::borrow::Cow;
 
 use ai_types::AIConversationId;
 use chrono::{DateTime, Local};
 use session_sharing_protocol::common::SessionId;
 use warp_core::channel::ChannelState;
+#[cfg(any(test, feature = "cloud_sync"))]
 use warp_core::ui::appearance::Appearance;
+#[cfg(any(test, feature = "cloud_sync"))]
 use warpui::color::ColorU;
+#[cfg(any(test, feature = "cloud_sync"))]
 use warpui::ui_components::components::{UiComponent, UiComponentStyles};
 use warpui::{AppContext, SingletonEntity, WeakViewHandle};
 
 use crate::ai::blocklist::BlocklistAIHistoryModel;
 use crate::cloud_object::model::persistence::CloudModel;
 use crate::server::ids::ServerId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::server_api::object::GuestIdentifier;
 use crate::terminal::TerminalView;
 use crate::terminal::shared_session::join_link;
 use crate::terminal::shared_session::manager::Manager;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::ui_components::avatar::{Avatar, AvatarContent};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::ui_components::icons::Icon;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::workspaces::user_profiles::UserProfiles;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::workspaces::user_workspaces::UserWorkspaces;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 pub mod dialog;
+#[cfg(any(test, feature = "cloud_sync"))]
 mod qr_code;
+#[cfg(any(test, feature = "cloud_sync"))]
 mod style;
 
 // Re-export types from cloud_objects.
-pub use cloud_objects::drive::sharing::{
-    LinkSharingSubjectType, SharingAccessLevel, Subject, TeamKind, UserKind,
-};
+pub use cloud_objects::drive::sharing::SharingAccessLevel;
+#[cfg(any(test, feature = "cloud_sync"))]
+pub use cloud_objects::drive::sharing::{LinkSharingSubjectType, Subject, TeamKind, UserKind};
 
 /// Identifier for an object that's shareable via the Warp Drive ACL model. Not all sharing in Warp
 /// is _currently_ tied into this model (e.g. block sharing).
@@ -103,6 +115,7 @@ impl ContentEditability {
 }
 
 /// Extension trait for Subject with methods that require AppContext.
+#[cfg(any(test, feature = "cloud_sync"))]
 pub trait SubjectExt {
     /// The name of this subject.
     fn name(&self, app: &AppContext) -> Option<Cow<'static, str>>;
@@ -119,6 +132,7 @@ pub trait SubjectExt {
     fn to_guest_identifier(&self, app: &AppContext) -> Option<GuestIdentifier>;
 }
 
+#[cfg(any(test, feature = "cloud_sync"))]
 impl SubjectExt for Subject {
     fn name(&self, app: &AppContext) -> Option<Cow<'static, str>> {
         match self {
@@ -186,6 +200,7 @@ impl SubjectExt for Subject {
 }
 
 /// Extension trait for UserKind with methods that require AppContext.
+#[cfg(any(test, feature = "cloud_sync"))]
 pub trait UserKindExt {
     /// Gets the display name for this user kind.
     fn name(&self, app: &AppContext) -> Option<Cow<'static, str>>;
@@ -195,6 +210,7 @@ pub trait UserKindExt {
     fn avatar_content(&self, app: &AppContext) -> AvatarContent;
 }
 
+#[cfg(any(test, feature = "cloud_sync"))]
 impl UserKindExt for UserKind {
     fn name(&self, app: &AppContext) -> Option<Cow<'static, str>> {
         match self {
@@ -256,11 +272,13 @@ impl UserKindExt for UserKind {
 }
 
 /// Extension trait for TeamKind with methods that require AppContext.
+#[cfg(any(test, feature = "cloud_sync"))]
 pub trait TeamKindExt {
     /// Gets the display name for this team kind.
     fn display_name(&self, app: &AppContext) -> Option<String>;
 }
 
+#[cfg(any(test, feature = "cloud_sync"))]
 impl TeamKindExt for TeamKind {
     fn display_name(&self, app: &AppContext) -> Option<String> {
         match self {
@@ -273,6 +291,7 @@ impl TeamKindExt for TeamKind {
 }
 
 /// Helper to build an [Avatar] that shows a named subject.
+#[cfg(any(test, feature = "cloud_sync"))]
 fn named_subject_avatar(content: AvatarContent, appearance: &Appearance) -> Avatar {
     Avatar::new(
         content,
@@ -287,6 +306,7 @@ fn named_subject_avatar(content: AvatarContent, appearance: &Appearance) -> Avat
 }
 
 /// Helper to build an [Avatar] that shows a subject icon.
+#[cfg(any(test, feature = "cloud_sync"))]
 fn icon_avatar(icon: Icon, appearance: &Appearance) -> Avatar {
     Avatar::new(
         AvatarContent::Icon(icon),

@@ -1,7 +1,10 @@
 pub(super) mod call_mcp_tool;
 pub(super) mod create_documents;
+#[cfg(any(test, feature = "agent_edits"))]
 pub(super) mod edit_documents;
 pub(super) mod fetch_conversation;
+#[path = "execute/request_file_edits/telemetry.rs"]
+mod file_edit_telemetry;
 pub(super) mod file_glob;
 pub(super) mod grep;
 pub(super) mod read_documents;
@@ -9,6 +12,7 @@ pub(super) mod read_files;
 pub(super) mod read_mcp_resource;
 pub(super) mod read_skill;
 pub(super) mod request_computer_use;
+#[cfg(any(test, feature = "agent_edits"))]
 pub(super) mod request_file_edits;
 pub(super) mod send_message;
 pub(super) mod shell_command;
@@ -34,8 +38,14 @@ use call_mcp_tool::CallMCPToolExecutor;
 #[cfg(native_mcp)]
 pub(crate) use call_mcp_tool::coerce_integer_args;
 use create_documents::CreateDocumentsExecutor;
+#[cfg(any(test, feature = "agent_edits"))]
 use edit_documents::EditDocumentsExecutor;
 use fetch_conversation::FetchConversationExecutor;
+pub(crate) use file_edit_telemetry::MalformedFinalLineProxyEvent;
+pub use file_edit_telemetry::{
+    EditAcceptAndContinueClickedEvent, EditAcceptClickedEvent, EditResolvedEvent, EditStats,
+    RequestFileEditsFormatKind, RequestFileEditsTelemetryEvent,
+};
 use file_glob::FileGlobExecutor;
 #[cfg(feature = "local_fs")]
 use futures::AsyncReadExt;
@@ -50,11 +60,10 @@ pub(super) use read_files::ReadFilesExecutor;
 use read_mcp_resource::ReadMCPResourceExecutor;
 use read_skill::ReadSkillExecutor;
 use request_computer_use::RequestComputerUseExecutor;
-pub use request_file_edits::{
-    EditAcceptAndContinueClickedEvent, EditAcceptClickedEvent, EditResolvedEvent, EditStats,
-    RequestFileEditsExecutor, RequestFileEditsFormatKind, RequestFileEditsTelemetryEvent,
-};
-pub(crate) use request_file_edits::{FileReadResult, MalformedFinalLineProxyEvent, apply_edits};
+#[cfg(any(test, feature = "agent_edits"))]
+pub use request_file_edits::RequestFileEditsExecutor;
+#[cfg(any(test, feature = "agent_edits"))]
+pub(crate) use request_file_edits::{FileReadResult, apply_edits};
 pub use send_message::SendMessageToAgentExecutor;
 use serde::{Deserialize, Serialize};
 pub use shell_command::{ShellCommandExecutor, ShellCommandExecutorEvent};
@@ -130,6 +139,7 @@ struct ExecuteActionInput<'a> {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[cfg_attr(not(any(test, feature = "agent_edits")), expect(dead_code))]
 struct PreprocessActionInput<'a> {
     action: &'a AIAgentAction,
     conversation_id: AIConversationId,
@@ -144,6 +154,7 @@ enum ActionExecution<T: SpawnableOutput> {
         on_complete: OnCompleteFn<T>,
     },
     Sync(AIAgentActionResultType),
+    #[cfg_attr(not(any(test, feature = "agent_edits")), expect(dead_code))]
     NotReady,
     InvalidAction,
 }
@@ -249,6 +260,7 @@ pub struct BlocklistAIActionExecutor {
     shell_command_executor: ModelHandle<ShellCommandExecutor>,
     read_files_executor: ModelHandle<ReadFilesExecutor>,
     upload_artifact_executor: ModelHandle<UploadArtifactExecutor>,
+    #[cfg(any(test, feature = "agent_edits"))]
     request_file_edits_executor: ModelHandle<RequestFileEditsExecutor>,
     grep_executor: ModelHandle<GrepExecutor>,
     file_glob_executor: ModelHandle<FileGlobExecutor>,
@@ -257,6 +269,7 @@ pub struct BlocklistAIActionExecutor {
     suggest_new_conversation_executor: ModelHandle<SuggestNewConversationExecutor>,
     suggest_prompt_executor: ModelHandle<PromptSuggestionExecutor>,
     read_documents_executor: ModelHandle<ReadDocumentsExecutor>,
+    #[cfg(any(test, feature = "agent_edits"))]
     edit_documents_executor: ModelHandle<EditDocumentsExecutor>,
     create_documents_executor: ModelHandle<CreateDocumentsExecutor>,
     use_computer_executor: ModelHandle<UseComputerExecutor>,
@@ -300,6 +313,7 @@ impl BlocklistAIActionExecutor {
                 ctx,
             )
         });
+        #[cfg(any(test, feature = "agent_edits"))]
         let request_file_edits_executor = ctx.add_model(|ctx| {
             RequestFileEditsExecutor::new(active_session.clone(), terminal_view_id, ctx)
         });
@@ -315,6 +329,7 @@ impl BlocklistAIActionExecutor {
             ctx.add_model(|_| SuggestNewConversationExecutor::new());
         let suggest_prompt_executor = ctx.add_model(|_| PromptSuggestionExecutor::new());
         let read_documents_executor = ctx.add_model(|_| ReadDocumentsExecutor::new());
+        #[cfg(any(test, feature = "agent_edits"))]
         let edit_documents_executor = ctx.add_model(|_| EditDocumentsExecutor::new());
         let create_documents_executor = ctx
             .add_model(|_| CreateDocumentsExecutor::new(active_session.clone(), terminal_view_id));
@@ -333,6 +348,7 @@ impl BlocklistAIActionExecutor {
             shell_command_executor,
             read_files_executor,
             upload_artifact_executor,
+            #[cfg(any(test, feature = "agent_edits"))]
             request_file_edits_executor,
             grep_executor,
             file_glob_executor,
@@ -341,6 +357,7 @@ impl BlocklistAIActionExecutor {
             suggest_new_conversation_executor,
             suggest_prompt_executor,
             read_documents_executor,
+            #[cfg(any(test, feature = "agent_edits"))]
             edit_documents_executor,
             create_documents_executor,
             use_computer_executor,
@@ -392,6 +409,7 @@ impl BlocklistAIActionExecutor {
         &self.shell_command_executor
     }
 
+    #[cfg(any(test, feature = "agent_edits"))]
     pub fn request_file_edits_executor(&self) -> &ModelHandle<RequestFileEditsExecutor> {
         &self.request_file_edits_executor
     }
@@ -492,6 +510,11 @@ impl BlocklistAIActionExecutor {
                 .update(ctx, |executor, ctx| executor.preprocess_action(input, ctx)),
             // Normally, requested file edits are not handled by the executor. However, when performing a task autonomously,
             // the executor is responsible for auto-approving diffs.
+            #[cfg(not(any(test, feature = "agent_edits")))]
+            AIAgentActionType::RequestFileEdits { .. } | AIAgentActionType::EditDocuments(_) => {
+                futures::future::ready(()).boxed()
+            }
+            #[cfg(any(test, feature = "agent_edits"))]
             AIAgentActionType::RequestFileEdits { .. } => self
                 .request_file_edits_executor
                 .update(ctx, |executor, ctx| executor.preprocess_action(input, ctx)),
@@ -509,6 +532,7 @@ impl BlocklistAIActionExecutor {
             AIAgentActionType::ReadDocuments(_) => self
                 .read_documents_executor
                 .update(ctx, |executor, ctx| executor.preprocess_action(input, ctx)),
+            #[cfg(any(test, feature = "agent_edits"))]
             AIAgentActionType::EditDocuments(_) => self
                 .edit_documents_executor
                 .update(ctx, |executor, ctx| executor.preprocess_action(input, ctx)),
@@ -673,6 +697,11 @@ impl BlocklistAIActionExecutor {
                 .into(),
             // Normally, requested file edits are not handled by the executor. However, when performing a task autonomously,
             // the executor is responsible for auto-approving diffs.
+            #[cfg(not(any(test, feature = "agent_edits")))]
+            AIAgentActionType::RequestFileEdits { .. } | AIAgentActionType::EditDocuments(_) => {
+                AnyActionExecution::InvalidAction
+            }
+            #[cfg(any(test, feature = "agent_edits"))]
             AIAgentActionType::RequestFileEdits { .. } => self
                 .request_file_edits_executor
                 .update(ctx, |executor, ctx| executor.execute(input, ctx))
@@ -689,6 +718,7 @@ impl BlocklistAIActionExecutor {
                 .read_documents_executor
                 .update(ctx, |executor, ctx| executor.execute(input, ctx))
                 .into(),
+            #[cfg(any(test, feature = "agent_edits"))]
             AIAgentActionType::EditDocuments(_) => self
                 .edit_documents_executor
                 .update(ctx, |executor, ctx| executor.execute(input, ctx))
@@ -886,6 +916,7 @@ impl BlocklistAIActionExecutor {
     /// search-codebase executor's root repo paths (read at render time after
     /// the action finishes) or long-running-command state (the command
     /// outlives its action's snapshot result).
+    #[cfg(any(test, feature = "agent_edits"))]
     pub(super) fn discard_action_state(
         &mut self,
         action_id: &AIAgentActionId,
@@ -936,6 +967,11 @@ impl BlocklistAIActionExecutor {
                 })
             }
             AIAgentActionType::SearchCodebase(_) => true,
+            #[cfg(not(any(test, feature = "agent_edits")))]
+            AIAgentActionType::RequestFileEdits { .. } | AIAgentActionType::EditDocuments(_) => {
+                false
+            }
+            #[cfg(any(test, feature = "agent_edits"))]
             AIAgentActionType::RequestFileEdits { .. } => {
                 self.request_file_edits_executor
                     .update(ctx, |executor, ctx| {
@@ -968,6 +1004,7 @@ impl BlocklistAIActionExecutor {
             AIAgentActionType::ReadDocuments(_) => self
                 .read_documents_executor
                 .update(ctx, |executor, ctx| executor.should_autoexecute(input, ctx)),
+            #[cfg(any(test, feature = "agent_edits"))]
             AIAgentActionType::EditDocuments(_) => self
                 .edit_documents_executor
                 .update(ctx, |executor, ctx| executor.should_autoexecute(input, ctx)),

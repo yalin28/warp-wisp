@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use warp_core::ui::icons::Icon;
-use warp_errors::report_error;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LLMProvider {
@@ -65,48 +64,6 @@ impl LLMProvider {
             "google" => Ok(Self::Google),
             "grok" | "xai" | "x-ai" => Ok(Self::Xai),
             _ => Err("provider must be one of: anthropic, openai, google, grok".to_owned()),
-        }
-    }
-}
-
-impl From<warp_graphql::queries::get_feature_model_choices::LlmProvider> for LLMProvider {
-    fn from(value: warp_graphql::queries::get_feature_model_choices::LlmProvider) -> Self {
-        match value {
-            warp_graphql::queries::get_feature_model_choices::LlmProvider::Openai => Self::OpenAI,
-            warp_graphql::queries::get_feature_model_choices::LlmProvider::Anthropic => {
-                Self::Anthropic
-            }
-            warp_graphql::queries::get_feature_model_choices::LlmProvider::Google => Self::Google,
-            warp_graphql::queries::get_feature_model_choices::LlmProvider::Xai => Self::Xai,
-            warp_graphql::queries::get_feature_model_choices::LlmProvider::Unknown => Self::Unknown,
-            warp_graphql::queries::get_feature_model_choices::LlmProvider::Other(value) => {
-                report_error!(
-                    "Invalid LlmProvider; update client GraphQL types",
-                    extra: { "provider" => %value },
-                    warp_errors::ReportErrorLogMode::OncePerRun
-                );
-                Self::Unknown
-            }
-        }
-    }
-}
-
-impl From<warp_graphql::workspace::LlmProvider> for LLMProvider {
-    fn from(value: warp_graphql::workspace::LlmProvider) -> Self {
-        match value {
-            warp_graphql::workspace::LlmProvider::Openai => Self::OpenAI,
-            warp_graphql::workspace::LlmProvider::Anthropic => Self::Anthropic,
-            warp_graphql::workspace::LlmProvider::Google => Self::Google,
-            warp_graphql::workspace::LlmProvider::Xai => Self::Xai,
-            warp_graphql::workspace::LlmProvider::Unknown => Self::Unknown,
-            warp_graphql::workspace::LlmProvider::Other(value) => {
-                report_error!(
-                    "Invalid LlmProvider; update client GraphQL types",
-                    extra: { "provider" => %value },
-                    warp_errors::ReportErrorLogMode::OncePerRun
-                );
-                Self::Unknown
-            }
         }
     }
 }

@@ -3,7 +3,7 @@ use warp_core::ui::appearance::Appearance;
 use warp_core::ui::theme::Fill;
 use warp_core::ui::theme::color::internal_colors;
 use warp_editor::editor::NavigationKey;
-use warp_managed_secrets::client::SecretOwner;
+use warp_managed_secrets::SecretOwner;
 use warpui::elements::{
     Border, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Empty, Expanded, Flex, Hoverable, MainAxisAlignment, MainAxisSize,
@@ -154,6 +154,7 @@ impl AuthSecretFtuxView {
         let ftux_dropdown =
             ctx.add_typed_action_view(|ctx| AuthSecretFtuxDropdown::new(harness, ctx));
 
+        #[cfg(feature = "warp_managed_secrets")]
         ctx.subscribe_to_view(&ftux_dropdown, |me, _, event, ctx| {
             if matches!(event, FtuxDropdownEvent::Opened) {
                 let harness = me.harness;

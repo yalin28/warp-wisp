@@ -6,11 +6,14 @@ use warp_core::features::FeatureFlag;
 use warpui::{AppContext, SingletonEntity};
 
 use super::llms::{LLMInfo, LLMPreferences, LLMProvider};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::Revision;
 use crate::cloud_object::model::generic_string_model::StringModel;
 use crate::cloud_object::model::json_model::JsonModel;
 use crate::cloud_object::{
-    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, Revision, UniquePer,
+    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, UniquePer,
 };
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::QueueItem;
 use crate::settings::AISettings;
 use crate::workspaces::user_workspaces::{TeamScope, UserWorkspaces};
@@ -168,6 +171,7 @@ impl StringModel for AIExecutionProfile {
         }
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,

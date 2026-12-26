@@ -114,6 +114,7 @@ struct SpawnedServerInfo {
 #[cfg(not(target_family = "wasm"))]
 /// An MCP server integration that Warp ships with bundled skills for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg(any(test, feature = "agent_skills"))]
 pub enum McpIntegration {
     Figma,
 }
@@ -130,12 +131,17 @@ pub enum FigmaMcpStatus {
     #[cfg(native_mcp)]
     Enabling,
     /// The Figma MCP server is running.
+    #[cfg_attr(
+        not(any(native_mcp, test, feature = "agent_skills")),
+        expect(dead_code)
+    )]
     Running,
 }
 
 impl TemplatableMCPServerManager {
     #[cfg(not(target_family = "wasm"))]
     /// Returns `true` if the given MCP integration is currently running.
+    #[cfg(any(test, feature = "agent_skills"))]
     pub fn is_mcp_server_running(&self, integration: McpIntegration) -> bool {
         match integration {
             McpIntegration::Figma => self.get_figma_mcp_status() == FigmaMcpStatus::Running,

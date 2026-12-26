@@ -1,5 +1,6 @@
 use crate::request_context::RequestContext;
 use crate::schema;
+pub use crate::workspace::LlmProvider;
 
 #[derive(cynic::QueryVariables, Debug)]
 pub struct GetFeatureModelChoicesVariables {
@@ -111,17 +112,6 @@ pub struct LlmInfo {
 #[derive(cynic::QueryFragment, Debug)]
 pub struct LlmPricing {
     pub discount_percentage: Option<f64>,
-}
-
-#[derive(cynic::Enum, Clone, Debug)]
-pub enum LlmProvider {
-    Openai,
-    Anthropic,
-    Google,
-    Xai,
-    Unknown,
-    #[cynic(fallback)]
-    Other(String),
 }
 
 #[derive(cynic::QueryFragment, Debug)]

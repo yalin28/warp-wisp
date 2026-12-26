@@ -1,6 +1,9 @@
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 use std::collections::HashMap;
+#[cfg(feature = "warp_managed_secrets")]
 use std::time::Duration;
 
+#[cfg(feature = "warp_managed_secrets")]
 use instant::Instant;
 use serde::{Deserialize, Serialize};
 use warp_cli::agent::Harness;
@@ -9,14 +12,17 @@ use warp_core::user_preferences::GetUserPreferences;
 use warp_errors::report_error;
 #[cfg(feature = "warp_managed_secrets")]
 use warp_managed_secrets::ManagedSecretManager;
-use warp_managed_secrets::ManagedSecretValue;
-use warp_managed_secrets::client::SecretOwner;
-use warpui::{Entity, ModelContext, RequestState, SingletonEntity};
+#[cfg(any(test, feature = "warp_managed_secrets"))]
+use warp_managed_secrets::{ManagedSecretValue, SecretOwner};
+#[cfg(feature = "warp_managed_secrets")]
+use warpui::RequestState;
+use warpui::{Entity, ModelContext, SingletonEntity};
 
 use crate::ai::harness_display;
 use crate::auth::AuthStateProvider;
 use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
 use crate::network::{NetworkStatus, NetworkStatusEvent, NetworkStatusKind};
+#[cfg(feature = "warp_managed_secrets")]
 use crate::server::retry_strategies::{
     OUT_OF_BAND_REQUEST_RETRY_STRATEGY, is_transient_graphql_or_http_error,
 };
@@ -24,6 +30,7 @@ use crate::server::server_api::ServerApiProvider;
 use crate::workspaces::user_workspaces::{UserWorkspaces, UserWorkspacesEvent};
 
 const CACHE_KEY: &str = "AvailableHarnesses";
+#[cfg(feature = "warp_managed_secrets")]
 const AUTH_SECRET_FETCH_FAILURE_COOLDOWN: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -56,14 +63,18 @@ fn default_harnesses() -> Vec<HarnessAvailability> {
 }
 
 #[derive(Debug, Clone)]
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 pub enum AuthSecretFetchState {
     NotFetched,
+    #[cfg_attr(not(feature = "warp_managed_secrets"), expect(dead_code))]
     Loading,
     Loaded(Vec<AuthSecretEntry>),
+    #[cfg_attr(not(feature = "warp_managed_secrets"), expect(dead_code))]
     Failed(#[allow(dead_code)] String),
 }
 
 #[derive(Debug, Clone)]
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 pub struct AuthSecretEntry {
     pub name: String,
     pub owner: SecretOwner,
@@ -71,24 +82,32 @@ pub struct AuthSecretEntry {
 
 pub enum HarnessAvailabilityEvent {
     Changed,
+    #[cfg_attr(not(feature = "warp_managed_secrets"), expect(dead_code))]
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     AuthSecretsLoaded,
     /// Emitted when a lazy auth-secrets fetch fails. Subscribers should
     /// re-render so any "Loading…" placeholders can transition to an
     /// error state — without this signal the picker would otherwise be
     /// stuck on the loading placeholder until the next refetch.
+    #[cfg_attr(not(feature = "warp_managed_secrets"), expect(dead_code))]
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     AuthSecretsFetchFailed,
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     AuthSecretCreated {
         harness: Harness,
         name: String,
     },
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     AuthSecretCreationFailed {
         error: String,
     },
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     AuthSecretDeleted {
         harness: Harness,
         name: String,
         owner: SecretOwner,
     },
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     AuthSecretDeletionFailed {
         harness: Harness,
         name: String,
@@ -100,7 +119,9 @@ pub enum HarnessAvailabilityEvent {
 #[derive(Default)]
 pub struct HarnessAvailabilityModel {
     harnesses: Vec<HarnessAvailability>,
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     auth_secrets: HashMap<Harness, AuthSecretFetchState>,
+    #[cfg(feature = "warp_managed_secrets")]
     auth_secret_retry_after: HashMap<Harness, Instant>,
 }
 
@@ -119,9 +140,12 @@ impl HarnessAvailabilityModel {
 
         ctx.subscribe_to_model(&AuthManager::handle(ctx), |me, _, event, ctx| {
             if let AuthManagerEvent::AuthComplete = event {
-                let cached_harnesses: Vec<Harness> = me.auth_secrets.keys().copied().collect();
-                for harness in cached_harnesses {
-                    me.invalidate_auth_secrets(harness);
+                #[cfg(any(test, feature = "warp_managed_secrets"))]
+                {
+                    let cached_harnesses: Vec<Harness> = me.auth_secrets.keys().copied().collect();
+                    for harness in cached_harnesses {
+                        me.invalidate_auth_secrets(harness);
+                    }
                 }
                 me.refresh(ctx);
             }
@@ -135,7 +159,9 @@ impl HarnessAvailabilityModel {
 
         let me = Self {
             harnesses,
+            #[cfg(any(test, feature = "warp_managed_secrets"))]
             auth_secrets: HashMap::new(),
+            #[cfg(feature = "warp_managed_secrets")]
             auth_secret_retry_after: HashMap::new(),
         };
         me.refresh(ctx);
@@ -174,12 +200,14 @@ impl HarnessAvailabilityModel {
             .filter(|m| !m.is_empty())
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub fn auth_secrets_for(&self, harness: Harness) -> &AuthSecretFetchState {
         self.auth_secrets
             .get(&harness)
             .unwrap_or(&AuthSecretFetchState::NotFetched)
     }
 
+    #[cfg(feature = "warp_managed_secrets")]
     pub fn ensure_auth_secrets_fetched(&mut self, harness: Harness, ctx: &mut ModelContext<Self>) {
         match self.auth_secrets_for(harness) {
             AuthSecretFetchState::NotFetched => self.fetch_auth_secrets(harness, ctx),
@@ -192,6 +220,7 @@ impl HarnessAvailabilityModel {
         }
     }
 
+    #[cfg(feature = "warp_managed_secrets")]
     fn fetch_auth_secrets(&mut self, harness: Harness, ctx: &mut ModelContext<Self>) {
         let Some(agent_harness) = harness_to_graphql_harness(harness) else {
             return;
@@ -249,6 +278,7 @@ impl HarnessAvailabilityModel {
         );
     }
 
+    #[cfg(feature = "warp_managed_secrets")]
     fn can_retry_auth_secret_fetch(&self, harness: Harness) -> bool {
         self.auth_secret_retry_after
             .get(&harness)
@@ -256,11 +286,14 @@ impl HarnessAvailabilityModel {
             .unwrap_or(true)
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub fn invalidate_auth_secrets(&mut self, harness: Harness) {
         self.auth_secrets.remove(&harness);
+        #[cfg(feature = "warp_managed_secrets")]
         self.auth_secret_retry_after.remove(&harness);
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub fn create_auth_secret(
         &mut self,
         harness: Harness,
@@ -309,6 +342,7 @@ impl HarnessAvailabilityModel {
         });
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub fn delete_auth_secret(
         &mut self,
         harness: Harness,
@@ -369,9 +403,12 @@ impl HarnessAvailabilityModel {
                         me.harnesses = new_harnesses;
                         me.cache(ctx);
                         // Invalidate cached auth secrets so the next menu open refetches.
-                        let stale: Vec<Harness> = me.auth_secrets.keys().copied().collect();
-                        for harness in stale {
-                            me.invalidate_auth_secrets(harness);
+                        #[cfg(any(test, feature = "warp_managed_secrets"))]
+                        {
+                            let stale: Vec<Harness> = me.auth_secrets.keys().copied().collect();
+                            for harness in stale {
+                                me.invalidate_auth_secrets(harness);
+                            }
                         }
                         ctx.emit(HarnessAvailabilityEvent::Changed);
                     }
@@ -418,6 +455,7 @@ fn normalize_harness_display_names(
         .collect()
 }
 
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 fn secret_owner_from_space(space: &warp_graphql::object::Space) -> SecretOwner {
     match space.type_ {
         warp_graphql::object::SpaceType::Team => SecretOwner::Team {
@@ -427,6 +465,7 @@ fn secret_owner_from_space(space: &warp_graphql::object::Space) -> SecretOwner {
     }
 }
 
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 fn remove_deleted_auth_secret_entry(
     entries: &mut Vec<AuthSecretEntry>,
     name: &str,
@@ -434,6 +473,7 @@ fn remove_deleted_auth_secret_entry(
 ) {
     entries.retain(|entry| entry.name.as_str() != name || &entry.owner != owner);
 }
+#[cfg(feature = "warp_managed_secrets")]
 fn harness_to_graphql_harness(harness: Harness) -> Option<warp_graphql::ai::AgentHarness> {
     match harness {
         Harness::Oz => Some(warp_graphql::ai::AgentHarness::Oz),

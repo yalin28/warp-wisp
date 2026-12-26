@@ -11,8 +11,10 @@ use warpui::{AppContext, SingletonEntity};
 use crate::remote_server::manager::RemoteServerManager;
 
 #[cfg_attr(target_family = "wasm", allow(dead_code))]
+#[cfg(any(test, feature = "agent_skills"))]
 pub(crate) const REMOTE_CONTEXT_MAX_FILE_BYTES: u32 = 1024 * 1024;
 #[cfg_attr(target_family = "wasm", allow(dead_code))]
+#[cfg(any(test, feature = "agent_skills"))]
 pub(crate) const REMOTE_CONTEXT_MAX_BATCH_BYTES: u32 = 5 * 1024 * 1024;
 
 /// Reads text contents for exact paths on one remote host.

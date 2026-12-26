@@ -31,13 +31,16 @@ use crate::ai::agent_conversations_model::{
 };
 use crate::ai::blocklist::history_model::BlocklistAIHistoryModel;
 use crate::appearance::Appearance;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::drive::sharing::ShareableObject;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::drive::sharing::dialog::SharingDialog;
 use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys,
     PropagateHorizontalNavigationKeys, SingleLineEditorOptions, TextOptions,
 };
 use crate::menu::{Event as MenuEvent, Menu, MenuItem, MenuItemFields};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::telemetry::SharingDialogSource;
 use crate::view_components::DismissibleToast;
 use crate::view_components::action_button::{ActionButton, ButtonSize, SecondaryTheme};
@@ -110,6 +113,7 @@ pub enum ConversationListViewAction {
         /// positioned where the right click took place.
         position: Option<Vector2F>,
     },
+    #[cfg(any(test, feature = "cloud_sync"))]
     OpenShareDialog {
         conversation_id: AgentConversationEntryId,
     },
@@ -150,8 +154,10 @@ pub struct ConversationListView {
     /// Tracks the overflow menu state (which item it's open for and where to position it).
     overflow_menu_state: Option<OverflowMenuState>,
     /// Sharing dialog for conversations.
+    #[cfg(any(test, feature = "cloud_sync"))]
     sharing_dialog: ViewHandle<SharingDialog>,
     /// Track which conversation the share dialog is open for.
+    #[cfg(any(test, feature = "cloud_sync"))]
     share_dialog_open_for: Option<AgentConversationEntryId>,
     selected_index: Option<usize>,
     collapsed_sections: HashSet<ConversationSection>,
@@ -249,7 +255,9 @@ impl ConversationListView {
             MenuEvent::ItemSelected | MenuEvent::ItemHovered => {}
         });
 
+        #[cfg(any(test, feature = "cloud_sync"))]
         let sharing_dialog = ctx.add_typed_action_view(|ctx| SharingDialog::new(None, ctx));
+        #[cfg(any(test, feature = "cloud_sync"))]
         ctx.subscribe_to_view(&sharing_dialog, move |me, _, _event, ctx| {
             // SharingDialogEvent::Close is the only event currently
             me.share_dialog_open_for = None;
@@ -264,7 +272,9 @@ impl ConversationListView {
             toggle_view_all_button,
             item_overflow_menu,
             overflow_menu_state: None,
+            #[cfg(any(test, feature = "cloud_sync"))]
             sharing_dialog,
+            #[cfg(any(test, feature = "cloud_sync"))]
             share_dialog_open_for: None,
             selected_index: None,
             collapsed_sections: HashSet::new(),
@@ -853,6 +863,7 @@ impl TypedActionView for ConversationListView {
                     }
 
                     // Only show share item if the conversation is shareable
+                    #[cfg(any(test, feature = "cloud_sync"))]
                     let share_item = if entry.capabilities.can_share {
                         Some(
                             MenuItemFields::new("Share conversation")
@@ -891,6 +902,7 @@ impl TypedActionView for ConversationListView {
                         };
 
                     let mut items = Vec::new();
+                    #[cfg(any(test, feature = "cloud_sync"))]
                     if let Some(share_item) = share_item {
                         items.push(share_item);
                     }
@@ -908,6 +920,7 @@ impl TypedActionView for ConversationListView {
                 }
                 ctx.notify();
             }
+            #[cfg(any(test, feature = "cloud_sync"))]
             ConversationListViewAction::OpenShareDialog { conversation_id } => {
                 // Clear selection state when opening share dialog
                 self.selected_index = None;
@@ -1116,7 +1129,9 @@ impl View for ConversationListView {
             let focused_conversation = ActiveAgentViewsModel::as_ref(app)
                 .get_focused_conversation(self.window_id)
                 .map(AgentConversationEntryId::from);
+            #[cfg(any(test, feature = "cloud_sync"))]
             let sharing_dialog = self.sharing_dialog.clone();
+            #[cfg(any(test, feature = "cloud_sync"))]
             let share_dialog_open_for = self.share_dialog_open_for;
             let list_position_id = self.get_position_id();
             let tooltip_opens_right = TabSettings::as_ref(app)
@@ -1183,6 +1198,7 @@ impl View for ConversationListView {
                                         }
                                         _ => OverflowMenuDisplay::Closed,
                                     };
+                                    #[cfg(any(test, feature = "cloud_sync"))]
                                     let is_share_dialog_open =
                                         share_dialog_open_for == Some(entry.id);
                                     Some(render_item(
@@ -1196,7 +1212,9 @@ impl View for ConversationListView {
                                             overflow_menu: &overflow_menu,
                                             overflow_menu_display,
                                             conversation_id: entry.id,
+                                            #[cfg(any(test, feature = "cloud_sync"))]
                                             sharing_dialog: &sharing_dialog,
+                                            #[cfg(any(test, feature = "cloud_sync"))]
                                             is_share_dialog_open,
                                             list_position_id: &list_position_id,
                                             tooltip_opens_right,

@@ -1,15 +1,22 @@
+#[cfg(any(test, feature = "agent_edits"))]
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+#[cfg(any(test, feature = "agent_edits"))]
+use agent_history::diff_validation::DiffDelta;
+use agent_history::diff_validation::DiffType;
+#[cfg(any(test, feature = "agent_edits"))]
 use agent_history::diff_validation::{
-    DiffDelta, DiffType, ParsedDiff, SearchAndReplace, V4AHunk, fuzzy_match_diffs,
-    fuzzy_match_v4a_diffs, parse_line_numbers,
+    ParsedDiff, SearchAndReplace, V4AHunk, fuzzy_match_diffs, fuzzy_match_v4a_diffs,
+    parse_line_numbers,
 };
 use anyhow::Result;
+#[cfg(any(test, feature = "agent_edits"))]
 use futures::FutureExt;
+#[cfg(any(test, feature = "agent_edits"))]
 use futures::future::BoxFuture;
 use lazy_static::lazy_static;
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
@@ -29,6 +36,8 @@ use warp_errors::report_error;
 use warp_util::local_or_remote_path::LocalOrRemotePath;
 use warp_util::remote_path::RemotePath;
 use warp_util::standardized_path::StandardizedPath;
+#[cfg(any(test, feature = "agent_edits"))]
+use warpui::WeakViewHandle;
 use warpui::elements::new_scrollable::{ScrollableAppearance, SingleAxisConfig};
 use warpui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ConstrainedBox,
@@ -44,24 +53,25 @@ use warpui::platform::{Cursor, OperatingSystem};
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
-    ViewContext, ViewHandle, WeakViewHandle,
+    ViewContext, ViewHandle,
 };
 
 use super::malformed_line_heuristics::has_malformed_terminal_correction_signal;
+#[cfg(any(test, feature = "agent_edits"))]
+use crate::ai::agent::FileEdit;
+#[cfg(any(test, feature = "agent_edits"))]
+use crate::ai::agent::RequestFileEditsResult;
 use crate::ai::agent::icons::{self, yellow_stop_icon};
-use crate::ai::agent::{
-    AIAgentActionId, AIIdentifiers, FileEdit, RequestFileEditsResult, ServerOutputId,
-};
+use crate::ai::agent::{AIAgentActionId, AIIdentifiers, ServerOutputId};
 use crate::ai::blocklist::RequestedEditResolution;
 use crate::ai::blocklist::action_model::{
     AIActionStatus, BlocklistAIActionEvent, BlocklistAIActionModel,
     EditAcceptAndContinueClickedEvent, EditAcceptClickedEvent, EditResolvedEvent, EditStats,
     MalformedFinalLineProxyEvent, RequestFileEditsFormatKind, RequestFileEditsTelemetryEvent,
 };
-use crate::ai::blocklist::diff_storage::{
-    DiffStorage, DiffStorageHelper, FileSnapshot, RegisteredDiffStorage, SaveFuture,
-    UpdatedFileState,
-};
+use crate::ai::blocklist::diff_storage::{DiffStorage, FileSnapshot, SaveFuture, UpdatedFileState};
+#[cfg(any(test, feature = "agent_edits"))]
+use crate::ai::blocklist::diff_storage::{DiffStorageHelper, RegisteredDiffStorage};
 use crate::ai::blocklist::diff_types::{DiffSessionType, FileDiff, changed_lines_from_op};
 use crate::ai::blocklist::history_model::BlocklistAIHistoryModel;
 use crate::ai::blocklist::inline_action::inline_action_header::INLINE_ACTION_HORIZONTAL_PADDING;
@@ -71,6 +81,7 @@ use crate::ai::blocklist::inline_action::inline_action_icons::{
 use crate::ai::blocklist::model::{AIBlockModel, AIBlockModelHelper};
 use crate::ai::blocklist::view_util::render_provider_icon_button;
 use crate::ai::mcp::{MCPProvider, mcp_provider_from_file_path};
+#[cfg(any(test, feature = "agent_edits"))]
 use crate::ai::paths::host_native_absolute_path;
 use crate::ai::skills::{
     SkillManager, SkillOpenOrigin, SkillReference, SkillTelemetryEvent,
@@ -89,6 +100,7 @@ use crate::server::telemetry::{
     AgentModeCodeFileNavigationSource, ToggleCodeSuggestionsSettingSource,
 };
 use crate::settings::AISettings;
+#[cfg(any(test, feature = "agent_edits"))]
 use crate::terminal::ShellLaunchData;
 use crate::terminal::input::SET_INPUT_MODE_AGENT_ACTION_NAME;
 use crate::terminal::prompt_suggestion_bindings::ACCEPT_PROMPT_SUGGESTION_KEYBINDING;
@@ -340,6 +352,7 @@ struct PendingDiff {
 /// The GUI review surface registers as a weak handle so the executor never
 /// keeps a dead review view alive; a dead view at execute time fails
 /// recoverably.
+#[cfg(any(test, feature = "agent_edits"))]
 impl RegisteredDiffStorage for WeakViewHandle<CodeDiffView> {
     fn set_candidate_diffs(
         &self,
@@ -2679,6 +2692,7 @@ impl TypedActionView for CodeDiffView {
 /// Converts a list of FileEdits to a list of FileDiffs with mocked content.
 /// For restored FileEdits we don't have access to the actual file content, so we construct
 /// a lossy version of the FileDiff.
+#[cfg(any(test, feature = "agent_edits"))]
 pub fn convert_file_edits_to_file_diffs(
     file_edits: Vec<FileEdit>,
     shell_launch_data: &Option<ShellLaunchData>,

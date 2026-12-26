@@ -5,17 +5,16 @@ use warp_util::local_or_remote_path::LocalOrRemotePath;
 
 mod telemetry;
 pub use telemetry::{SkillOpenOrigin, SkillTelemetryEvent};
-#[cfg(all(not(target_family = "wasm"), feature = "local_fs"))]
-mod remote;
-#[cfg(all(not(target_family = "wasm"), feature = "local_fs"))]
-pub(crate) use remote::bundled_skill_snapshot_protos;
-#[cfg(feature = "local_fs")]
-mod bundled;
-#[cfg(all(not(target_family = "wasm"), feature = "local_fs"))]
-pub(crate) use bundled::{BundledSkill, BundledSkillActivation};
 
 cfg_if::cfg_if! {
-    if #[cfg(not(feature = "local_fs"))] {
+    if #[cfg(all(not(target_family = "wasm"), any(test, feature = "agent_skills")))] {
+        mod remote;
+        mod bundled;
+        mod skill_manager;
+        pub(crate) use remote::bundled_skill_snapshot_protos;
+        pub(crate) use bundled::{BundledSkill, BundledSkillActivation};
+        pub use skill_manager::SkillManager;
+    } else {
         mod dummy_skill_manager;
         pub use dummy_skill_manager::SkillManager;
     }
@@ -26,6 +25,7 @@ pub use agent_history::skills::SkillReference;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(target_family = "wasm", allow(dead_code))]
 pub enum SkillManagerEvent {
+    #[cfg(any(test, feature = "agent_skills"))]
     SkillsChanged { home_skills_changed: bool },
 }
 
@@ -77,12 +77,5 @@ impl SkillPathQuery for Path {
 impl SkillPathQuery for PathBuf {
     fn to_skill_location(&self) -> LocalOrRemotePath {
         LocalOrRemotePath::Local(self.clone())
-    }
-}
-
-cfg_if::cfg_if! {
-    if #[cfg(feature = "local_fs")] {
-        mod skill_manager;
-        pub use skill_manager::SkillManager;
     }
 }

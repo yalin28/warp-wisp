@@ -92,6 +92,7 @@ define_settings_group!(CloudAgentSettings, settings: [
 ]);
 
 impl CloudAgentSettings {
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub fn is_harness_auth_ftux_completed(&self, harness: Harness) -> bool {
         self.harness_auth_ftux_completed
             .value()
@@ -100,6 +101,7 @@ impl CloudAgentSettings {
             .unwrap_or(false)
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub fn mark_harness_auth_ftux_completed(
         &mut self,
         harness: Harness,

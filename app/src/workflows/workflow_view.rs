@@ -16,9 +16,11 @@ use warp_core::ui::theme::AnsiColorIdentifier;
 use warp_editor::editor::NavigationKey;
 use warp_errors::report_error;
 use warpui::clipboard::ClipboardContent;
+#[cfg(any(test, feature = "cloud_sync"))]
+use warpui::elements::Empty;
 use warpui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable,
-    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty, Flex, Hoverable,
+    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, Radius, Rect, ScrollbarWidth, Shrinkable, Stack,
 };
@@ -45,9 +47,12 @@ use crate::cloud_object::{
     CloudObject, CloudObjectEventEntrypoint, ObjectType, Owner, Revision, Space,
 };
 use crate::drive::cloud_object_styling::warp_drive_icon_color;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::drive::drive_helpers::has_feature_gated_anonymous_user_reached_workflow_limit;
 use crate::drive::items::WarpDriveItemId;
-use crate::drive::sharing::{ContentEditability, ShareableObject, SharingAccessLevel};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::drive::sharing::SharingAccessLevel;
+use crate::drive::sharing::{ContentEditability, ShareableObject};
 use crate::drive::workflows::arguments::ArgumentsState;
 use crate::drive::workflows::enum_creation_dialog::{
     EnumCreationDialog, EnumCreationDialogEvent, WorkflowEnumData,
@@ -63,15 +68,19 @@ use crate::editor::{
     SingleLineEditorOptions, TextOptions, TextStyleOperation,
 };
 use crate::menu::{MenuItem, MenuItemFields};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::network::NetworkStatus;
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::view;
 use crate::pane_group::{BackingView, PaneConfiguration, PaneEvent};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::cloud_objects::update_manager::FetchSingleObjectOption;
 use crate::server::cloud_objects::update_manager::{
-    FetchSingleObjectOption, ObjectOperation, OperationSuccessType, UpdateManager,
-    UpdateManagerEvent,
+    ObjectOperation, OperationSuccessType, UpdateManager, UpdateManagerEvent,
 };
-use crate::server::ids::{ClientId, ServerId, SyncId};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::ids::ServerId;
+use crate::server::ids::{ClientId, SyncId};
 use crate::server::telemetry::{
     CloudObjectTelemetryMetadata, SharingDialogSource, TelemetryCloudObjectType, TelemetryEvent,
 };
@@ -208,7 +217,9 @@ pub enum WorkflowAction {
     Duplicate,
     CopyLink(String),
     OpenLinkOnDesktop(Url),
+    #[cfg(any(test, feature = "cloud_sync"))]
     Trash,
+    #[cfg(any(test, feature = "cloud_sync"))]
     Untrash,
 }
 
@@ -252,6 +263,7 @@ struct UiStateHandles {
     cancel_mouse_state: MouseStateHandle,
     save_workflow_state: MouseStateHandle,
     // TODO: trash and restore with context menu
+    #[cfg(any(test, feature = "cloud_sync"))]
     restore_from_trash_button: MouseStateHandle,
     keep_editing_state: MouseStateHandle,
     discard_changes_state: MouseStateHandle,
@@ -604,19 +616,23 @@ impl WorkflowView {
         ctx.spawn(initial_load_complete, move |me, _, ctx| {
             let workflow = CloudModel::as_ref(ctx).get_workflow(&workflow_id).cloned();
             // If either the focused folder or the workflow can't be found in cloudmodel, fetch the object from the server
+            #[cfg(any(test, feature = "cloud_sync"))]
             let fetch_needed = workflow.is_none()
                 || settings
                     .focused_folder_id
                     .map(SyncId::ServerId)
                     .map(|folder_id| CloudModel::as_ref(ctx).get_folder(&folder_id).is_none())
                     .unwrap_or(false);
+            #[cfg(any(test, feature = "cloud_sync"))]
             if fetch_needed {
                 if let Some(server_id) = workflow_id.into_server() {
                     me.fetch_and_load_workflow(server_id, &settings, mode, window_id, ctx);
                 } else {
                     log::warn!("Tried to load workflow without server id {workflow_id:?}");
                 }
-            } else if let Some(workflow) = workflow {
+                return;
+            }
+            if let Some(workflow) = workflow {
                 me.load(workflow, &settings, mode, ctx);
             } else {
                 ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
@@ -631,6 +647,7 @@ impl WorkflowView {
         });
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn fetch_and_load_workflow(
         &mut self,
         workflow_id: ServerId,
@@ -880,6 +897,7 @@ impl WorkflowView {
     }
 
     /// The current user's access level for this workflow.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn access_level(&self, app: &AppContext) -> SharingAccessLevel {
         CloudViewModel::as_ref(app).access_level(&self.workflow_id.uid(), app)
     }
@@ -1788,6 +1806,7 @@ impl WorkflowView {
         ctx.emit(WorkflowViewEvent::Pane(PaneEvent::FocusSelf));
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn is_online(&self, app: &AppContext) -> bool {
         NetworkStatus::as_ref(app).is_online()
     }
@@ -1961,6 +1980,7 @@ impl WorkflowView {
         ctx.notify();
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn trash_object(&mut self, ctx: &mut ViewContext<Self>) {
         if self.show_enum_creation_dialog {
             return;
@@ -1976,6 +1996,7 @@ impl WorkflowView {
         });
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn untrash_object(&self, ctx: &mut ViewContext<Self>) {
         if has_feature_gated_anonymous_user_reached_workflow_limit(ctx) {
             return;
@@ -2561,6 +2582,7 @@ impl WorkflowView {
             .finish(),
         );
 
+        #[cfg(any(test, feature = "cloud_sync"))]
         let action_row = if deleted {
             Shrinkable::new(1., Empty::new().finish()).finish()
         } else {
@@ -2595,6 +2617,7 @@ impl WorkflowView {
             action_row.finish()
         };
 
+        #[cfg(any(test, feature = "cloud_sync"))]
         stack.add_child(Align::new(action_row).right().finish());
 
         Some(
@@ -2867,7 +2890,9 @@ impl TypedActionView for WorkflowView {
             WorkflowAction::OpenLinkOnDesktop(_) => {
                 // No-op when not on wasm
             }
+            #[cfg(any(test, feature = "cloud_sync"))]
             WorkflowAction::Trash => self.trash_object(ctx),
+            #[cfg(any(test, feature = "cloud_sync"))]
             WorkflowAction::Untrash => self.untrash_object(ctx),
             WorkflowAction::CloseEnumDialog => self.hide_enum_creation_dialog(ctx),
         }
@@ -2925,7 +2950,9 @@ impl BackingView for WorkflowView {
         }
 
         // Add "Trash" to menu
+        #[cfg(any(test, feature = "cloud_sync"))]
         let access_level = self.access_level(ctx);
+        #[cfg(any(test, feature = "cloud_sync"))]
         if self.is_online(ctx)
             && (!FeatureFlag::SharedWithMe.is_enabled() || access_level.can_trash())
         {

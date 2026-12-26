@@ -1,12 +1,14 @@
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
 
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 use handlebars::{get_arguments, render_template};
 use lazy_static::lazy_static;
 use serde::{Deserialize, Serialize};
 use siphasher::sip::SipHasher;
 use uuid::Uuid;
 use warp_errors::report_error;
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 use warp_managed_secrets::ManagedSecretValue;
 
 use crate::ai::mcp::{TemplatableMCPServer, TemplateVariable};
@@ -113,6 +115,7 @@ impl TemplatableMCPServerInstallation {
     ///
     /// Variables with no matching explicit refs and no matching secret are left
     /// unchanged.
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub fn apply_secrets(&mut self, secrets: &HashMap<String, ManagedSecretValue>) {
         let secret_strings: HashMap<String, String> = secrets
             .iter()

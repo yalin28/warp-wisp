@@ -1,6 +1,5 @@
 mod apply_diff_model;
 mod diff_application;
-mod telemetry;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -13,17 +12,14 @@ use futures::FutureExt;
 use futures::channel::oneshot;
 use futures::future::BoxFuture;
 use itertools::Itertools;
-pub(crate) use telemetry::MalformedFinalLineProxyEvent;
-#[allow(unused_imports)]
-pub use telemetry::{EditAcceptAndContinueClickedEvent, EditAcceptClickedEvent};
-pub use telemetry::{
-    EditReceivedEvent, EditResolvedEvent, EditStats, RequestFileEditsFormatKind,
-    RequestFileEditsTelemetryEvent,
-};
 use vec1::{Vec1, vec1};
 use warp_core::send_telemetry_from_ctx;
 use warpui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity as _};
 
+use super::file_edit_telemetry::{
+    self as telemetry, EditReceivedEvent, EditResolvedEvent, EditStats,
+    RequestFileEditsTelemetryEvent,
+};
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{

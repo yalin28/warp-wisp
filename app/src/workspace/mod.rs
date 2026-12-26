@@ -1107,6 +1107,7 @@ pub fn init(app: &mut AppContext) {
         .with_key_binding("cmdorctrl-shift-)"),
     ]);
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     if !crate::warp_lite::is_active() {
         app.register_editable_bindings([
             EditableBinding::new(

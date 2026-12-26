@@ -1,17 +1,20 @@
+#[cfg(feature = "updates")]
 use std::collections::HashMap;
 
 use anyhow::Result;
+#[cfg(feature = "updates")]
 use async_channel::Sender;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 pub use cloud_object_models::*;
 pub use cloud_objects::cloud_object::*;
 use cloud_objects::drive::sharing::SharingAccessLevel;
-use cloud_objects::ids::{
-    FolderId, GenericStringObjectId, HashedSqliteId, ObjectUid, ServerId, SyncId,
-};
+use cloud_objects::ids::{FolderId, GenericStringObjectId, ServerId, SyncId};
+#[cfg(feature = "updates")]
+use cloud_objects::ids::{HashedSqliteId, ObjectUid};
 #[cfg(any(test, feature = "test-util"))]
 use mockall::automock;
+#[cfg(feature = "updates")]
 use warp_graphql::mcp_gallery_template::MCPGalleryTemplate;
 use warp_graphql::object_permissions::AccessLevel;
 
@@ -24,63 +27,9 @@ pub enum GuestIdentifier {
     TeamUid(ServerId),
 }
 
-/// The type of action that occurred on an object, such as an execution, selection, so on
-/// and so forth.
-#[derive(Clone, Debug, PartialEq)]
-pub enum ObjectActionType {
-    Execute,
-}
+pub use cloud_objects::actions::{ObjectAction, ObjectActionSubtype, ObjectActionType};
 
-// In order to convert from a graphql type and from a SQLite read, the action type
-// implements to_string().
-//
-// Temporarily suppress clippy warnings about the `ToString` impl until we
-// move `ObjectType` away from using `std::fmt::Display` for serialization.
-#[allow(clippy::to_string_trait_impl)]
-impl ToString for ObjectActionType {
-    fn to_string(&self) -> String {
-        match self {
-            ObjectActionType::Execute => String::from("EXECUTE"),
-        }
-    }
-}
-
-impl ObjectActionType {
-    pub fn singular(&self) -> String {
-        match self {
-            ObjectActionType::Execute => "run".to_string(),
-        }
-    }
-
-    pub fn plural(&self) -> String {
-        match self {
-            ObjectActionType::Execute => "runs".to_string(),
-        }
-    }
-}
-
-/// We track object actions, both those that have been sent to the server and not, through this
-/// type. A single ObjectAction represents an object_id, action pair and a subtype that contains data
-/// about the action(s). Each ObjectAction either represents one action or a summary of identical actions
-/// that occurred at different times. We summarize old actions in order to save memory footprint on the client.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ObjectAction {
-    pub action_type: ObjectActionType,
-    pub uid: ObjectUid,
-    pub hashed_sqlite_id: HashedSqliteId,
-    // This action either represents one action or a consolidation of multiple actions.
-    pub action_subtype: ObjectActionSubtype,
-}
-
-impl ObjectAction {
-    pub fn is_pending(&self) -> bool {
-        match self.action_subtype {
-            ObjectActionSubtype::SingleAction { pending, .. } => pending,
-            ObjectActionSubtype::BundledActions { .. } => false,
-        }
-    }
-}
-
+#[cfg(feature = "updates")]
 #[derive(Clone, Debug, PartialEq)]
 pub struct ObjectActionHistory {
     pub uid: ObjectUid,
@@ -89,22 +38,7 @@ pub struct ObjectActionHistory {
     pub actions: Vec<ObjectAction>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum ObjectActionSubtype {
-    SingleAction {
-        timestamp: DateTime<Utc>,
-        processed_at_timestamp: Option<DateTime<Utc>>,
-        data: Option<String>,
-        pending: bool,
-    },
-    BundledActions {
-        count: i32,
-        oldest_timestamp: DateTime<Utc>,
-        latest_timestamp: DateTime<Utc>,
-        latest_processed_at_timestamp: DateTime<Utc>,
-    },
-}
-
+#[cfg(feature = "updates")]
 #[derive(Default)]
 pub struct InitialLoadResponse {
     pub updated_notebooks: Vec<ServerNotebook>,
@@ -121,12 +55,14 @@ pub struct InitialLoadResponse {
     pub mcp_gallery: Vec<MCPGalleryTemplate>,
 }
 
+#[cfg(feature = "updates")]
 pub struct GetCloudObjectResponse {
     pub object: ServerCloudObject,
     pub descendants: Vec<ServerCloudObject>,
     pub action_histories: Vec<ObjectActionHistory>,
 }
 
+#[cfg(feature = "updates")]
 #[derive(Debug, Clone)]
 #[allow(clippy::enum_variant_names)]
 pub enum ObjectUpdateMessage {
@@ -156,6 +92,7 @@ pub enum ObjectUpdateMessage {
     },
 }
 
+#[cfg(feature = "updates")]
 impl ObjectUpdateMessage {
     pub fn as_str(&self) -> &'static str {
         use ObjectUpdateMessage::*;
@@ -200,6 +137,7 @@ pub enum ObjectDeleteResult {
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
 pub trait ObjectClient: 'static + Send + Sync {
     /// This method saves a workflow for a given owner and returns it on success.
+    #[cfg(feature = "updates")]
     async fn create_workflow(
         &self,
         request: CreateObjectRequest,
@@ -207,6 +145,7 @@ pub trait ObjectClient: 'static + Send + Sync {
 
     /// Updates a workflow with the new data. The update may be rejected if a revision
     /// is specified _and_ that revision is not the current revision of the object in storage.
+    #[cfg(feature = "updates")]
     async fn update_workflow(
         &self,
         workflow_id: WorkflowId,
@@ -217,12 +156,14 @@ pub trait ObjectClient: 'static + Send + Sync {
     /// Creates n generic string objects in a single graphql request. Use
     /// this rather than calling create_generic_string_object multiple times
     /// in a loop.
+    #[cfg(feature = "updates")]
     async fn bulk_create_generic_string_objects(
         &self,
         owner: Owner,
         objects: &[BulkCreateGenericStringObjectsRequest],
     ) -> Result<BulkCreateCloudObjectResult>;
 
+    #[cfg(feature = "updates")]
     async fn create_generic_string_object(
         &self,
         format: GenericStringObjectFormat,
@@ -232,6 +173,7 @@ pub trait ObjectClient: 'static + Send + Sync {
 
     /// Creates a notebook on the server, returning the ID and revision of the object after
     /// creation.
+    #[cfg(feature = "updates")]
     async fn create_notebook(
         &self,
         request: CreateObjectRequest,
@@ -239,6 +181,7 @@ pub trait ObjectClient: 'static + Send + Sync {
 
     /// Updates a notebook with the new title and data. The update may be rejected if a revision
     /// is specified _and_ that revision is not the current revision of the object in storage.
+    #[cfg(feature = "updates")]
     async fn update_notebook(
         &self,
         notebook_id: cloud_object_models::NotebookId,
@@ -247,14 +190,17 @@ pub trait ObjectClient: 'static + Send + Sync {
         revision: Option<Revision>,
     ) -> Result<UpdateCloudObjectResult<ServerNotebook>>;
 
+    #[cfg(feature = "updates")]
     async fn create_folder(&self, request: CreateObjectRequest) -> Result<CreateCloudObjectResult>;
 
+    #[cfg(feature = "updates")]
     async fn update_folder(
         &self,
         folder_id: FolderId,
         name: SerializedModel,
     ) -> Result<UpdateCloudObjectResult<ServerFolder>>;
 
+    #[cfg(feature = "updates")]
     async fn update_generic_string_object(
         &self,
         object_id: GenericStringObjectId,
@@ -275,18 +221,21 @@ pub trait ObjectClient: 'static + Send + Sync {
     ) -> Result<ServerMetadata>;
 
     /// Gets updates for all Warp Drive actions.
+    #[cfg(feature = "updates")]
     async fn get_warp_drive_updates(
         &self,
         message_sender: Sender<ObjectUpdateMessage>,
         stream_ready_sender: Sender<()>,
     ) -> Result<()>;
 
+    #[cfg(feature = "updates")]
     async fn fetch_changed_objects(
         &self,
         objects_to_update: ObjectsToUpdate,
         force_refresh: bool,
     ) -> Result<InitialLoadResponse>;
 
+    #[cfg(feature = "updates")]
     async fn fetch_single_cloud_object(&self, id: ServerId) -> Result<GetCloudObjectResponse>;
 
     // Transfers a notebook to the given owner
@@ -320,6 +269,7 @@ pub trait ObjectClient: 'static + Send + Sync {
         object_type: ObjectType,
     ) -> Result<bool>;
 
+    #[cfg(feature = "updates")]
     async fn record_object_action(
         &self,
         id: ServerId,
@@ -366,6 +316,7 @@ pub trait ObjectClient: 'static + Send + Sync {
     /// This is derived from `CloudEnvironment.lastTaskCreated.createdAt`, not `lastTaskRunTimestamp`, so that "Last used" reflects the most recently created task.
     ///
     /// Returns a map from environment UID to timestamp.
+    #[cfg(feature = "updates")]
     async fn fetch_environment_last_task_run_timestamps(
         &self,
     ) -> Result<HashMap<String, DateTime<Utc>>>;

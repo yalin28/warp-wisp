@@ -70,12 +70,14 @@ use warpui::{
 };
 
 use self::model::{AIBlockModel, AIBlockModelHelper};
-use super::action_model::{AIActionStatus, BlocklistAIActionEvent, RequestFileEditsFormatKind};
+#[cfg(any(test, feature = "agent_edits"))]
+use super::action_model::RequestFileEditsFormatKind;
+use super::action_model::{AIActionStatus, BlocklistAIActionEvent};
 use super::code_block::CodeSnippetButtonHandles;
 use super::controller::ClientIdentifiers;
-use super::inline_action::code_diff_view::{
-    CodeDiffState, CodeDiffView, CodeDiffViewAction, CodeDiffViewEvent,
-};
+#[cfg(any(test, feature = "agent_edits"))]
+use super::inline_action::code_diff_view::{CodeDiffState, CodeDiffViewEvent};
+use super::inline_action::code_diff_view::{CodeDiffView, CodeDiffViewAction};
 use super::inline_action::requested_action::{CTRL_C_KEYSTROKE, ENTER_KEYSTROKE};
 use super::inline_action::requested_command_attribution::is_command_copied_from_document;
 use super::permissions::is_agent_mode_autonomy_allowed;
@@ -84,6 +86,10 @@ use super::{
     BlocklistAIActionModel, BlocklistAIController, BlocklistAIHistoryEvent,
     BlocklistAIHistoryModel, BlocklistAIPermissions, ResponseStreamId,
 };
+#[cfg(any(test, feature = "agent_edits"))]
+use crate::FileEdit;
+#[cfg(any(test, feature = "agent_edits"))]
+use crate::ai::agent::PassiveSuggestionTrigger;
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::redaction::redact_secrets;
 use crate::ai::agent::telemetry::ForTelemetry as _;
@@ -92,14 +98,16 @@ use crate::ai::agent::{
     AIAgentCitation, AIAgentContext, AIAgentInput, AIAgentOutput, AIAgentOutputMessage,
     AIAgentOutputMessageType, AIAgentTextSection, AIIdentifiers, CancellationReason,
     CreateDocumentsRequest, CreateDocumentsResult, DocumentToCreate, EditDocumentsResult,
-    MessageId, PassiveSuggestionTrigger, ProgrammingLanguage, RenderableAIError,
-    RequestCommandOutputResult, RequestFileEditsResult, ServerOutputId, SubagentCall, SubagentType,
-    SuggestPromptRequest, SuggestPromptResult, SummarizationType,
+    MessageId, ProgrammingLanguage, RenderableAIError, RequestCommandOutputResult,
+    RequestFileEditsResult, ServerOutputId, SubagentCall, SubagentType, SuggestPromptRequest,
+    SuggestPromptResult, SummarizationType,
 };
 use crate::ai::agent_conversations_model::{AgentConversationsModel, AgentConversationsModelEvent};
 use crate::ai::ambient_agents::AmbientAgentTaskId;
 use crate::ai::blocklist::action_model::NewConversationDecision;
-use crate::ai::blocklist::agent_view::{AgentViewController, AgentViewEntryOrigin};
+use crate::ai::blocklist::agent_view::AgentViewController;
+#[cfg(any(test, feature = "agent_edits"))]
+use crate::ai::blocklist::agent_view::AgentViewEntryOrigin;
 use crate::ai::blocklist::block::keyboard_navigable_buttons::{
     KeyboardNavigableButtonBuilder, KeyboardNavigableButtons,
 };
@@ -110,6 +118,7 @@ use crate::ai::blocklist::inline_action::aws_bedrock_credentials_error::{
     AwsBedrockCredentialsErrorEvent, AwsBedrockCredentialsErrorView,
 };
 use crate::ai::blocklist::inline_action::code_diff_view;
+#[cfg(any(test, feature = "agent_edits"))]
 use crate::ai::blocklist::inline_action::code_diff_view::convert_file_edits_to_file_diffs;
 use crate::ai::blocklist::inline_action::gemini_enterprise_credentials_error::{
     GeminiEnterpriseCredentialsErrorEvent, GeminiEnterpriseCredentialsErrorView,
@@ -132,6 +141,7 @@ use crate::ai::get_relevant_files::controller::{
     GetRelevantFilesController, GetRelevantFilesControllerEvent,
 };
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "agent_edits"))]
 use crate::ai::skills::SkillOpenOrigin;
 use crate::ai::skills::{SkillManager, SkillTelemetryEvent};
 use crate::ai::{AIRequestUsageModel, AIRequestUsageModelEvent};
@@ -185,9 +195,7 @@ use crate::view_components::find::FindEvent;
 use crate::workspace::{ForkAIConversationParams, ForkedConversationDestination, WorkspaceAction};
 use crate::workspaces::user_profiles::{UserProfileWithUID, UserProfiles};
 use crate::workspaces::user_workspaces::UserWorkspaces;
-use crate::{
-    Appearance, FileEdit, LLMPreferences, PrivacySettings, ToastStack, send_telemetry_from_ctx,
-};
+use crate::{Appearance, LLMPreferences, PrivacySettings, ToastStack, send_telemetry_from_ctx};
 
 /// The default display name used for the user if they have no associated display name.
 const DEFAULT_USER_DISPLAY_NAME: &str = "User";
@@ -481,6 +489,7 @@ pub(crate) struct RequestedEdit {
     view: ViewHandle<CodeDiffView>,
 }
 
+#[cfg(any(test, feature = "agent_edits"))]
 impl RequestedEdit {
     fn new(view: ViewHandle<CodeDiffView>) -> Self {
         Self { view }
@@ -2427,6 +2436,7 @@ impl AIBlock {
 
         for action in output.actions() {
             match action {
+                #[cfg(any(test, feature = "agent_edits"))]
                 AIAgentAction {
                     id,
                     action:
@@ -2919,6 +2929,7 @@ impl AIBlock {
         }
     }
 
+    #[cfg(any(test, feature = "agent_edits"))]
     fn handle_requested_edit_complete(
         &mut self,
         action_id: &AIAgentActionId,
@@ -3177,6 +3188,7 @@ impl AIBlock {
         ctx.notify();
     }
 
+    #[cfg(any(test, feature = "agent_edits"))]
     pub fn set_restored_file_edits(
         &mut self,
         action_id: &AIAgentActionId,
@@ -5552,6 +5564,7 @@ impl Entity for AIBlock {
 /// User's final response to an AI-suggested code edit.
 #[derive(Clone, Copy, Debug, Serialize)]
 pub enum RequestedEditResolution {
+    #[cfg_attr(not(any(test, feature = "agent_edits")), expect(dead_code))]
     Accept,
     Reject,
 }

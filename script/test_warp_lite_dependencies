@@ -11,7 +11,7 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
     name = package[1]
     if (name == "warp") {
       found = 1
-      if ($2 !~ /(^|,)warp_lite(,|$)/ || $2 ~ /(^|,)(default|ai_providers|agent_mode|agent_events|cloud_mode|firebase_auth|mcp_server|warp_managed_secrets)(,|$)/) {
+      if ($2 !~ /(^|,)warp_lite(,|$)/ || $2 ~ /(^|,)(default|ai_providers|agent_mode|agent_edits|agent_events|agent_skills|cloud_sync|cloud_mode|firebase_auth|mcp_server|warp_managed_secrets)(,|$)/) {
         print "Unexpected Lite features: " $2
         failed = 1
       }
@@ -19,13 +19,17 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
     if (name == "warp_assets" && $2 ~ /(^|,)warp_lite(,| |$)/) {
       lite_assets = 1
     }
-    if (name ~ /^(ai|aws-config|aws-sdk-.*|warp_multi_agent_client|mcp|rmcp|opentelemetry|opentelemetry-otlp|input_classifier|natural_language_detection|http_server|app-installation-detection)$/ ||
-        name ~ /^(firebase|hpke|tink-.*|oauth2|aha-reqwest-eventsource|eventsource-stream)$/ ||
+    if (name ~ /^(axum|local_control|jaq-.*)$/ ||
+        name ~ /^(ai|aws-config|aws-sdk-.*|warp_multi_agent_client|mcp|rmcp|opentelemetry|opentelemetry-otlp|input_classifier|natural_language_detection|http_server|app-installation-detection)$/ ||
+        name ~ /^(graphql-ws-client|firebase|hpke|tink-.*|oauth2|aha-reqwest-eventsource|eventsource-stream)$/ ||
         (name ~ /^(http_client|warp_server_client)$/ && $2 ~ /(^|,)eventsource(,| |$)/) ||
-        (name ~ /^(warp_server_auth|warp_server_client)$/ && $2 ~ /(^|,)(firebase_auth|managed_secrets)(,| |$)/) ||
-        (name == "agent_history" && $2 ~ /(^|,)mcp(,| |$)/) ||
+        (name ~ /^(warp_server_auth|warp_server_client)$/ && $2 ~ /(^|,)(api_keys|firebase_auth|managed_secrets)(,| |$)/) ||
+        (name == "agent_history" && $2 ~ /(^|,)(diff_matching|mcp|skill_loading)(,| |$)/) ||
+        (name == "warp_graphql" && $2 ~ /(^|,)(api_keys|cloud_sync)(,| |$)/) ||
+        (name == "websocket" && $2 ~ /(^|,)graphql(,| |$)/) ||
+        name == "cloud_object_client" ||
         (name == "computer_use" && $2 ~ /(^|,)native(,| |$)/) ||
-        (name == "warp_managed_secrets" && $2 ~ /(^|,)manager(,| |$)/)) {
+        name == "warp_managed_secrets") {
       print "Unexpected Lite dependency: " $0
       failed = 1
     }
@@ -36,6 +40,17 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
   }
   '
 done
+
+# Shared types still use GraphQL. Transitive dependencies can hide the client being re-enabled.
+cargo tree --locked -p warp_managed_secrets --no-default-features --depth 1 \
+  --edges normal,build --prefix none --format '{p}' | awk '
+  $1 == "warp_managed_secrets" { found = 1 }
+  $1 ~ /^(async-trait|chrono|vec1)$/ {
+    print "Unexpected managed secrets client dependency: " $0
+    failed = 1
+  }
+  END { exit (!found || failed) }
+'
 
 # The app still consumes Drive models directly, so check the transport separately.
 cargo tree --locked -p warp_server_client --no-default-features \
@@ -54,6 +69,17 @@ cargo tree --locked -p cloud_object_client --no-default-features \
   $1 == "cloud_object_client" { found = 1 }
   $1 ~ /^(ai|agent_history|codebase_context|computer_use|warp_terminal|warp_editor)$/ {
     print "Unexpected cloud object dependency: " $0
+    failed = 1
+  }
+  END { exit (!found || failed) }
+'
+
+# Older YAML is still transitive. GraphQL should be absent even through other crates.
+cargo tree --locked -p agent_history --no-default-features \
+  --edges normal,build --prefix depth --format '{p}' | awk '
+  $1 == "0agent_history" { found = 1 }
+  $1 ~ /^1(lazy_static|regex|serde_yaml|strsim)$/ || $1 ~ /^[0-9]+warp_graphql$/ {
+    print "Unexpected Agent history dependency: " $0
     failed = 1
   }
   END { exit (!found || failed) }

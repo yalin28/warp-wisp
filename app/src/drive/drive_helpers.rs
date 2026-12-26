@@ -1,9 +1,13 @@
+#[cfg(any(test, feature = "cloud_sync"))]
 use warp_server_auth::AuthStateProvider;
 use warp_server_auth::auth_state::AuthState;
 use warp_server_auth::user::PersonalObjectLimits;
+#[cfg(any(test, feature = "cloud_sync"))]
 use warpui::{AppContext, SingletonEntity};
 
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::cloud_object::Space;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::cloud_object::model::persistence::CloudModel;
 
 #[derive(Clone, Copy)]
@@ -69,6 +73,7 @@ pub(crate) fn is_feature_gated_anonymous_user_past_env_var_limit(
     )
 }
 
+#[cfg(any(test, feature = "cloud_sync"))]
 fn has_feature_gated_anonymous_user_reached_limit(
     ctx: &mut AppContext,
     num_objects: usize,
@@ -87,6 +92,7 @@ fn has_feature_gated_anonymous_user_reached_limit(
     false
 }
 
+#[cfg(any(test, feature = "cloud_sync"))]
 pub fn has_feature_gated_anonymous_user_reached_workflow_limit(ctx: &mut AppContext) -> bool {
     let count = CloudModel::handle(ctx).read(ctx, |model, ctx| {
         model
@@ -100,6 +106,7 @@ pub fn has_feature_gated_anonymous_user_reached_workflow_limit(ctx: &mut AppCont
     )
 }
 
+#[cfg(any(test, feature = "cloud_sync"))]
 pub fn has_feature_gated_anonymous_user_reached_env_var_limit(ctx: &mut AppContext) -> bool {
     let count = CloudModel::handle(ctx).read(ctx, |model, ctx| {
         model

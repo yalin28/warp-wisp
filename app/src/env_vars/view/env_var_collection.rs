@@ -42,8 +42,12 @@ use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::view;
 use crate::pane_group::{BackingView, PaneConfiguration, PaneEvent};
 use crate::search::external_secrets::view::ExternalSecretsMenu;
-use crate::server::cloud_objects::update_manager::{FetchSingleObjectOption, UpdateManager};
-use crate::server::ids::{ServerId, SyncId};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::cloud_objects::update_manager::FetchSingleObjectOption;
+use crate::server::cloud_objects::update_manager::UpdateManager;
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::ids::ServerId;
+use crate::server::ids::SyncId;
 use crate::terminal::model::secrets::SecretLevel;
 use crate::terminal::safe_mode_settings::get_secret_obfuscation_mode;
 use crate::ui_components::breadcrumb::{BreadcrumbState, render_breadcrumbs};
@@ -207,6 +211,7 @@ pub(super) struct MouseStateHandles {
     pub(super) invoke_mouse_state: MouseStateHandle,
     // Linked to an action which restores the item,
     // displayed in the "trash banner"
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub(super) restore_from_trash_button: MouseStateHandle,
     // Both of the below are used in unsaved changes dialog
     pub(super) discard_changes_state: MouseStateHandle,
@@ -320,9 +325,11 @@ pub enum EnvVarCollectionAction {
     AddVariable,
     DeleteVariable(VariableRowIndex),
     // Overflow menu actions
+    #[cfg(any(test, feature = "cloud_sync"))]
     Untrash,
     CopyLink(String),
     Duplicate,
+    #[cfg(any(test, feature = "cloud_sync"))]
     Trash,
     Export,
     // Secret button related actions
@@ -603,21 +610,25 @@ impl EnvVarCollectionView {
                 .cloned();
             if let Some(env_var_collection) = env_var_collection {
                 me.load(env_var_collection, ctx);
-            } else if let Some(server_id) = env_var_collection_id.into_server() {
-                me.fetch_and_load_env_var_collection(server_id, window_id, ctx);
-            } else {
-                ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                    toast_stack.add_ephemeral_toast_by_type(
-                        ToastType::CloudObjectNotFound,
-                        window_id,
-                        ctx,
-                    );
-                });
-                log::warn!("Tried to open unknown env var collection {env_var_collection_id:?}");
+                return;
             }
+            #[cfg(any(test, feature = "cloud_sync"))]
+            if let Some(server_id) = env_var_collection_id.into_server() {
+                me.fetch_and_load_env_var_collection(server_id, window_id, ctx);
+                return;
+            }
+            ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
+                toast_stack.add_ephemeral_toast_by_type(
+                    ToastType::CloudObjectNotFound,
+                    window_id,
+                    ctx,
+                );
+            });
+            log::warn!("Tried to open unknown env var collection {env_var_collection_id:?}");
         });
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn fetch_and_load_env_var_collection(
         &mut self,
         env_var_collection_id: ServerId,
@@ -1046,6 +1057,7 @@ impl EnvVarCollectionView {
             .max_by_key(|error| error.secret_level.priority())
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub(super) fn is_online(&self, app: &AppContext) -> bool {
         NetworkStatus::as_ref(app).is_online()
     }
@@ -1099,6 +1111,7 @@ impl EnvVarCollectionView {
     }
 
     // This is a public re-export of close since it's a trait method
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub(super) fn close_env_var_collection(&mut self, ctx: &mut ViewContext<Self>) {
         self.close(ctx);
     }
@@ -1286,16 +1299,12 @@ impl View for EnvVarCollectionView {
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
         let mut content = Flex::column();
-        let access_level = self
-            .active_env_var_collection_data
-            .as_ref(app)
-            .access_level(app);
         let editability = self
             .active_env_var_collection_data
             .as_ref(app)
             .editability(app);
 
-        content.extend(self.render_trash_banner(access_level, app));
+        content.extend(self.render_trash_banner(app));
 
         content.add_child(
             Align::new(
@@ -1488,6 +1497,7 @@ impl TypedActionView for EnvVarCollectionView {
             EnvVarCollectionAction::DeleteVariable(VariableRowIndex(index)) => {
                 self.delete_row(*index, ctx);
             }
+            #[cfg(any(test, feature = "cloud_sync"))]
             EnvVarCollectionAction::Untrash => self.untrash_env_var_collection(ctx),
             EnvVarCollectionAction::CopyLink(link) => {
                 send_telemetry_from_ctx!(
@@ -1498,6 +1508,7 @@ impl TypedActionView for EnvVarCollectionView {
                     .write(ClipboardContent::plain_text(link.to_owned()));
             }
             EnvVarCollectionAction::Duplicate => self.duplicate_env_var_collection(ctx),
+            #[cfg(any(test, feature = "cloud_sync"))]
             EnvVarCollectionAction::Trash => self.trash_env_var_collection(ctx),
             EnvVarCollectionAction::Export => self.export_env_var_collection(ctx),
             EnvVarCollectionAction::SelectSecretManager(secret_manager) => {

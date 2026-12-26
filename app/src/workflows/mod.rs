@@ -1,3 +1,4 @@
+#[cfg(any(test, feature = "cloud_sync"))]
 use std::sync::Arc;
 
 pub use cloud_object_models::{CloudWorkflow, CloudWorkflowModel, WorkflowId};
@@ -7,6 +8,7 @@ use warp_core::features::FeatureFlag;
 use warpui::{AppContext, SingletonEntity};
 
 pub mod categories;
+#[cfg(any(test, feature = "cloud_sync"))]
 use anyhow::Result;
 use workflow::Workflow;
 
@@ -22,22 +24,28 @@ pub mod workflow_view;
 
 use async_trait::async_trait;
 pub use categories::{CategoriesView, CategoriesViewEvent, WorkflowsViewAction};
+use cloud_objects::cloud_object::SerializedModel;
 
 use crate::appearance::Appearance;
 use crate::cloud_object::model::view::CloudViewModel;
+use crate::cloud_object::{CloudModelType, CloudObjectUpsertParams, ObjectType};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::cloud_object::{
-    CloudModelType, CloudObjectEventEntrypoint, CloudObjectUpsertParams, CreateCloudObjectResult,
-    CreateObjectRequest, GenericServerObject, ObjectType, Revision, UpdateCloudObjectResult,
+    CloudObjectEventEntrypoint, CreateCloudObjectResult, CreateObjectRequest, GenericServerObject,
+    Revision, UpdateCloudObjectResult,
 };
 use crate::drive::CloudObjectTypeAndId;
 use crate::drive::items::WarpDriveItem;
 use crate::drive::items::workflow::WarpDriveWorkflow;
 use crate::notebooks::{NotebookId, NotebookLocation};
 use crate::persistence::ModelEvent;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::cloud_objects::update_manager::InitiatedBy;
 use crate::server::ids::{ServerId, SyncId};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::server_api::object::ObjectClient;
-use crate::server::sync_queue::{QueueItem, SerializedModel};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::sync_queue::QueueItem;
 
 pub fn init(app: &mut AppContext) {
     categories::init(app);
@@ -250,6 +258,7 @@ impl CloudModelType for CloudWorkflowModel {
         ModelEvent::UpsertWorkflows(objects.into_iter().map(CloudWorkflow::from).collect())
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn create_object_queue_item(
         &self,
         workflow: &CloudWorkflow,
@@ -270,6 +279,7 @@ impl CloudModelType for CloudWorkflowModel {
         None
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,
@@ -294,6 +304,7 @@ impl CloudModelType for CloudWorkflowModel {
         )
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     async fn send_create_request(
         object_client: Arc<dyn ObjectClient>,
         request: CreateObjectRequest,
@@ -301,6 +312,7 @@ impl CloudModelType for CloudWorkflowModel {
         object_client.create_workflow(request).await
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     async fn send_update_request(
         &self,
         object_client: Arc<dyn ObjectClient>,

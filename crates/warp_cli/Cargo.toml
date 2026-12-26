@@ -11,7 +11,6 @@ chrono.workspace = true
 clap = { workspace = true, features = ["derive", "env"] }
 cfg-if = { workspace = true }
 humantime.workspace = true
-jaq-all.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 url = { workspace = true, features = ["serde"] }
@@ -21,7 +20,7 @@ color-print = "0.3"
 warp_util = { path = "../warp_util" }
 clap_complete = "4.5.58"
 anyhow.workspace = true
-local_control.workspace = true
+local_control = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
@@ -32,6 +31,8 @@ windows = { workspace = true, features = [
 cfg_aliases.workspace = true
 
 [features]
+default = ["local_control"]
+local_control = ["dep:local_control"]
 plugin_host = []
 integration_tests = []
 

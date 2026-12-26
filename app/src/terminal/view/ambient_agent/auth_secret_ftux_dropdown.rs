@@ -272,6 +272,7 @@ impl AuthSecretFtuxDropdown {
         self.search_editor.update(ctx, |editor, ctx| {
             editor.system_clear_buffer(true, ctx);
         });
+        #[cfg(feature = "warp_managed_secrets")]
         if self.is_menu_open {
             HarnessAvailabilityModel::handle(ctx).update(ctx, |model, ctx| {
                 model.ensure_auth_secrets_fetched(harness, ctx);

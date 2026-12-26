@@ -4,8 +4,11 @@ use warpui::keymap::Trigger;
 use warpui::{SingletonEntity, ViewContext, ViewHandle};
 
 use super::env_var_collection::{EnvVarCollectionAction, EnvVarCollectionView, VariableRowIndex};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::FeatureFlag;
 use crate::cloud_object::{CloudObject, GenericStringObjectFormat, Space};
 use crate::drive::CloudObjectTypeAndId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::drive::drive_helpers::has_feature_gated_anonymous_user_reached_env_var_limit;
 use crate::drive::export::ExportManager;
 use crate::env_vars::active_env_var_collection_data::TrashStatus;
@@ -17,7 +20,7 @@ use crate::ui_components::icons::Icon;
 use crate::util::bindings::{
     CustomAction, keybinding_name_to_display_string, trigger_to_keystroke,
 };
-use crate::{AppContext, CloudModel, FeatureFlag};
+use crate::{AppContext, CloudModel};
 
 const PANE_MENU_WIDTH: f32 = 200.;
 
@@ -360,6 +363,7 @@ impl EnvVarCollectionView {
         let mut menu_items = Vec::new();
 
         let active_collection_data = self.active_env_var_collection_data.as_ref(ctx);
+        #[cfg(any(test, feature = "cloud_sync"))]
         let access_level = active_collection_data.access_level(ctx);
         let space = active_collection_data.space(ctx);
 
@@ -390,6 +394,7 @@ impl EnvVarCollectionView {
         }
 
         // Add "Trash" to menu
+        #[cfg(any(test, feature = "cloud_sync"))]
         if self.is_online(ctx)
             && (!FeatureFlag::SharedWithMe.is_enabled() || access_level.can_trash())
         {
@@ -418,6 +423,7 @@ impl EnvVarCollectionView {
             .map(|env_var_collection| env_var_collection.object_link())?
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub(super) fn untrash_env_var_collection(&self, ctx: &mut ViewContext<Self>) {
         if let Some(env_var_collection_id) = self.active_env_var_collection_data.as_ref(ctx).id() {
             if has_feature_gated_anonymous_user_reached_env_var_limit(ctx) {
@@ -439,6 +445,7 @@ impl EnvVarCollectionView {
         ctx.notify();
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub(super) fn trash_env_var_collection(&mut self, ctx: &mut ViewContext<Self>) {
         if let Some(env_var_collection_id) = self.env_var_collection_id(ctx) {
             self.close_env_var_collection(ctx);

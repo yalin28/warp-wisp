@@ -17,10 +17,12 @@ use warpui::{EntityId, ModelHandle, SingletonEntity, ViewContext};
 use super::DEFAULT_AI_BLOCK_HEIGHT;
 use super::blocklist_filter::exchanges_for_blocklist;
 use crate::ai::agent::conversation::{AIConversation, AIConversationId};
+#[cfg(any(test, feature = "agent_edits"))]
+use crate::ai::agent::{AIAgentAction, AIAgentOutput};
 use crate::ai::agent::{
-    AIAgentAction, AIAgentActionResultType, AIAgentActionType, AIAgentExchange, AIAgentExchangeId,
-    AIAgentOutput, AIAgentOutputMessage, AIAgentOutputMessageType, CreateDocumentsRequest,
-    CreateDocumentsResult, EditDocumentsResult,
+    AIAgentActionResultType, AIAgentActionType, AIAgentExchange, AIAgentExchangeId,
+    AIAgentOutputMessage, AIAgentOutputMessageType, CreateDocumentsRequest, CreateDocumentsResult,
+    EditDocumentsResult,
 };
 use crate::ai::blocklist::agent_view::{DismissalStrategy, EphemeralMessage};
 use crate::ai::blocklist::block::cli_controller::CLISubagentController;
@@ -194,6 +196,7 @@ pub struct AIBlockCreationParams {
     /// Otherwise, we don't have an actual block and should create a dummy requested command block from the exchange output.
     pub command_block_index: Option<BlockIndex>,
     /// The exchange data used to process outputs for restoring code diffs, and dummy requested command blocks if command_block_index is None.
+    #[cfg(any(test, feature = "agent_edits"))]
     pub exchange: AIAgentExchange,
     /// When true, uses the live (non-restored) appearance even though the block is restored.
     /// Used for forked conversations and cloud conversation viewer.
@@ -512,7 +515,7 @@ impl TerminalView {
         // Process all exchanges for this conversation
         let mut all_ai_block_params = Vec::new();
         for restored_exchange in restoration_plan.into_exchanges() {
-            let exchange = restored_exchange.exchange().clone();
+            let exchange = restored_exchange.exchange();
             let params = AIBlockCreationParams {
                 ai_controller: self.ai_controller.clone(),
                 get_relevant_files_controller: self.get_relevant_files_controller.clone(),
@@ -528,7 +531,8 @@ impl TerminalView {
                 exchange_id: exchange.id,
                 working_directory: exchange.working_directory.clone(),
                 command_block_index: restored_exchange.command_block_index(),
-                exchange,
+                #[cfg(any(test, feature = "agent_edits"))]
+                exchange: exchange.clone(),
                 use_live_appearance,
                 is_restoring_on_startup: false,
             };
@@ -656,6 +660,7 @@ impl TerminalView {
                     exchange_id: exchange.id,
                     working_directory: exchange.working_directory.clone(),
                     command_block_index,
+                    #[cfg(any(test, feature = "agent_edits"))]
                     exchange,
                     use_live_appearance,
                     is_restoring_on_startup: is_startup,
@@ -774,6 +779,7 @@ impl TerminalView {
     /// Process code diffs from AI output messages and apply them to the AI block for rendering.
     /// Command blocks should already exist in the blocklist (extracted via
     /// `conversation.to_serialized_blocklist_items`) before AI blocks are created.
+    #[cfg(any(test, feature = "agent_edits"))]
     fn process_restored_outputs(
         &mut self,
         ai_block: &mut AIBlock,
@@ -860,6 +866,7 @@ impl TerminalView {
         let conversation_id = params.conversation_id;
         let exchange_id = params.exchange_id;
         let command_block_index = params.command_block_index;
+        #[cfg(any(test, feature = "agent_edits"))]
         let exchange = params.exchange;
 
         let ai_block_model = match AIBlockModelImpl::<AIBlock>::new(
@@ -953,6 +960,7 @@ impl TerminalView {
 
         // Process restored outputs: handle code diffs and create shell command blocks
         // We need to call this after inserting the rich content in the blocklist so the requested commands are in the right position.
+        #[cfg(any(test, feature = "agent_edits"))]
         if let Some(output) = exchange.output_status.output() {
             // Process code diffs for the AI block
             let ai_block_handle = restored_block_view_handle.clone();

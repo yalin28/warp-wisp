@@ -1,3 +1,4 @@
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 use warp_cli::agent::Harness;
 use warp_core::settings::Setting;
 use warp_core::ui::theme::color::internal_colors;
@@ -476,6 +477,7 @@ impl Input {
         SavePosition::new(outer_stack.finish(), &self.save_position_id()).finish()
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub(super) fn should_show_auth_secret_ftux(&self, app: &AppContext) -> bool {
         let Some(view_model) = self.ambient_agent_view_model() else {
             return false;
@@ -520,11 +522,15 @@ impl Input {
             column.add_child(ChildView::new(panel).finish());
         }
 
-        if self.should_show_auth_secret_ftux(app) {
-            column.add_child(self.render_auth_secret_ftux_content());
+        #[cfg(any(test, feature = "warp_managed_secrets"))]
+        let content = if self.should_show_auth_secret_ftux(app) {
+            self.render_auth_secret_ftux_content()
         } else {
-            column.add_child(self.render_cloud_mode_v2_input_container(appearance, app));
-        }
+            self.render_cloud_mode_v2_input_container(appearance, app)
+        };
+        #[cfg(not(any(test, feature = "warp_managed_secrets")))]
+        let content = self.render_cloud_mode_v2_input_container(appearance, app);
+        column.add_child(content);
 
         Align::new(
             ConstrainedBox::new(column.finish())
@@ -534,6 +540,7 @@ impl Input {
         .finish()
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     fn render_auth_secret_ftux_content(&self) -> Box<dyn Element> {
         match self.auth_secret_ftux_view() {
             Some(view) => ChildView::new(view).finish(),
@@ -579,6 +586,7 @@ impl Input {
             row.add_child(ChildView::new(harness_selector).finish());
         }
 
+        #[cfg(any(test, feature = "warp_managed_secrets"))]
         if let Some(auth_secret_selector) = self.auth_secret_selector() {
             let harness = self
                 .ambient_agent_view_model()

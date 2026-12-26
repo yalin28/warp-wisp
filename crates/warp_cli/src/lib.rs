@@ -17,6 +17,7 @@ pub mod skill;
 
 pub mod agent;
 pub mod completions;
+#[cfg(feature = "local_control")]
 pub mod local_control;
 pub mod share;
 // Each of these variables is injected under both its `OZ_` and its `WARP_` name, carrying the
@@ -100,7 +101,7 @@ pub struct GlobalOptions {
 /// Normal argument parser for the shared Warp executable across all channels.
 ///
 /// Oz commands are subcommands of this parser, so invoking an `oz` symlink does
-/// not require a mode flag. Warp Control uses its separate [`local_control::ControlArgs`]
+/// not require a mode flag. Warp Control uses its separate `local_control::ControlArgs`
 /// parser, selected before this parser sees the arguments.
 #[derive(Debug, Default, Parser, Clone)]
 #[command(

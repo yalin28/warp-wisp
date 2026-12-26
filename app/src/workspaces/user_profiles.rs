@@ -62,6 +62,7 @@ impl UserProfiles {
         }
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn clear_profiles(&mut self) {
         self.users_by_id.clear()
     }

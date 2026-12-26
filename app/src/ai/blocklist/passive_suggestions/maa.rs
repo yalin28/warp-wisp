@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "agent_edits"))]
 use agent_history::agent::action::{AIAgentActionType, FileEdit};
+#[cfg(any(test, feature = "agent_edits"))]
 use agent_history::diff_validation::ParsedDiff;
 use chrono::{DateTime, Utc};
 use parking_lot::FairMutex;
@@ -9,19 +11,23 @@ use warpui::r#async::SpawnedFutureHandle;
 use warpui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 
 use super::super::controller::{BlocklistAIController, BlocklistAIControllerEvent};
+#[cfg(any(test, feature = "agent_edits"))]
+use crate::ai::agent::AIIdentifiers;
 use crate::ai::agent::api::generate_multi_agent_output;
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{
-    AIIdentifiers, FileContext, PassiveCodeDiffEntry, PassiveSuggestionTrigger,
-    ShellCommandCompletedTrigger,
+    FileContext, PassiveCodeDiffEntry, PassiveSuggestionTrigger, ShellCommandCompletedTrigger,
 };
 use crate::ai::block_context::BlockContext;
+#[cfg(any(test, feature = "agent_edits"))]
+use crate::ai::blocklist::SessionContext;
 use crate::ai::blocklist::diff_types::FileDiff;
-use crate::ai::blocklist::{
-    BlocklistAIHistoryModel, FileReadResult, RequestFileEditsFormatKind, SessionContext,
-    apply_edits,
-};
+use crate::ai::blocklist::{BlocklistAIHistoryModel, RequestFileEditsFormatKind};
+#[cfg(any(test, feature = "agent_edits"))]
+use crate::ai::blocklist::{FileReadResult, apply_edits};
+#[cfg(any(test, feature = "agent_edits"))]
 use crate::ai::paths::host_native_absolute_path;
+#[cfg(any(test, feature = "agent_edits"))]
 use crate::auth::auth_state::AuthStateProvider;
 use crate::server::server_api::ServerApiProvider;
 use crate::server::team_scope::RequestTeamScope;
@@ -61,6 +67,7 @@ pub enum PassiveSuggestionsEvent {
         /// request. Used to join client-side telemetry with server-side logs.
         server_request_token: Option<String>,
     },
+    #[cfg_attr(not(any(test, feature = "agent_edits")), expect(dead_code))]
     NewCodeDiffSuggestion {
         diffs: Vec<FileDiff>,
         edit_format_kind: RequestFileEditsFormatKind,
@@ -261,6 +268,7 @@ impl PassiveSuggestionsModel {
                             server_request_token,
                         });
                     }
+                    #[cfg(any(test, feature = "agent_edits"))]
                     ExtractedSuggestion::CodeDiff { apply_file_diffs } => {
                         let AIAgentActionType::RequestFileEdits { file_edits, title } =
                             AIAgentActionType::from(apply_file_diffs)
@@ -626,6 +634,7 @@ enum ExtractedSuggestion {
         label: Option<String>,
         is_trigger_irrelevant: bool,
     },
+    #[cfg(any(test, feature = "agent_edits"))]
     CodeDiff {
         apply_file_diffs: warp_multi_agent_api::message::tool_call::ApplyFileDiffs,
     },
@@ -704,6 +713,7 @@ async fn extract_suggestion_from_stream(
                     });
                 }
             }
+            #[cfg(any(test, feature = "agent_edits"))]
             api::message::tool_call::Tool::ApplyFileDiffs(apply_file_diffs) => {
                 return Some(StreamExtractionResult {
                     suggestion: ExtractedSuggestion::CodeDiff {
@@ -808,6 +818,7 @@ fn coalesce_messages_from_client_actions(
 
 /// Converts a slice of [`FileEdit`]s into [`PassiveCodeDiffEntry`] values,
 /// preserving the original search/replace content from the LLM response.
+#[cfg(any(test, feature = "agent_edits"))]
 fn file_edits_to_passive_diffs(file_edits: &[FileEdit]) -> Vec<PassiveCodeDiffEntry> {
     let mut entries = Vec::new();
     for edit in file_edits {
@@ -850,6 +861,7 @@ fn file_edits_to_passive_diffs(file_edits: &[FileEdit]) -> Vec<PassiveCodeDiffEn
     entries
 }
 
+#[cfg(any(test, feature = "agent_edits"))]
 fn classify_edit_format(file_edits: &[FileEdit]) -> RequestFileEditsFormatKind {
     let has_str_replace = file_edits
         .iter()
@@ -866,7 +878,8 @@ fn classify_edit_format(file_edits: &[FileEdit]) -> RequestFileEditsFormatKind {
 }
 
 fn is_passive_code_diffs_enabled(ctx: &ModelContext<PassiveSuggestionsModel>) -> bool {
-    AISettings::as_ref(ctx).is_code_suggestions_enabled(ctx)
+    cfg!(any(test, feature = "agent_edits"))
+        && AISettings::as_ref(ctx).is_code_suggestions_enabled(ctx)
         && UserWorkspaces::as_ref(ctx).is_code_suggestions_toggleable()
 }
 

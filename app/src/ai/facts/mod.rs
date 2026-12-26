@@ -1,15 +1,18 @@
 pub use cloud_object_models::{AIFact, AIMemory, CloudAIFact, CloudAIFactModel};
 use warp_core::ui::appearance::Appearance;
 
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::Revision;
 use crate::cloud_object::model::generic_string_model::StringModel;
 use crate::cloud_object::model::json_model::JsonModel;
 use crate::cloud_object::{
-    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, Revision,
+    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType,
 };
 use crate::drive::CloudObjectTypeAndId;
 use crate::drive::items::WarpDriveItem;
 use crate::drive::items::ai_fact::WarpDriveAIFact;
 use crate::server::ids::SyncId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::QueueItem;
 
 impl StringModel for AIFact {
@@ -41,6 +44,7 @@ impl StringModel for AIFact {
         }
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,

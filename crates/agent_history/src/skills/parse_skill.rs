@@ -1,4 +1,3 @@
-use std::fmt::Display;
 use std::fs;
 use std::ops::Range;
 use std::path::Path;
@@ -9,6 +8,7 @@ use regex::Regex;
 use thiserror::Error;
 use warp_util::local_or_remote_path::LocalOrRemotePath;
 
+use super::ParsedSkill;
 use super::parser::parse_markdown_content;
 use super::skill_provider::{SkillProvider, SkillScope, get_provider_for_path, get_scope_for_path};
 
@@ -71,36 +71,6 @@ pub enum ParseSkillError {
     /// file to begin with if the path didn't have a valid parent directory.
     #[error("Could not derive skill name from path")]
     CouldNotDeriveSkillNameFromPath,
-}
-
-/// Represents a parsed skill with validated fields
-#[derive(Debug, Clone, PartialEq)]
-pub struct ParsedSkill {
-    pub path: LocalOrRemotePath,
-    pub name: String,
-    pub description: String,
-    /// The entire content of the file (including front matter)
-    pub content: String,
-    /// The line range where the markdown content (without front matter) is located (1-indexed)
-    /// None if there is no front matter (content is the entire file)
-    pub line_range: Option<Range<usize>>,
-    /// The provider of the skill (Agents, Claude, Codex, or Warp), determined from the path.
-    pub provider: SkillProvider,
-    /// The scope of the skill (home directory vs project directory).
-    pub scope: SkillScope,
-}
-
-impl ParsedSkill {
-    /// Returns true if this skill is bundled with Warp (not a user-editable file).
-    pub fn is_bundled(&self) -> bool {
-        self.scope == SkillScope::Bundled
-    }
-}
-
-impl Display for ParsedSkill {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Skill: {}", self.path.display_path())
-    }
 }
 
 /// Parse a skill markdown file and validate required fields

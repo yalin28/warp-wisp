@@ -1,26 +1,37 @@
 use std::fmt::Debug;
+#[cfg(any(test, feature = "cloud_sync"))]
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 use anyhow::Result;
 use async_trait::async_trait;
-use cloud_objects::cloud_object::CloudObjectUpsertParams;
+use cloud_objects::cloud_object::{CloudObjectUpsertParams, SerializedModel};
 // Re-exported from cloud_objects.
 pub use cloud_objects::cloud_object::{GenericStringModel, Serializer};
 pub use cloud_objects::ids::GenericStringObjectId;
 
 use crate::appearance::Appearance;
 use crate::cloud_object::{
-    CloudModelType, CloudObject, CloudObjectEventEntrypoint, CreateCloudObjectResult,
-    CreateObjectRequest, GenericCloudObject, GenericServerObject, GenericStringObjectFormat,
-    GenericStringObjectUniqueKey, ObjectType, Revision, UpdateCloudObjectResult,
+    CloudModelType, CloudObject, GenericCloudObject, GenericStringObjectFormat,
+    GenericStringObjectUniqueKey, ObjectType,
+};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::{
+    CloudObjectEventEntrypoint, CreateCloudObjectResult, CreateObjectRequest, GenericServerObject,
+    Revision, UpdateCloudObjectResult,
 };
 use crate::drive::CloudObjectTypeAndId;
 use crate::drive::items::WarpDriveItem;
 use crate::persistence::ModelEvent;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::cloud_objects::update_manager::InitiatedBy;
-use crate::server::ids::{ServerId, SyncId};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::ids::ServerId;
+use crate::server::ids::SyncId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::server_api::object::ObjectClient;
-use crate::server::sync_queue::{QueueItem, SerializedModel};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::sync_queue::QueueItem;
 
 /// A trait that generic string-based objects should implement.
 pub trait CloudStringObject: CloudObject + Send + Sync {
@@ -103,6 +114,7 @@ pub trait StringModel: Clone + Debug + PartialEq + Send + Sync + 'static {
     /// Returns a sync queue item of this object that would allow it to be updated
     /// properly on the server.  Takes an optional revision_ts to set as the revision
     /// in the sync queue item.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,
@@ -221,6 +233,7 @@ where
         )
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn create_object_queue_item(
         &self,
         object: &GenericCloudObject<GenericStringObjectId, Self>,
@@ -242,6 +255,7 @@ where
         None
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,
@@ -263,6 +277,7 @@ where
         S::serialize(&self.string_model)
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     async fn send_create_request(
         object_client: Arc<dyn ObjectClient>,
         request: CreateObjectRequest,
@@ -278,6 +293,7 @@ where
             .await
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     async fn send_update_request(
         &self,
         object_client: Arc<dyn ObjectClient>,

@@ -31,6 +31,7 @@ use warpui::AppContext;
 use crate::ai::agent::{
     AnyFileContent, FileContext, FileLocations, RequestFileEditsResult, UpdatedFileContext,
 };
+#[cfg(any(test, feature = "agent_edits"))]
 use crate::ai::blocklist::diff_types::{DiffSessionType, FileDiff};
 use crate::code::DiffResult;
 use crate::code::editor::compute_unified_diff;
@@ -121,6 +122,7 @@ impl<T: DiffStorage> DiffStorageHelper for T {
 /// type. Each surface's handle type (e.g. `WeakViewHandle<CodeDiffView>`)
 /// implements this directly, delegating each call to its entity's
 /// [`DiffStorageHelper`] flow.
+#[cfg(any(test, feature = "agent_edits"))]
 pub trait RegisteredDiffStorage {
     /// Pushes resolved diffs into the surface (called when preprocess resolves).
     fn set_candidate_diffs(

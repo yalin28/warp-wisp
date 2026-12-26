@@ -6,6 +6,7 @@
 //! It should remain independent of model-specific payloads, SQLite persistence, app runtime state,
 //! and UI rendering concerns.
 
+pub mod actions;
 pub mod auth;
 pub mod cloud_object;
 pub mod drive;

@@ -303,6 +303,7 @@ pub fn init(app: &mut AppContext) {
     use warpui::keymap::macros::*;
     app.register_binding_validator::<PaneGroup>(is_binding_pty_compliant);
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     self::pane::init(app);
 
     app.register_fixed_bindings([
@@ -862,6 +863,7 @@ pub struct PaneGroup {
     /// Pane with an open environment setup mode selector modal (rendered at tab level).
     pane_with_open_environment_setup_mode_selector: Option<PaneId>,
     /// Pane with an open auth-secret delete confirmation dialog (rendered at tab level).
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pane_with_open_auth_secret_delete_confirmation_dialog: Option<PaneId>,
 
     /// If the left panel is open for this pane group
@@ -2939,6 +2941,7 @@ impl PaneGroup {
             active_file_model,
             terminal_with_open_summarization_dialog: None,
             pane_with_open_environment_setup_mode_selector: None,
+            #[cfg(any(test, feature = "warp_managed_secrets"))]
             pane_with_open_auth_secret_delete_confirmation_dialog: None,
             right_panel_open: false,
             left_panel_open: false,
@@ -4486,6 +4489,7 @@ impl PaneGroup {
             if self.pane_with_open_environment_setup_mode_selector == Some(pane_id) {
                 self.pane_with_open_environment_setup_mode_selector = None;
             }
+            #[cfg(any(test, feature = "warp_managed_secrets"))]
             if self.pane_with_open_auth_secret_delete_confirmation_dialog == Some(pane_id) {
                 self.pane_with_open_auth_secret_delete_confirmation_dialog = None;
             }
@@ -7611,6 +7615,7 @@ impl View for PaneGroup {
         }
 
         // Render auth-secret delete confirmation at tab level when open.
+        #[cfg(any(test, feature = "warp_managed_secrets"))]
         if let Some(pane_id) = self.pane_with_open_auth_secret_delete_confirmation_dialog
             && let Some(dialog) = self
                 .terminal_view_from_pane_id(pane_id, app)

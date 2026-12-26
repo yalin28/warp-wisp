@@ -5,6 +5,7 @@ mod query;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 use chrono::{DateTime, Utc};
 use clap::ValueEnum;
 pub use entry::{
@@ -47,6 +48,7 @@ use crate::ai::conversation_navigation::ConversationNavigationData;
 use crate::auth::AuthStateProvider;
 use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
 use crate::network::{NetworkStatus, NetworkStatusEvent, NetworkStatusKind};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::cloud_objects::update_manager::{UpdateManager, UpdateManagerEvent};
 use crate::server::retry_strategies::{
     OUT_OF_BAND_REQUEST_RETRY_STRATEGY, PERIODIC_POLL_RETRY_STRATEGY, is_transient_http_error,
@@ -58,6 +60,7 @@ use crate::ui_components::icons::Icon;
 use crate::workspace::{RestoreConversationLayout, WorkspaceAction};
 
 const POLLING_INTERVAL: Duration = Duration::from_secs(30);
+#[cfg(any(test, feature = "cloud_sync"))]
 const RTC_TASK_REFRESH_THROTTLE: Duration = Duration::from_secs(5);
 const INITIAL_TASK_AMOUNT: i32 = 100;
 
@@ -137,6 +140,7 @@ impl InitialConversationLoadState {
 /// the earliest timestamp in the burst because `updated_after` is a lower bound; using the
 /// latest timestamp could skip tasks that changed earlier in the same window.
 #[derive(Default)]
+#[cfg(any(test, feature = "cloud_sync"))]
 enum RtcTaskRefreshThrottleState {
     #[default]
     Idle,
@@ -146,6 +150,7 @@ enum RtcTaskRefreshThrottleState {
     },
 }
 
+#[cfg(any(test, feature = "cloud_sync"))]
 fn record_earliest_rtc_task_refresh_timestamp(
     pending_timestamp: &mut Option<DateTime<Utc>>,
     timestamp: DateTime<Utc>,
@@ -557,9 +562,11 @@ pub struct AgentConversationsModel {
     /// the meaning of each variant. Tasks that have been successfully fetched live in `tasks`
     /// and are absent from this map.
     task_fetch_state: HashMap<AmbientAgentTaskId, TaskFetchState>,
+    #[cfg(any(test, feature = "cloud_sync"))]
     rtc_task_refresh_throttle_state: RtcTaskRefreshThrottleState,
     /// Earliest RTC timestamp received while no list surface was open.
     /// On next `register_view_open`, triggers a single `fetch_tasks_updated_after`.
+    #[cfg(any(test, feature = "cloud_sync"))]
     dirty_since: Option<DateTime<Utc>>,
 }
 
@@ -610,7 +617,9 @@ impl AgentConversationsModel {
                 active_data_consumers_per_window: HashMap::new(),
                 initial_load_state: InitialConversationLoadState::Loaded,
                 task_fetch_state: HashMap::new(),
+                #[cfg(any(test, feature = "cloud_sync"))]
                 rtc_task_refresh_throttle_state: RtcTaskRefreshThrottleState::default(),
+                #[cfg(any(test, feature = "cloud_sync"))]
                 dirty_since: None,
             };
         }
@@ -635,6 +644,7 @@ impl AgentConversationsModel {
             me.sync_conversations(ctx);
         });
 
+        #[cfg(any(test, feature = "cloud_sync"))]
         // Subscribe to UpdateManager for RTC task updates
         if FeatureFlag::AmbientAgentsRTC.is_enabled() {
             let update_manager = UpdateManager::handle(ctx);
@@ -649,7 +659,9 @@ impl AgentConversationsModel {
             active_data_consumers_per_window: HashMap::new(),
             initial_load_state: InitialConversationLoadState::LoadingLocal,
             task_fetch_state: HashMap::new(),
+            #[cfg(any(test, feature = "cloud_sync"))]
             rtc_task_refresh_throttle_state: RtcTaskRefreshThrottleState::default(),
+            #[cfg(any(test, feature = "cloud_sync"))]
             dirty_since: None,
         };
 
@@ -724,7 +736,10 @@ impl AgentConversationsModel {
             self.fetch_ambient_agent_tasks_and_cloud_convo_metadata(ctx);
         }
     }
+}
 
+#[cfg(any(test, feature = "cloud_sync"))]
+impl AgentConversationsModel {
     fn handle_update_manager_event(
         &mut self,
         _: ModelHandle<UpdateManager>,
@@ -844,7 +859,9 @@ impl AgentConversationsModel {
             },
         );
     }
+}
 
+impl AgentConversationsModel {
     /// Sync all conversations to the AgentConversationsModel.
     ///
     /// This function will loop through all active panes, recently closed panes, and historical
@@ -1035,6 +1052,7 @@ impl AgentConversationsModel {
         self.update_polling_state(ctx);
 
         // Flush dirty tasks accumulated while no list surface was open.
+        #[cfg(any(test, feature = "cloud_sync"))]
         if let Some(dirty_since) = self.dirty_since.take() {
             self.fetch_tasks_updated_after(dirty_since, ctx);
         }

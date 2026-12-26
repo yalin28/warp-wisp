@@ -2,6 +2,7 @@ pub mod cloud_object_styling;
 pub mod drive_helpers;
 pub mod export;
 pub mod folders;
+#[cfg(any(test, feature = "cloud_sync"))]
 pub mod import;
 pub mod index_types;
 pub mod items;

@@ -289,6 +289,7 @@ impl UserWorkspaces {
         )
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub(crate) fn is_anyone_with_link_sharing_enabled<S: TeamScope + ?Sized>(
         &self,
         scope: &S,
@@ -311,6 +312,7 @@ impl UserWorkspaces {
         )
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub(crate) fn is_direct_link_sharing_enabled<S: TeamScope + ?Sized>(&self, scope: &S) -> bool {
         self.scoped_or_workspace_setting(
             scope,

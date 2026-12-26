@@ -1,8 +1,10 @@
 // Re-export types from cloud_objects.
 #[allow(unused_imports)]
 pub use cloud_objects::ids::GenericStringObjectId;
+#[cfg(any(test, feature = "cloud_sync"))]
+pub use cloud_objects::ids::ServerIdAndType;
 pub use cloud_objects::ids::{
-    ClientId, HashableId, HashedSqliteId, ObjectUid, ServerId, ServerIdAndType, SyncId, ToServerId,
+    ClientId, HashableId, HashedSqliteId, ObjectUid, ServerId, SyncId, ToServerId,
     parse_sqlite_id_to_uid,
 };
 

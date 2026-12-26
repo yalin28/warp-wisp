@@ -1,6 +1,10 @@
 use std::path::PathBuf;
 
-use anyhow::{Result, anyhow, bail};
+#[cfg(any(test, feature = "cloud_sync"))]
+use anyhow::bail;
+use anyhow::{Result, anyhow};
+#[cfg(any(test, feature = "cloud_sync"))]
+use cloud_object_client::ObjectUpdateMessage;
 use regex::Regex;
 use warp_errors::report_error;
 use warp_graphql::billing::{
@@ -26,6 +30,7 @@ use warp_graphql::billing::{
     UsageVisibilityPolicy as GqlUsageVisibilityPolicy, WarpAiPolicy as GqlWarpAiPolicy,
 };
 use warp_graphql::queries::get_workspaces_metadata_for_user::User as GqlUser;
+#[cfg(any(test, feature = "cloud_sync"))]
 use warp_graphql::subscriptions::get_warp_drive_updates::WarpDriveUpdate;
 use warp_graphql::user::DiscoverableTeamData as GqlDiscoverableTeamData;
 use warp_graphql::workspace::{
@@ -71,8 +76,9 @@ use crate::ai::execution_profiles::{
 use crate::ai::{BonusGrant, BonusGrantScope};
 use crate::auth::UserUid;
 use crate::convert_to_server_experiment;
-use crate::server::cloud_objects::listener::ObjectUpdateMessage;
 use crate::server::experiments::ServerExperiment;
+use crate::server::graphql::llm_provider_from_gql;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::graphql::schema::object_action_history_from_gql;
 use crate::server::ids::ServerId;
 use crate::settings::AgentModeCommandExecutionPredicate;
@@ -137,7 +143,7 @@ impl From<GqlTeamByoSettings> for TeamByoSettings {
 impl From<GqlByoFirstPartyKey> for ByoFirstPartyKey {
     fn from(gql_key: GqlByoFirstPartyKey) -> ByoFirstPartyKey {
         Self {
-            provider: gql_key.provider.into(),
+            provider: llm_provider_from_gql(gql_key.provider),
             credential_uid: gql_key.credential_uid.into_inner(),
         }
     }
@@ -1456,6 +1462,7 @@ impl From<GqlUser> for WorkspacesMetadataResponse {
 #[path = "gql_convert_tests.rs"]
 mod tests;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 pub fn object_update_message_from_gql(value: WarpDriveUpdate) -> Result<ObjectUpdateMessage> {
     match value {
         WarpDriveUpdate::ObjectActionOccurred(message) => {

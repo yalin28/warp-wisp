@@ -8,7 +8,7 @@ license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-async-channel.workspace = true
+async-channel = { workspace = true, optional = true }
 async-trait.workspace = true
 chrono.workspace = true
 cloud_object_models.workspace = true
@@ -17,7 +17,9 @@ mockall = { workspace = true, optional = true }
 warp_graphql.workspace = true
 
 [features]
-test-util = ["dep:mockall", "cloud_object_models/test-util", "cloud_objects/test-util"]
+default = ["updates"]
+updates = ["dep:async-channel"]
+test-util = ["updates", "dep:mockall", "cloud_object_models/test-util", "cloud_objects/test-util"]
 
 [dev-dependencies]
 mockall.workspace = true

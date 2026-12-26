@@ -20,6 +20,7 @@ use crate::ai::execution_profiles::{
 };
 #[cfg(native_mcp)]
 use crate::ai::mcp::TemplatableMCPServerManager;
+#[cfg(any(test, feature = "agent_edits"))]
 use crate::ai::mcp::mcp_provider_from_file_path;
 use crate::settings::{
     AISettings, AgentModeCodingPermissionsType, AgentModeCommandExecutionPredicate,
@@ -97,11 +98,13 @@ impl FileReadPermission {
 
 /// Whether or not a file can be auto-written, along with a detailed reason.
 #[derive(Copy, Clone, Debug, Deserialize, Serialize)]
+#[cfg(any(test, feature = "agent_edits"))]
 pub enum FileWritePermission {
     Allowed(FileWritePermissionAllowedReason),
     Denied(FileWritePermissionDeniedReason),
 }
 
+#[cfg(any(test, feature = "agent_edits"))]
 impl FileWritePermission {
     pub fn is_allowed(&self) -> bool {
         matches!(self, Self::Allowed(..))
@@ -110,6 +113,7 @@ impl FileWritePermission {
 
 /// Why a file can be written automatically.
 #[derive(Copy, Clone, Debug, Deserialize, Serialize)]
+#[cfg(any(test, feature = "agent_edits"))]
 pub enum FileWritePermissionAllowedReason {
     Dispatched,
     AgentDecided,
@@ -119,6 +123,7 @@ pub enum FileWritePermissionAllowedReason {
 
 /// Why a file can't be written automatically.
 #[derive(Copy, Clone, Debug, Deserialize, Serialize)]
+#[cfg(any(test, feature = "agent_edits"))]
 pub enum FileWritePermissionDeniedReason {
     AutonomyForceDisabled,
     AlwaysAskEnabled,
@@ -186,6 +191,7 @@ impl BlocklistAIPermissions {
         }
     }
 
+    #[cfg(any(test, feature = "agent_edits"))]
     pub fn get_apply_code_diffs_setting_for_profile(
         &self,
         profile_id: &ExecutionProfileId,
@@ -207,6 +213,7 @@ impl BlocklistAIPermissions {
 
     /// Returns what the current setting is for applying code diffs,
     /// based on the workspace setting and the active profile.
+    #[cfg(any(test, feature = "agent_edits"))]
     pub fn get_apply_code_diffs_setting(
         &self,
         terminal_view_id: Option<EntityId>,
@@ -706,6 +713,7 @@ impl BlocklistAIPermissions {
     }
 
     /// Returns whether or not Agent Mode can automatically write to files.
+    #[cfg(any(test, feature = "agent_edits"))]
     pub fn can_write_files(
         &self,
         conversation_id: &AIConversationId,
@@ -825,6 +833,7 @@ impl BlocklistAIPermissions {
     }
 
     // Helper function to evaluate the active profile + workspace settings.
+    #[cfg(any(test, feature = "agent_edits"))]
     fn determine_write_permissions_from_active_profile(
         &self,
         terminal_view_id: Option<EntityId>,
@@ -1075,6 +1084,7 @@ fn command_for_execution_predicates(command: &str, escape_char: EscapeChar) -> S
 /// Returns `Some(Denied(ProtectedPath))` if any of the given paths are system-protected
 /// and must never be auto-written regardless of user autonomy settings.
 /// Returns `None` if no paths are protected.
+#[cfg(any(test, feature = "agent_edits"))]
 fn check_protected_write_paths(paths: &[PathBuf]) -> Option<FileWritePermission> {
     // MCP config files are always protected from auto-write to prevent security risks
     // from injecting arbitrary context into the agent.

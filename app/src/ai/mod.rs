@@ -12,6 +12,7 @@ pub mod ambient_agents;
 pub(crate) mod artifact_download;
 pub mod artifacts;
 pub(crate) mod attachment_utils;
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 pub mod auth_secret_types;
 #[cfg(all(feature = "agent_mode", not(target_family = "wasm")))]
 pub mod aws_credentials;
@@ -36,7 +37,7 @@ pub(crate) mod llms;
 pub(crate) mod metadata_project_rules;
 pub(crate) mod orchestration;
 pub(crate) mod persisted_workspace;
-#[cfg(all(not(target_family = "wasm"), feature = "local_fs"))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "agent_skills")))]
 pub(crate) mod remote_agent_context;
 pub(crate) mod remote_context_files;
 pub mod request_usage_model;

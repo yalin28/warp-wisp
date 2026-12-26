@@ -11,8 +11,11 @@ use warp_core::execution_mode::AppExecutionMode;
 use warp_core::settings::ChangeEventReason;
 use warp_core::user_preferences::GetUserPreferences;
 use warp_errors::report_if_error;
+#[cfg(any(test, feature = "cloud_sync"))]
+use warpui::ModelHandle;
+#[cfg(any(test, feature = "cloud_sync"))]
 use warpui::r#async::Timer;
-use warpui::{Entity, ModelContext, ModelHandle, SingletonEntity};
+use warpui::{Entity, ModelContext, SingletonEntity};
 use warpui_extras::user_preferences::toml_backed::TomlBackedUserPreferences;
 
 use super::PrivacySettings;
@@ -20,14 +23,24 @@ use super::ai::ExecutionProfiles;
 use super::cloud_preferences::{CloudPreferencesSettings, CloudPreferencesSettingsChangedEvent};
 use super::manager::SettingsEvent;
 use crate::auth::auth_state::AuthState;
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::CloudObjectEventEntrypoint;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::cloud_object::model::generic_string_model::GenericStringObjectId;
 use crate::cloud_object::model::persistence::CloudModel;
-use crate::cloud_object::{CloudObjectEventEntrypoint, GenericStringObjectFormat, JsonObjectType};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::{GenericStringObjectFormat, JsonObjectType};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::drive::CloudObjectTypeAndId;
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::cloud_objects::update_manager::InitiatedBy;
 use crate::server::cloud_objects::update_manager::{
-    GenericStringObjectInput, InitiatedBy, UpdateManager, UpdateManagerEvent,
+    GenericStringObjectInput, UpdateManager, UpdateManagerEvent,
 };
-use crate::server::ids::{ClientId, SyncId};
+use crate::server::ids::ClientId;
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::ids::SyncId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::{SyncQueue, SyncQueueEvent};
 use crate::settings::cloud_preferences::{
     CloudPreference, CloudPreferenceModel, Platform, Preference,
@@ -185,6 +198,7 @@ const PREFERENCES_DEBOUNCE_PERIOD: Duration = Duration::from_millis(500);
 impl CloudPreferencesSyncer {
     // Retry preferences every five minutes until they are successfully synced.
     // Only enabled for users in the warp drive preferences experiment.
+    #[cfg(any(test, feature = "cloud_sync"))]
     const RETRY_POLL: Duration = Duration::from_secs(60 * 5);
 
     #[cfg(test)]
@@ -214,6 +228,7 @@ impl CloudPreferencesSyncer {
         );
         me.force_local_wins_on_startup = force_local_wins_on_startup;
         // Only poll to retry failed cloud syncs when cloud sync is active.
+        #[cfg(any(test, feature = "cloud_sync"))]
         if sync_enabled {
             me.retry_failed_settings(ctx);
         }
@@ -275,6 +290,7 @@ impl CloudPreferencesSyncer {
         // local changes — if the upload fails (e.g. offline), the hash
         // stays stale and the next startup will correctly detect
         // divergence.
+        #[cfg(any(test, feature = "cloud_sync"))]
         ctx.subscribe_to_model(&SyncQueue::handle(ctx), Self::handle_sync_queue_event);
         ctx.subscribe_to_model(
             &CloudPreferencesSettings::handle(ctx),
@@ -319,6 +335,7 @@ impl CloudPreferencesSyncer {
     /// Handles SyncQueue success events by updating the stored
     /// settings file hash when a cloud preference is successfully
     /// created or updated on the server.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn handle_sync_queue_event(
         &mut self,
         _: ModelHandle<SyncQueue>,
@@ -382,6 +399,7 @@ impl CloudPreferencesSyncer {
 
     /// This method recursively calls itself after a delay. Call it once and only once to start the
     /// loop. It ensures failed preferences are retried until they are successfully synced.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn retry_failed_settings(&mut self, ctx: &mut ModelContext<Self>) {
         ctx.spawn(
             async {
@@ -504,6 +522,7 @@ impl CloudPreferencesSyncer {
     }
 
     /// Fixes https://linear.app/warpdotdev/issue/CLD-2629/duplicate-prefs-for-users
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn ensure_no_duplicate_cloud_prefs(&mut self, ctx: &mut ModelContext<Self>) {
         log::info!("Ensuring no duplicate cloud prefs");
         let ids_to_delete = CloudModel::handle(ctx).update(ctx, |cloud_model, ctx| {
@@ -584,6 +603,7 @@ impl CloudPreferencesSyncer {
         force_cloud_to_match_local: ForceCloudToMatchLocal,
         ctx: &mut ModelContext<Self>,
     ) {
+        #[cfg(any(test, feature = "cloud_sync"))]
         self.ensure_no_duplicate_cloud_prefs(ctx);
 
         // First-load override: if the startup hash check detected
@@ -849,6 +869,7 @@ impl CloudPreferencesSyncer {
                         id: self.client_id_provider.next_client_id(),
                         model: CloudPreferenceModel::new(new_pref),
                         initial_folder_id: None,
+                        #[cfg(any(test, feature = "cloud_sync"))]
                         entrypoint: CloudObjectEventEntrypoint::Unknown,
                     }),
                     Err(e) => {

@@ -2,11 +2,14 @@ pub use cloud_object_models::{CloudPreference, CloudPreferenceModel, Platform, P
 use settings::macros::define_settings_group;
 use settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
 
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::Revision;
 use crate::cloud_object::model::generic_string_model::StringModel;
 use crate::cloud_object::model::json_model::JsonModel;
 use crate::cloud_object::{
-    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, Revision, UniquePer,
+    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, UniquePer,
 };
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::QueueItem;
 define_settings_group!(CloudPreferencesSettings, settings: [
    settings_sync_enabled: IsSettingsSyncEnabled {
@@ -52,6 +55,7 @@ impl StringModel for Preference {
         self.model_type_name().to_owned()
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,

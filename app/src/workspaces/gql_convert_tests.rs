@@ -1,4 +1,25 @@
+use warp_graphql::queries::get_feature_model_choices::LlmProvider as GqlProvider;
+
 use super::*;
+use crate::ai::llms::LLMProvider;
+
+#[test]
+fn workspace_keys_and_model_choices_share_provider_mapping() {
+    for (provider, expected) in [
+        (GqlProvider::Openai, LLMProvider::OpenAI),
+        (GqlProvider::Anthropic, LLMProvider::Anthropic),
+        (GqlProvider::Google, LLMProvider::Google),
+        (GqlProvider::Xai, LLMProvider::Xai),
+        (GqlProvider::Unknown, LLMProvider::Unknown),
+    ] {
+        let key = ByoFirstPartyKey::from(GqlByoFirstPartyKey {
+            provider,
+            credential_uid: "test-credential".into(),
+        });
+        assert_eq!(key.provider, expected);
+        assert_eq!(key.credential_uid, "test-credential");
+    }
+}
 
 fn team(name: &str, member_uids: &[&str]) -> Team {
     Team::from_local_cache(

@@ -611,6 +611,7 @@ pub enum WorkspaceAction {
     },
     /// Open the workspace modal for creating a new managed auth secret.
     /// Dispatched by orchestration card pickers' "New API key…" item.
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     OpenCreateAuthSecretModal {
         harness: warp_cli::agent::Harness,
     },
@@ -1098,8 +1099,9 @@ impl WorkspaceAction {
             | FixSettingsWithOz { .. }
             | OpenLocalToCloudHandoffPane { .. }
             | AutoHandoffActiveAgentToCloud { .. }
-            | OpenCreateAuthSecretModal { .. }
             | OpenNetworkLogPane => false,
+            #[cfg(any(test, feature = "warp_managed_secrets"))]
+            OpenCreateAuthSecretModal { .. } => false,
             #[cfg(debug_assertions)]
             OpenBuildPlanMigrationModal
             | ResetBuildPlanMigrationModalState

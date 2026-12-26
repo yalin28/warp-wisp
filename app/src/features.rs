@@ -523,6 +523,7 @@ fn apply_channel_defaults(flags: &mut HashSet<FeatureFlag>, release_bundle: bool
     if flags.contains(&FeatureFlag::WarpLite) {
         flags.remove(&FeatureFlag::GithubPrPromptChip);
         flags.remove(&FeatureFlag::SshRemoteServer);
+        flags.remove(&FeatureFlag::WarpControlCli);
     }
 }
 

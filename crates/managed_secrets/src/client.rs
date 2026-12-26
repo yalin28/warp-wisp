@@ -8,6 +8,8 @@ use vec1::Vec1;
 use warp_graphql::managed_secrets::{ManagedSecret, ManagedSecretConfig, ManagedSecretType};
 pub use warp_graphql::queries::task_secrets::ManagedSecretValue;
 
+pub use crate::SecretOwner;
+
 /// An OIDC identity token issued for a task workload.
 #[derive(Debug, Clone)]
 pub struct TaskIdentityToken {
@@ -37,12 +39,6 @@ pub struct ManagedSecretConfigs {
     pub user_secrets: Option<ManagedSecretConfig>,
     /// Configuration for all team secret stores that the user can access.
     pub team_secrets: HashMap<String, ManagedSecretConfig>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum SecretOwner {
-    CurrentUser,
-    Team { team_uid: String },
 }
 
 #[cfg_attr(not(target_family = "wasm"), async_trait)]

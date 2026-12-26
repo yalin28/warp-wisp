@@ -4,27 +4,37 @@ pub mod manager;
 mod styles;
 pub mod telemetry;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 use anyhow::Result;
 use async_trait::async_trait;
 pub use cloud_object_models::{CloudNotebook, CloudNotebookModel, NotebookId, SerializedNotebook};
+use cloud_objects::cloud_object::SerializedModel;
 use serde::{Deserialize, Serialize};
 use warpui::AppContext;
 
 use crate::appearance::Appearance;
+use crate::cloud_object::{CloudModelType, CloudObjectUpsertParams, ObjectType, Owner};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::cloud_object::{
-    CloudModelType, CloudObjectEventEntrypoint, CloudObjectUpsertParams, CreateCloudObjectResult,
-    CreateObjectRequest, GenericServerObject, ObjectType, Owner, Revision, UpdateCloudObjectResult,
+    CloudObjectEventEntrypoint, CreateCloudObjectResult, CreateObjectRequest, GenericServerObject,
+    Revision, UpdateCloudObjectResult,
 };
 use crate::drive::CloudObjectTypeAndId;
 use crate::drive::items::WarpDriveItem;
 use crate::drive::items::notebook::WarpDriveNotebook;
 use crate::persistence::ModelEvent;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::cloud_objects::update_manager::InitiatedBy;
-use crate::server::ids::{ServerId, SyncId};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::ids::ServerId;
+use crate::server::ids::SyncId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::server_api::object::ObjectClient;
-use crate::server::sync_queue::{QueueItem, SerializedModel};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::sync_queue::QueueItem;
 
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
@@ -66,6 +76,7 @@ impl CloudModelType for CloudNotebookModel {
         ModelEvent::UpsertNotebooks(objects.into_iter().map(CloudNotebook::from).collect())
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn create_object_queue_item(
         &self,
         notebook: &CloudNotebook,
@@ -93,6 +104,7 @@ impl CloudModelType for CloudNotebookModel {
         None
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,
@@ -121,6 +133,7 @@ impl CloudModelType for CloudNotebookModel {
         SerializedModel::new(json)
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     async fn send_create_request(
         object_client: Arc<dyn ObjectClient>,
         request: CreateObjectRequest,
@@ -128,6 +141,7 @@ impl CloudModelType for CloudNotebookModel {
         object_client.create_notebook(request).await
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     async fn send_update_request(
         &self,
         object_client: Arc<dyn ObjectClient>,

@@ -1,8 +1,10 @@
 use std::any::Any;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
+#[cfg(any(test, feature = "cloud_sync"))]
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 use anyhow::Result;
 use async_trait::async_trait;
 use derivative::Derivative;
@@ -27,10 +29,13 @@ use crate::channel::ChannelState;
 use crate::drive::items::WarpDriveItem;
 use crate::drive::{CloudObjectTypeAndId, OpenWarpDriveObjectArgs, OpenWarpDriveObjectSettings};
 use crate::persistence::ModelEvent;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::cloud_objects::update_manager::InitiatedBy;
 use crate::server::ids::{HashableId, HashedSqliteId, ObjectUid, ServerId, SyncId, ToServerId};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::server_api::object::ObjectClient;
-use crate::server::sync_queue::{QueueItem, SerializedModel};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::sync_queue::QueueItem;
 use crate::util::time_format::format_approx_duration_from_now_utc;
 use crate::workflows::{CloudWorkflow, WorkflowSource};
 use crate::workspaces::user_profiles::UserProfiles;
@@ -138,6 +143,7 @@ pub trait CloudObject: Debug {
     /// Returns an optional sync queue item of this object that would allow it to
     /// created properly on the server. Returns None if it's already been created
     /// server-side.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn create_object_queue_item(
         &self,
         entrypoint: CloudObjectEventEntrypoint,
@@ -147,6 +153,7 @@ pub trait CloudObject: Debug {
     /// Returns a sync queue item of this object that would allow it to be updated
     /// properly on the server.  Takes an optional revision_ts to set as the revision
     /// in the sync queue item.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(&self, revision_ts: Option<Revision>) -> QueueItem;
 
     /// Returns whether this model type should render as a warp drive item.
@@ -476,6 +483,7 @@ pub trait CloudModelType: Debug + Clone + Send + Sync {
         Self: Sized;
 
     /// Returns the sync queue item for creating this model on the server.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn create_object_queue_item(
         &self,
         object: &Self::CloudObjectType,
@@ -485,6 +493,7 @@ pub trait CloudModelType: Debug + Clone + Send + Sync {
 
     /// Returns the sync queue item for updating this model on the server.
     /// Takes an optional revision timestamp to set in the queue item.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,
@@ -495,12 +504,14 @@ pub trait CloudModelType: Debug + Clone + Send + Sync {
     fn serialized(&self) -> SerializedModel;
 
     /// Sends a request to the server to create this model.
+    #[cfg(any(test, feature = "cloud_sync"))]
     async fn send_create_request(
         object_client: Arc<dyn ObjectClient>,
         request: CreateObjectRequest,
     ) -> Result<CreateCloudObjectResult>;
 
     /// Sends a request to the server to update this model.
+    #[cfg(any(test, feature = "cloud_sync"))]
     async fn send_update_request(
         &self,
         object_client: Arc<dyn ObjectClient>,
@@ -762,6 +773,7 @@ where
         }
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn create_object_queue_item(
         &self,
         entrypoint: CloudObjectEventEntrypoint,
@@ -771,6 +783,7 @@ where
             .create_object_queue_item(self, entrypoint, initiated_by)
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(&self, revision_ts: Option<Revision>) -> QueueItem {
         self.model().update_object_queue_item(revision_ts, self)
     }
@@ -923,15 +936,17 @@ impl CloudObjectMetadataExt for CloudObjectMetadata {
     }
 }
 
+#[cfg(any(test, feature = "cloud_sync"))]
 pub use cloud_object_client::{
     ObjectDeleteResult, ObjectMetadataUpdateResult, ObjectPermissionsUpdateData,
 };
+#[cfg(any(test, feature = "cloud_sync"))]
 pub use cloud_object_models::{
     ServerAIExecutionProfile, ServerAIFact, ServerAmbientAgentEnvironment, ServerCloudAgentConfig,
-    ServerCloudObject, ServerEnvVarCollection, ServerFolder, ServerMCPServer, ServerNotebook,
-    ServerPreference, ServerScheduledAmbientAgent, ServerTemplatableMCPServer, ServerWorkflow,
-    ServerWorkflowEnum, TryFromGql,
+    ServerEnvVarCollection, ServerMCPServer, ServerPreference, ServerScheduledAmbientAgent,
+    ServerTemplatableMCPServer, ServerWorkflowEnum, TryFromGql,
 };
+pub use cloud_object_models::{ServerCloudObject, ServerFolder, ServerNotebook, ServerWorkflow};
 use warp_errors::report_error;
 
 #[derive(Default, Clone, Copy, Debug, Eq, Derivative)]

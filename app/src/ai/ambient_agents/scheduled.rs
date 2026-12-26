@@ -1,20 +1,23 @@
 use std::collections::HashMap;
 
-pub use cloud_object_models::{
-    CloudScheduledAmbientAgent, CloudScheduledAmbientAgentModel, ScheduledAmbientAgent,
-};
+#[cfg(any(test, feature = "cloud_sync"))]
+pub use cloud_object_models::CloudScheduledAmbientAgentModel;
+pub use cloud_object_models::{CloudScheduledAmbientAgent, ScheduledAmbientAgent};
 use futures::channel::oneshot;
 use warpui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::Revision;
 use crate::cloud_object::model::generic_string_model::StringModel;
 use crate::cloud_object::model::json_model::JsonModel;
 use crate::cloud_object::{
-    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, Revision,
+    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType,
 };
 use crate::server::cloud_objects::update_manager::{
     ObjectOperation, OperationSuccessType, UpdateManager, UpdateManagerEvent,
 };
 use crate::server::ids::SyncId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::QueueItem;
 
 impl StringModel for ScheduledAmbientAgent {
@@ -36,6 +39,7 @@ impl StringModel for ScheduledAmbientAgent {
         self.name.clone()
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,

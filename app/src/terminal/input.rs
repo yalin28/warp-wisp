@@ -58,6 +58,7 @@ use settings::{Setting as _, ToggleableSetting};
 use string_offset::{ByteOffset, CharOffset};
 use vec1::Vec1;
 use vim::vim::{VimHandler, VimMode};
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 use warp_cli::agent::Harness;
 use warp_completer::completer::{
     self, CompleterOptions, CompletionContext, CompletionsFallbackStrategy, Description,
@@ -182,6 +183,7 @@ use crate::ai::blocklist::{
     QueuedQueryId, QueuedQueryModel, QueuedQueryOrigin, SlashCommandRequest, ai_brand_color,
     ai_indicator_height, render_ai_agent_mode_icon, render_ai_follow_up_icon,
 };
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 use crate::ai::cloud_agent_settings::CloudAgentSettings;
 use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
 use crate::ai::connected_self_hosted_workers::{
@@ -307,8 +309,11 @@ use crate::terminal::prompt_suggestion_bindings::{
     is_accept_prompt_suggestion_bound_to_ctrl_enter,
 };
 use crate::terminal::universal_developer_input::AtContextMenuDisabledReason;
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 use crate::terminal::view::ambient_agent::{
     AuthSecretFtuxView, AuthSecretFtuxViewEvent, AuthSecretSelector, AuthSecretSelectorEvent,
+};
+use crate::terminal::view::ambient_agent::{
     HarnessSelector, HarnessSelectorEvent, HostSelector, HostSelectorEvent, NakedHeaderButtonTheme,
 };
 use crate::terminal::view::inline_banner::{PromptSuggestionsEvent, PromptSuggestionsView};
@@ -1097,6 +1102,7 @@ pub enum Event {
     OpenAutoReloadModal {
         purchased_credits: i32,
     },
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     AuthSecretDeleteConfirmationDialogToggled {
         is_open: bool,
     },
@@ -1743,7 +1749,9 @@ struct AmbientAgentViewState {
     #[allow(dead_code)]
     harness_selector: ViewHandle<HarnessSelector>,
     host_selector: Option<ViewHandle<HostSelector>>,
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     auth_secret_selector: Option<ViewHandle<AuthSecretSelector>>,
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     auth_secret_ftux_view: Option<ViewHandle<AuthSecretFtuxView>>,
 }
 
@@ -2363,6 +2371,7 @@ impl Input {
     /// Builds the cloud-mode auth-secret selector and its FTUX view for an ambient agent view
     /// model. Composer-only. Shared by [`Self::attach_ambient_agent_view_model`], which is the
     /// single wiring point for both the eager (`Input::new`) and lazy (`SessionJoined`) paths.
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     fn build_auth_secret_selector(
         view_model: ModelHandle<AmbientAgentViewModel>,
         menu_positioning_provider: Arc<dyn MenuPositioningProvider>,
@@ -2527,8 +2536,7 @@ impl Input {
         // The host / auth-secret / FTUX selectors are composer-only: a viewer of an existing run
         // does not compose a new run, so they stay `None` for a shared-session viewer.
         let is_cloud_mode_composer = self.model.lock().is_dummy_cloud_mode_session();
-        let (host_selector, auth_secret_selector, auth_secret_ftux_view) = if is_cloud_mode_composer
-            && FeatureFlag::CloudModeInputV2.is_enabled()
+        let host_selector = if is_cloud_mode_composer && FeatureFlag::CloudModeInputV2.is_enabled()
         {
             let host_selector = Self::build_host_selector(
                 view_model.clone(),
@@ -2545,24 +2553,28 @@ impl Input {
                     }
                 },
             );
-            let (auth_secret_selector, auth_secret_ftux_view) = Self::build_auth_secret_selector(
-                view_model.clone(),
-                self.menu_positioning_provider.clone(),
-                ctx,
-            );
-            (
-                Some(host_selector),
-                Some(auth_secret_selector),
-                Some(auth_secret_ftux_view),
-            )
+            Some(host_selector)
         } else {
-            (None, None, None)
+            None
         };
+        #[cfg(any(test, feature = "warp_managed_secrets"))]
+        let (auth_secret_selector, auth_secret_ftux_view) = host_selector
+            .as_ref()
+            .map(|_| {
+                Self::build_auth_secret_selector(
+                    view_model.clone(),
+                    self.menu_positioning_provider.clone(),
+                    ctx,
+                )
+            })
+            .unzip();
         self.ambient_agent_view_state = Some(AmbientAgentViewState {
             view_model,
             harness_selector,
             host_selector,
+            #[cfg(any(test, feature = "warp_managed_secrets"))]
             auth_secret_selector,
+            #[cfg(any(test, feature = "warp_managed_secrets"))]
             auth_secret_ftux_view,
         });
         ctx.notify();
@@ -4195,12 +4207,14 @@ impl Input {
             .and_then(|state| state.host_selector.as_ref())
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     fn auth_secret_selector(&self) -> Option<&ViewHandle<AuthSecretSelector>> {
         self.ambient_agent_view_state
             .as_ref()
             .and_then(|state| state.auth_secret_selector.as_ref())
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub(super) fn auth_secret_delete_confirmation_dialog_element(
         &self,
         ctx: &AppContext,
@@ -4209,6 +4223,7 @@ impl Input {
             .map(|selector| selector.as_ref(ctx).delete_confirmation_dialog_element())
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub(super) fn auth_secret_ftux_view(&self) -> Option<&ViewHandle<AuthSecretFtuxView>> {
         self.ambient_agent_view_state
             .as_ref()
@@ -8690,6 +8705,7 @@ impl Input {
     }
 
     pub fn focus_input_box(&self, ctx: &mut ViewContext<Self>) {
+        #[cfg(any(test, feature = "warp_managed_secrets"))]
         if self.should_show_auth_secret_ftux(ctx)
             && let Some(ftux_view) = self.auth_secret_ftux_view().cloned()
         {
@@ -8768,6 +8784,7 @@ impl Input {
     }
 
     fn editor_up(&mut self, ctx: &mut ViewContext<Self>) {
+        #[cfg(any(test, feature = "warp_managed_secrets"))]
         if self.should_show_auth_secret_ftux(ctx) {
             if let Some(ftux_view) = self.auth_secret_ftux_view().cloned() {
                 ftux_view.update(ctx, |view, ctx| {
@@ -8777,6 +8794,7 @@ impl Input {
             return;
         }
 
+        #[cfg(any(test, feature = "warp_managed_secrets"))]
         if let Some(selector) = self.auth_secret_selector()
             && selector.as_ref(ctx).is_menu_open()
         {

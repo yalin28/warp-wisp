@@ -1,23 +1,33 @@
+#[cfg(any(test, feature = "cloud_sync"))]
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 use anyhow::Result;
 use async_trait::async_trait;
 pub use cloud_object_models::{CloudFolder, CloudFolderModel};
+use cloud_objects::cloud_object::SerializedModel;
 pub use cloud_objects::ids::FolderId;
 
 use super::CloudObjectTypeAndId;
 use super::items::WarpDriveItem;
 use super::items::folder::WarpDriveFolder;
 use crate::appearance::Appearance;
+use crate::cloud_object::{CloudModelType, CloudObjectUpsertParams, ObjectType, Space};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::cloud_object::{
-    CloudModelType, CloudObjectEventEntrypoint, CloudObjectUpsertParams, CreateCloudObjectResult,
-    CreateObjectRequest, GenericServerObject, ObjectType, Revision, Space, UpdateCloudObjectResult,
+    CloudObjectEventEntrypoint, CreateCloudObjectResult, CreateObjectRequest, GenericServerObject,
+    Revision, UpdateCloudObjectResult,
 };
 use crate::persistence::ModelEvent;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::cloud_objects::update_manager::InitiatedBy;
-use crate::server::ids::{ServerId, SyncId};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::ids::ServerId;
+use crate::server::ids::SyncId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::server_api::object::ObjectClient;
-use crate::server::sync_queue::{QueueItem, SerializedModel};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::sync_queue::QueueItem;
 
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
@@ -51,6 +61,7 @@ impl CloudModelType for CloudFolderModel {
         ModelEvent::UpsertFolders(objects.into_iter().map(CloudFolder::from).collect())
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn create_object_queue_item(
         &self,
         folder: &CloudFolder,
@@ -72,6 +83,7 @@ impl CloudModelType for CloudFolderModel {
         None
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         _revision_ts: Option<Revision>,
@@ -100,6 +112,7 @@ impl CloudModelType for CloudFolderModel {
         true
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     async fn send_create_request(
         object_client: Arc<dyn ObjectClient>,
         request: CreateObjectRequest,
@@ -107,6 +120,7 @@ impl CloudModelType for CloudFolderModel {
         object_client.create_folder(request).await
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     async fn send_update_request(
         &self,
         object_client: Arc<dyn ObjectClient>,

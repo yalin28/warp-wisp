@@ -47,8 +47,8 @@ use super::proto::{
     GitCommitChainSuccess, GitCreatePrRequest, GitCreatePrResponse,
     GitGetCommittedBranchFilesRequest, GitGetCommittedBranchFilesResponse,
     GitGetCommittedBranchFilesSuccess, GitHubPrInfoPush, GitHubRepositoryInfoPush, GitOpDelta,
-    GitOpError, GitPushRequest, GitPushResponse, GitStatusPush, HomeSkillMetadata, IndexCodebase,
-    Initialize, InitializeResponse, MissingFragmentMetadata, NavigatedToDirectory,
+    GitOpError, GitPushRequest, GitPushResponse, GitStatusPush, IndexCodebase, Initialize,
+    InitializeResponse, MissingFragmentMetadata, NavigatedToDirectory,
     NavigatedToDirectoryResponse, OpenBuffer, OpenBufferResponse, ReadFileContextResponse,
     RemoteAgentContextSnapshot, RemoteContextFileProto, RemoteSkillProto, ResolveConflict,
     ResolveConflictResponse, ResolveConflictSuccess, ResyncCodebase, RipgrepSearchRequest,
@@ -59,8 +59,8 @@ use super::proto::{
     delete_file_response, discard_files_response, get_diff_state_response,
     get_fragment_metadata_from_hash_response, git_commit_chain_response, git_create_pr_response,
     git_get_committed_branch_files_response, git_push_response, host_scoped_request, notification,
-    remote_skill_proto, resolve_conflict_response, run_command_response, save_buffer_response,
-    server_message, session_scoped_request, write_file_response,
+    resolve_conflict_response, run_command_response, save_buffer_response, server_message,
+    session_scoped_request, write_file_response,
 };
 use super::server_buffer_tracker::{PendingBufferRequestKind, ServerBufferTracker};
 use super::{diff_state_proto, ripgrep_search};
@@ -82,9 +82,12 @@ const MAX_BRANCH_COUNT_CAP: usize = 500;
 
 /// Unique identifier for a connected proxy session in daemon mode.
 pub type ConnectionId = uuid::Uuid;
+#[cfg(any(test, feature = "agent_skills"))]
+use super::proto::{HomeSkillMetadata, remote_skill_proto};
 use super::protocol::RequestId;
 use crate::ai::agent::FileLocations;
 use crate::ai::blocklist::{ReadFileContextResult, read_local_file_context};
+#[cfg(any(test, feature = "agent_skills"))]
 use crate::ai::skills::{
     BundledSkill, SkillManager, SkillManagerEvent, bundled_skill_snapshot_protos,
 };
@@ -104,6 +107,7 @@ use crate::util::git;
 /// whose macOS behavior resolves resources inside an app bundle. The global
 /// location is version-independent: the last install wins, and slight skew
 /// against this daemon's version is accepted.
+#[cfg(any(test, feature = "agent_skills"))]
 fn daemon_bundled_resources_dir() -> Option<PathBuf> {
     let dir = remote_server::setup::remote_server_bundled_resources_dir();
     let suffix = dir.strip_prefix("~/")?;
@@ -119,6 +123,7 @@ fn remote_agent_context_snapshot(
         .map(|path| path.to_string_lossy().into_owned())
         .unwrap_or_default();
     let mut skills = bundled_skills.to_vec();
+    #[cfg(any(test, feature = "agent_skills"))]
     skills.extend(
         SkillManager::as_ref(ctx)
             .home_skills()
@@ -680,6 +685,7 @@ impl ServerModel {
                 }
             });
         }
+        #[cfg(any(test, feature = "agent_skills"))]
         {
             let skill_manager = SkillManager::handle(ctx);
             ctx.subscribe_to_model(&skill_manager, |me, _, event, ctx| match event {
@@ -718,6 +724,7 @@ impl ServerModel {
         // the flag controls exposure on the client (catalog storage and
         // skill selection), where the connecting user's flag state actually
         // lives — a headless daemon only sees its own channel defaults.
+        #[cfg(any(test, feature = "agent_skills"))]
         if let Some(resources_dir) = daemon_bundled_resources_dir() {
             ctx.spawn(
                 BundledSkill::detect_in_resources_dir(resources_dir),

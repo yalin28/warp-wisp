@@ -1,16 +1,20 @@
+#[cfg(any(test, feature = "cloud_sync"))]
+pub use cloud_object_models::CloudTemplatableMCPServerModel;
 pub use cloud_object_models::{
-    CloudTemplatableMCPServer, CloudTemplatableMCPServerModel, GalleryData, JsonTemplate,
-    TemplatableMCPServer, TemplateVariable,
+    CloudTemplatableMCPServer, GalleryData, JsonTemplate, TemplatableMCPServer, TemplateVariable,
 };
 use warp_core::ui::appearance::Appearance;
 
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::Revision;
 use crate::cloud_object::model::generic_string_model::StringModel;
 use crate::cloud_object::model::json_model::JsonModel;
 use crate::cloud_object::{
-    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, Revision, UniquePer,
+    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, UniquePer,
 };
 use crate::drive::items::WarpDriveItem;
 use crate::server::ids::SyncId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::QueueItem;
 
 const UNIQUENESS_KEY_PREFIX: &str = "templatable_mcp_server";
@@ -49,6 +53,7 @@ impl StringModel for TemplatableMCPServer {
         self.name.clone()
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,

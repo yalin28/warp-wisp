@@ -3,7 +3,9 @@ pub mod auth;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod download;
 pub mod harness_support;
+#[cfg(feature = "warp_managed_secrets")]
 pub mod managed_secrets;
+#[cfg(any(test, feature = "cloud_sync"))]
 pub mod object;
 pub(crate) mod presigned_upload;
 pub mod team;
@@ -22,6 +24,7 @@ use anyhow::{Context, Result, anyhow};
 use auth::AuthClient;
 use chrono::{DateTime, FixedOffset};
 use instant::Instant;
+#[cfg(any(test, feature = "cloud_sync"))]
 use object::ObjectClient;
 use parking_lot::Mutex;
 use reqwest::StatusCode;
@@ -32,6 +35,7 @@ use tui_onboarding::TuiOnboardingClient;
 use warp_core::context_flag::ContextFlag;
 use warp_core::telemetry::TelemetryEvent;
 use warp_errors::{AnyhowErrorExt, ErrorExt, register_error, report_error};
+#[cfg(feature = "warp_managed_secrets")]
 use warp_managed_secrets::client::ManagedSecretsClient;
 use warp_server_client::HttpStatusError;
 use warp_server_client::auth::{AuthClientImpl, AuthEvent, EXPERIMENT_ID_HEADER};
@@ -1067,10 +1071,12 @@ impl ServerApiProvider {
         self.server_api.clone()
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn get_cloud_objects_client(&self) -> Arc<dyn ObjectClient> {
         self.server_api.clone()
     }
 
+    #[cfg(feature = "warp_managed_secrets")]
     pub fn get_managed_secrets_client(&self) -> Arc<dyn ManagedSecretsClient> {
         self.server_api.clone()
     }

@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::parse_skill::{ParsedSkill, parse_skill};
 use super::skill_provider::SkillScope;
+use super::{ParsedSkill, parse_skill};
 
 /// The environment variable that specifies extra skill directories to index at
 /// personal (home) precedence. Value is a comma-separated list of paths; each

@@ -111,7 +111,9 @@ use crate::ai::llms::{
 use crate::ai::request_usage_model::RequestLimitInfo;
 use crate::ai::{AICreditAvailability, RequestUsageInfo};
 use crate::persistence::model::ConversationUsageMetadata;
-use crate::server::graphql::{get_request_context, get_user_facing_error_message};
+use crate::server::graphql::{
+    get_request_context, get_user_facing_error_message, llm_provider_from_gql,
+};
 use crate::terminal::model::block::SerializedBlock;
 #[cfg(not(feature = "agent_mode_evals"))]
 use crate::{
@@ -1785,7 +1787,7 @@ impl From<warp_graphql::queries::get_feature_model_choices::LlmInfo> for LLMInfo
             disable_reason: value.disable_reason.map(DisableReason::from),
             vision_supported: value.vision_supported,
             spec: value.spec.map(Into::into),
-            provider: value.provider.into(),
+            provider: llm_provider_from_gql(value.provider),
             host_configs,
             discount_percentage: value.pricing.discount_percentage.map(|v| v as f32),
             context_window: LLMContextWindow {
@@ -1824,7 +1826,7 @@ impl From<warp_graphql::workspace::LlmInfo> for LLMInfo {
             disable_reason: value.disable_reason.map(DisableReason::from),
             vision_supported: value.vision_supported,
             spec: value.spec.map(Into::into),
-            provider: value.provider.into(),
+            provider: llm_provider_from_gql(value.provider),
             host_configs,
             discount_percentage: value.pricing.discount_percentage.map(|v| v as f32),
             context_window: LLMContextWindow {

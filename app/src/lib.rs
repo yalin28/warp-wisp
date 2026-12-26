@@ -38,7 +38,7 @@ mod gpu_state;
 mod input_classifier;
 mod interval_timer;
 mod linear;
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "local_fs", feature = "local_control"))]
 mod local_control;
 mod localization;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -98,6 +98,7 @@ mod warp_managed_paths_watcher;
 #[cfg(target_family = "wasm")]
 mod wasm_nux_dialog;
 mod window_settings;
+#[cfg(any(test, feature = "cloud_sync"))]
 mod word_block_editor;
 mod workspaces;
 
@@ -249,7 +250,9 @@ use crate::ai::skills::SkillManager;
 use crate::ai::tui_api_keys::TuiApiKeyRefresher;
 use crate::antivirus::AntivirusInfo;
 use crate::app_state::AppState;
-use crate::cloud_object::model::actions::{ObjectAction, ObjectActions};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::model::actions::ObjectAction;
+use crate::cloud_object::model::actions::ObjectActions;
 use crate::cloud_object::model::persistence::CloudModel;
 use crate::cloud_object::model::view::CloudViewModel;
 use crate::code::global_buffer_model::GlobalBufferModel;
@@ -274,11 +277,13 @@ use crate::projects::ProjectManagementModel;
 use crate::root_view::{
     OpenFromRestoredArg, OpenPath, quake_mode_window_id, quake_mode_window_is_open,
 };
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::cloud_objects::listener::Listener;
 use crate::server::cloud_objects::update_manager::UpdateManager;
 use crate::server::experiments::ServerExperiments;
-#[cfg(not(target_family = "wasm"))]
+#[cfg(all(not(target_family = "wasm"), feature = "warp_managed_secrets"))]
 use crate::server::iap_identity_minter::ManagedSecretsIapMinter;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::{QueueItem, SyncQueue};
 pub use crate::server::telemetry::{
     AgentModeEntrypoint, AgentModeEntrypointSelectionType, TelemetryEvent,
@@ -680,7 +685,10 @@ pub fn run() -> Result<()> {
 
     // Ensure feature flags are initialized before parsing command-line arguments.
     features::init_feature_flags();
-    if let Some(args) = warp_cli::local_control::ControlArgs::from_control_mode_env() {
+    #[cfg(feature = "local_control")]
+    if !warp_lite::is_active()
+        && let Some(args) = warp_cli::local_control::ControlArgs::from_control_mode_env()
+    {
         #[cfg(windows)]
         warp_util::windows::attach_to_parent_console();
         warp_cli::local_control::run_and_exit(args);
@@ -2008,6 +2016,7 @@ pub(crate) fn initialize_app(
         billing::shared_objects_creation_denied_modal::init(ctx);
         tab_configs::new_worktree_modal::init(ctx);
         tab_configs::params_modal::init(ctx);
+        #[cfg(any(test, feature = "cloud_sync"))]
         drive::sharing::dialog::init(ctx);
     }
     ai::blocklist::init(ctx);
@@ -2059,17 +2068,14 @@ pub(crate) fn initialize_app(
             .cloned()
             .collect::<Vec<_>>();
 
-        let mut all_queue_items = Vec::new();
-        let objects_with_pending_changes = cloud_objects
-            .iter()
-            .filter(|object| object.metadata().has_pending_content_changes())
-            .cloned()
-            .collect::<Vec<_>>();
-        all_queue_items.extend(QueueItem::from_cached_objects(
-            objects_with_pending_changes.into_iter(),
-        ));
-
-        let cloud_model = ctx.add_singleton_model(|_ctx| {
+        #[cfg(any(test, feature = "cloud_sync"))]
+        let mut all_queue_items = QueueItem::from_cached_objects(
+            cloud_objects
+                .iter()
+                .filter(|object| object.metadata().has_pending_content_changes())
+                .cloned(),
+        );
+        ctx.add_singleton_model(|_ctx| {
             CloudModel::new(
                 persistence_writer.sender(),
                 cloud_objects,
@@ -2078,28 +2084,32 @@ pub(crate) fn initialize_app(
         });
         ctx.add_singleton_model(ai::cloud_environments::CloudEnvironmentCatalog::new);
 
-        let unsynced_actions: Vec<(CloudObjectTypeAndId, ObjectAction)> = object_actions
-            .iter()
-            .filter(|action| action.is_pending())
-            .filter_map(|action| {
-                cloud_model.read(ctx, |model, _| {
-                    let object = model.get_by_uid(&action.uid);
-                    object.map(|o| (o.cloud_object_type_and_id(), action.clone()))
+        #[cfg(any(test, feature = "cloud_sync"))]
+        {
+            let cloud_model = CloudModel::handle(ctx);
+            let unsynced_actions: Vec<(CloudObjectTypeAndId, ObjectAction)> = object_actions
+                .iter()
+                .filter(|action| action.is_pending())
+                .filter_map(|action| {
+                    cloud_model.read(ctx, |model, _| {
+                        let object = model.get_by_uid(&action.uid);
+                        object.map(|o| (o.cloud_object_type_and_id(), action.clone()))
+                    })
                 })
-            })
-            .collect::<Vec<_>>();
+                .collect::<Vec<_>>();
 
-        all_queue_items.extend(QueueItem::from_unsynced_actions(
-            unsynced_actions.into_iter(),
-        ));
+            all_queue_items.extend(QueueItem::from_unsynced_actions(
+                unsynced_actions.into_iter(),
+            ));
 
-        ctx.add_singleton_model(|ctx| {
-            SyncQueue::new(
-                all_queue_items,
-                server_api_provider.as_ref(ctx).get_cloud_objects_client(),
-                ctx,
-            )
-        });
+            ctx.add_singleton_model(|ctx| {
+                SyncQueue::new(
+                    all_queue_items,
+                    server_api_provider.as_ref(ctx).get_cloud_objects_client(),
+                    ctx,
+                )
+            });
+        }
 
         Some(notebooks)
     };
@@ -2174,6 +2184,7 @@ pub(crate) fn initialize_app(
             )
         });
 
+        #[cfg(any(test, feature = "cloud_sync"))]
         ctx.add_singleton_model(|ctx| {
             UpdateManager::new(
                 persistence_writer.sender(),
@@ -2240,6 +2251,7 @@ pub(crate) fn initialize_app(
     }
     ctx.add_singleton_model(TerminalKeybindings::new);
     ctx.add_singleton_model(|_| ActiveSession::default());
+    #[cfg(any(test, feature = "cloud_sync"))]
     if !FeatureFlag::WarpLite.is_enabled() {
         ctx.add_singleton_model(|ctx| {
             Listener::new(
@@ -2260,12 +2272,12 @@ pub(crate) fn initialize_app(
         // Identity Federation (impersonating the IAP access service account). Gated
         // on a valid ambient-agent task id so local staging clients — and any runner
         // with a stray or malformed OZ_RUN_ID — keep using the gcloud path.
-        #[cfg(not(target_family = "wasm"))]
+        #[cfg(all(not(target_family = "wasm"), feature = "warp_managed_secrets"))]
         let managed_iap_mint = ambient_agent_task_id.is_some().then(|| {
             let client = server_api_provider.as_ref(ctx).get_managed_secrets_client();
             ManagedIapMint::new(Arc::new(ManagedSecretsIapMinter::new(client)))
         });
-        #[cfg(target_family = "wasm")]
+        #[cfg(any(target_family = "wasm", not(feature = "warp_managed_secrets")))]
         let managed_iap_mint: Option<ManagedIapMint> = None;
 
         // `IapManager` drives IAP token refresh for staging builds.
@@ -2416,7 +2428,7 @@ pub(crate) fn initialize_app(
     // they are available to subsequent agent queries.
     if !warp_lite::is_active() {
         ProjectContextModel::handle(ctx).update(ctx, |me, ctx| me.index_global_rules(ctx));
-        #[cfg(all(not(target_family = "wasm"), feature = "local_fs"))]
+        #[cfg(all(not(target_family = "wasm"), any(test, feature = "agent_skills")))]
         ctx.add_singleton_model(ai::remote_agent_context::RemoteAgentContext::new);
     }
 
@@ -2455,11 +2467,12 @@ pub(crate) fn initialize_app(
             http_server::HttpServer::new(routers, ctx)
         });
     }
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "local_fs", feature = "local_control"))]
     if matches!(
         launch_mode,
         LaunchMode::App { .. } | LaunchMode::Test { .. }
     ) && FeatureFlag::WarpControlCli.is_enabled()
+        && !warp_lite::is_active()
     {
         ctx.add_singleton_model(local_control::LocalControlBridge::new);
         ctx.add_singleton_model(local_control::LocalControlServer::new);

@@ -64,6 +64,7 @@ use serde_json;
 use session_sharing_protocol::common::SessionId as SharedSessionId;
 #[cfg(target_family = "wasm")]
 use url::Url;
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 use warp_cli::agent::Harness;
 use warp_core::context_flag::ContextFlag;
 use warp_core::features::FeatureFlag;
@@ -181,6 +182,7 @@ use crate::ai::blocklist::{
     BlocklistAIHistoryEvent, FORK_PREFIX, PendingAttachment, PendingQueryState, QueuedQueryOrigin,
     SerializedBlockListItem, SlashCommandRequest,
 };
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 use crate::ai::cloud_agent_settings::CloudAgentSettings;
 use crate::ai::conversation_utils;
 use crate::ai::document::ai_document_model::{AIDocumentId, AIDocumentModel};
@@ -218,6 +220,7 @@ use crate::coding_panel_enablement_state::CodingPanelEnablementState;
 use crate::context_chips::ChipRuntimeCapabilities;
 use crate::default_terminal::DefaultTerminal;
 use crate::drive::export::ExportManager;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::drive::import::modal::{ImportModal, ImportModalEvent};
 use crate::drive::items::WarpDriveItemId;
 use crate::drive::settings::{WarpDriveSettings, WarpDriveSettingsChangedEvent};
@@ -350,6 +353,7 @@ use crate::terminal::shared_session::SharedSessionActionSource;
 use crate::terminal::shell::ShellType;
 #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
 use crate::terminal::view::ambient_agent::AmbientAgentViewModel as HandoffAmbientAgentViewModel;
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 use crate::terminal::view::ambient_agent::{AuthSecretFtuxView, AuthSecretFtuxViewEvent};
 #[cfg(feature = "local_tty")]
 use crate::terminal::view::docker_sandbox::DEFAULT_DOCKER_SANDBOX_BASE_IMAGE;
@@ -921,6 +925,7 @@ pub struct Workspace {
     ctrl_tab_palette: ViewHandle<CommandPalette>,
     mouse_states: WorkspaceMouseStates,
     settings_pane: ViewHandle<SettingsView>,
+    #[cfg(any(test, feature = "cloud_sync"))]
     import_modal: Option<ViewHandle<ImportModal>>,
     theme_chooser_view: ViewHandle<ThemeChooser>,
     previous_theme: Option<ThemeKind>,
@@ -1032,6 +1037,7 @@ pub struct Workspace {
     /// Workspace-level modal hosting `AuthSecretFtuxView` for the
     /// orchestration cards' "New API key…" flow. Cloud mode renders the
     /// FTUX view inline and does not use this.
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     create_auth_secret_modal: Option<ViewHandle<Modal<AuthSecretFtuxView>>>,
 }
 
@@ -1434,6 +1440,7 @@ impl Workspace {
         }
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn build_import_modal(ctx: &mut ViewContext<Self>) -> ViewHandle<ImportModal> {
         let modal = ctx.add_typed_action_view(ImportModal::new);
         ctx.subscribe_to_view(&modal, |me, _, event, ctx| {
@@ -1442,6 +1449,7 @@ impl Workspace {
         modal
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn handle_import_modal_event(&mut self, event: &ImportModalEvent, ctx: &mut ViewContext<Self>) {
         match event {
             ImportModalEvent::OpenTargetWithHashedId(server_id) => {
@@ -2560,6 +2568,7 @@ impl Workspace {
         let prompt_editor_modal = Self::build_prompt_editor_modal(ctx);
         let agent_toolbar_editor_modal = Self::build_agent_toolbar_editor_modal(ctx);
 
+        #[cfg(any(test, feature = "cloud_sync"))]
         let import_modal = (!crate::warp_lite::is_active()).then(|| Self::build_import_modal(ctx));
 
         if !crate::warp_lite::is_active() {
@@ -2717,6 +2726,7 @@ impl Workspace {
             workflow_modal,
             theme_creator_modal,
             theme_deletion_modal,
+            #[cfg(any(test, feature = "cloud_sync"))]
             import_modal,
             window_id: ctx.window_id(),
             toast_stack,
@@ -2782,6 +2792,7 @@ impl Workspace {
             tab_config_action_sidecar_mouse_states: Default::default(),
             remove_tab_config_confirmation_dialog:
                 Self::build_remove_tab_config_confirmation_dialog(ctx),
+            #[cfg(any(test, feature = "warp_managed_secrets"))]
             create_auth_secret_modal: None,
         };
 
@@ -6778,6 +6789,7 @@ impl Workspace {
         })
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn open_import_modal(
         &mut self,
         owner: Owner,
@@ -11687,6 +11699,7 @@ impl Workspace {
     /// Opens the workspace-level blocking modal for creating a new managed
     /// auth secret. Persists the new secret on success and dismisses the
     /// modal; cards adopt it via `HarnessAvailabilityEvent::AuthSecretCreated`.
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     fn show_create_auth_secret_modal(&mut self, harness: Harness, ctx: &mut ViewContext<Self>) {
         let body = ctx.add_typed_action_view(|ctx| {
             AuthSecretFtuxView::new(harness, ctx)
@@ -11730,6 +11743,7 @@ impl Workspace {
         ctx.notify();
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     fn dismiss_create_auth_secret_modal(&mut self, ctx: &mut ViewContext<Self>) {
         if self.create_auth_secret_modal.take().is_some() {
             self.focus_active_tab(ctx);
@@ -18702,6 +18716,7 @@ impl TypedActionView for Workspace {
                     let _ = (terminal_view_id, conversation_id, trigger);
                 }
             }
+            #[cfg(any(test, feature = "warp_managed_secrets"))]
             OpenCreateAuthSecretModal { harness } => {
                 self.show_create_auth_secret_modal(*harness, ctx);
             }
@@ -18851,11 +18866,15 @@ impl TypedActionView for Workspace {
                 filter,
                 init_content,
             }) => self.show_command_search(*filter, init_content, ctx),
+            #[cfg(not(any(test, feature = "cloud_sync")))]
+            ImportToPersonalDrive | ImportToTeamDrive => {}
+            #[cfg(any(test, feature = "cloud_sync"))]
             ImportToPersonalDrive => {
                 if let Some(personal_drive) = UserWorkspaces::as_ref(ctx).personal_drive(ctx) {
                     self.open_import_modal(personal_drive, &None, ctx);
                 }
             }
+            #[cfg(any(test, feature = "cloud_sync"))]
             ImportToTeamDrive => {
                 let team_uid = self.team_uid(ctx);
                 if let Some(team_uid) = team_uid {
@@ -21162,6 +21181,7 @@ impl View for Workspace {
             stack.add_child(ChildView::new(&self.theme_creator_modal).finish());
         }
 
+        #[cfg(any(test, feature = "cloud_sync"))]
         if self.current_workspace_state.is_import_modal_open
             && let Some(modal) = &self.import_modal
         {
@@ -21312,6 +21332,7 @@ impl View for Workspace {
             stack.add_child(ChildView::new(lightbox_view).finish());
         }
 
+        #[cfg(any(test, feature = "warp_managed_secrets"))]
         if let Some(create_auth_secret_modal) = &self.create_auth_secret_modal {
             stack.add_child(ChildView::new(create_auth_secret_modal).finish());
         }

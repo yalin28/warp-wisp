@@ -8,10 +8,12 @@ fn lite_release_keeps_window_features_without_remote_integrations() {
         FeatureFlag::WarpLite,
         FeatureFlag::GithubPrPromptChip,
         FeatureFlag::SshRemoteServer,
+        FeatureFlag::WarpControlCli,
     ]);
     apply_channel_defaults(&mut flags, true);
     assert!(!flags.contains(&FeatureFlag::GithubPrPromptChip));
     assert!(!flags.contains(&FeatureFlag::SshRemoteServer));
+    assert!(!flags.contains(&FeatureFlag::WarpControlCli));
     #[cfg(target_os = "macos")]
     assert!(flags.contains(&FeatureFlag::DragTabsToWindows));
 }

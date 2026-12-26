@@ -19,9 +19,11 @@ use warp_graphql::client::Operation;
 use warp_graphql::mutations::create_anonymous_user::{
     AnonymousUserType, CreateAnonymousUser, CreateAnonymousUserResult, CreateAnonymousUserVariables,
 };
+#[cfg(feature = "api_keys")]
 use warp_graphql::mutations::expire_api_key::{
     ExpireApiKey, ExpireApiKeyResult, ExpireApiKeyVariables,
 };
+#[cfg(feature = "api_keys")]
 use warp_graphql::mutations::generate_api_key::{
     GenerateApiKey, GenerateApiKeyInput, GenerateApiKeyResult, GenerateApiKeyVariables,
 };
@@ -31,6 +33,7 @@ use warp_graphql::mutations::update_user_settings::{
     UpdateUserSettings, UpdateUserSettingsInput, UpdateUserSettingsResult,
     UpdateUserSettingsVariables,
 };
+#[cfg(feature = "api_keys")]
 use warp_graphql::queries::api_keys::{
     ApiKeyProperties, ApiKeyPropertiesResult, ApiKeys, ApiKeysVariables,
 };
@@ -47,6 +50,7 @@ pub const EXPERIMENT_ID_HEADER: &str = "X-Warp-Experiment-Id";
 
 /// A named agent identity from the public API.
 #[derive(Clone, Debug, serde::Deserialize)]
+#[cfg(feature = "api_keys")]
 pub struct AgentIdentity {
     pub uid: String,
     pub name: String,
@@ -55,6 +59,7 @@ pub struct AgentIdentity {
 
 /// Wrapper for the `GET /api/v1/agent/identities` response.
 #[derive(serde::Deserialize)]
+#[cfg(feature = "api_keys")]
 struct AgentIdentitiesResponse {
     agents: Vec<AgentIdentity>,
 }
@@ -138,8 +143,10 @@ pub trait AuthClient: Send + Sync {
     /// Sends a request to update the user's settings on the server with values in the given input.
     async fn update_user_settings(&self, input: UpdateUserSettingsInput) -> Result<()>;
 
+    #[cfg(feature = "api_keys")]
     async fn list_api_keys(&self) -> Result<Vec<ApiKeyProperties>>;
 
+    #[cfg(feature = "api_keys")]
     async fn create_api_key(
         &self,
         name: String,
@@ -148,9 +155,11 @@ pub trait AuthClient: Send + Sync {
         expires_at: Option<warp_graphql::scalars::Time>,
     ) -> Result<GenerateApiKeyResult>;
 
+    #[cfg(feature = "api_keys")]
     async fn expire_api_key(&self, key_uid: &str) -> Result<ExpireApiKeyResult>;
 
     /// Fetches the list of named agent identities for the user's team.
+    #[cfg(feature = "api_keys")]
     async fn list_agent_identities(&self) -> Result<Vec<AgentIdentity>>;
 }
 
@@ -373,6 +382,7 @@ impl AuthClient for AuthClientImpl {
             .await
     }
 
+    #[cfg(feature = "api_keys")]
     async fn list_api_keys(&self) -> Result<Vec<ApiKeyProperties>> {
         let operation = ApiKeys::build(ApiKeysVariables {
             request_context: warp_graphql::client::get_request_context(),
@@ -387,6 +397,7 @@ impl AuthClient for AuthClientImpl {
         }
     }
 
+    #[cfg(feature = "api_keys")]
     async fn create_api_key(
         &self,
         name: String,
@@ -407,6 +418,7 @@ impl AuthClient for AuthClientImpl {
         Ok(response.generate_api_key)
     }
 
+    #[cfg(feature = "api_keys")]
     async fn expire_api_key(&self, key_uid: &str) -> Result<ExpireApiKeyResult> {
         let operation = ExpireApiKey::build(ExpireApiKeyVariables {
             key_uid: key_uid.into(),
@@ -416,6 +428,7 @@ impl AuthClient for AuthClientImpl {
         Ok(response.expire_api_key)
     }
 
+    #[cfg(feature = "api_keys")]
     async fn list_agent_identities(&self) -> Result<Vec<AgentIdentity>> {
         let response: AgentIdentitiesResponse =
             self.base_client.get_public_api("agent/identities").await?;

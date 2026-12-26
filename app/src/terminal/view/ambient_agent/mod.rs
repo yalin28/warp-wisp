@@ -1,7 +1,11 @@
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 mod auth_secret_ftux_dropdown;
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 mod auth_secret_ftux_view;
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 pub(crate) mod auth_secret_selector;
 mod block;
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 mod delete_auth_secret_confirmation_dialog;
 mod footer;
 mod harness_selector;
@@ -13,9 +17,11 @@ mod progress;
 mod progress_ui_state;
 mod view_impl;
 
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 pub use auth_secret_ftux_view::{
     AuthSecretFtuxAction, AuthSecretFtuxView, AuthSecretFtuxViewEvent,
 };
+#[cfg(any(test, feature = "warp_managed_secrets"))]
 pub use auth_secret_selector::{
     AuthSecretSelector, AuthSecretSelectorAction, AuthSecretSelectorEvent,
 };

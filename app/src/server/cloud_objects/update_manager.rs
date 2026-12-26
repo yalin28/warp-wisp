@@ -4,28 +4,43 @@ use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 use std::time::Duration;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 use ai_types::AmbientAgentTaskId;
-use chrono::{DateTime, Utc};
+#[cfg(any(test, feature = "cloud_sync"))]
+use chrono::DateTime;
+use chrono::Utc;
 #[cfg(test)]
 pub use cloud_object_client::GetCloudObjectResponse;
+#[cfg(any(test, feature = "cloud_sync"))]
 pub use cloud_object_client::InitialLoadResponse;
+#[cfg(any(test, feature = "cloud_sync"))]
+use cloud_object_client::ObjectUpdateMessage;
+#[cfg(any(test, feature = "cloud_sync"))]
 use futures::channel::oneshot::{self, Receiver};
+#[cfg(any(test, feature = "cloud_sync"))]
 use futures::stream::AbortHandle;
 use lazy_static::lazy_static;
 use regex::Regex;
+#[cfg(any(test, feature = "cloud_sync"))]
 use warp_core::features::FeatureFlag;
 use warp_errors::report_error;
 use warp_graphql::mcp_gallery_template::MCPGalleryTemplate;
+#[cfg(any(test, feature = "cloud_sync"))]
 use warp_graphql::object_permissions::AccessLevel;
+#[cfg(any(test, feature = "cloud_sync"))]
 use warp_graphql::scalars::time::ServerTimestamp;
 use warp_util::sync::Condition;
-use warpui::r#async::{FutureId, Timer};
-use warpui::{
-    AppContext, Entity, ModelContext, ModelHandle, RequestState, RetryOption, SingletonEntity,
-    duration_with_jitter,
-};
+#[cfg(any(test, feature = "cloud_sync"))]
+use warpui::RequestState;
+#[cfg(any(test, feature = "cloud_sync"))]
+use warpui::r#async::FutureId;
+#[cfg(any(test, feature = "cloud_sync"))]
+use warpui::r#async::Timer;
+use warpui::{AppContext, Entity, ModelContext, RetryOption, SingletonEntity};
+#[cfg(any(test, feature = "cloud_sync"))]
+use warpui::{ModelHandle, duration_with_jitter};
 
-use super::listener::ObjectUpdateMessage;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::ai::execution_profiles::profiles::AIExecutionProfilesModel;
 use crate::ai::execution_profiles::{AIExecutionProfile, CloudAIExecutionProfileModel};
 #[cfg(feature = "integration_tests")]
@@ -33,27 +48,36 @@ use crate::ai::facts::{AIFact, CloudAIFactModel};
 #[cfg(native_mcp)]
 use crate::ai::mcp::templatable::{CloudTemplatableMCPServerModel, TemplatableMCPServer};
 use crate::auth::AuthStateProvider;
-use crate::cloud_object::model::actions::{
-    ObjectAction, ObjectActionHistory, ObjectActionType, ObjectActions,
-};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::model::actions::{ObjectAction, ObjectActionHistory};
+use crate::cloud_object::model::actions::{ObjectActionType, ObjectActions};
 use crate::cloud_object::model::generic_string_model::{
     GenericStringModel, GenericStringObjectId, Serializer, StringModel,
 };
 use crate::cloud_object::model::persistence::{CloudModel, CloudModelEvent, UpdateSource};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::cloud_object::model::view::{CloudViewModel, Editor, EditorState};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::{CloudLinkSharing, ObjectIdType, ServerMetadata, ServerPermissions};
 use crate::cloud_object::{
-    CloudLinkSharing, CloudModelType, CloudObject, CloudObjectEventEntrypoint,
-    CloudObjectSyncStatus, GenericCloudObject, GenericServerObject, GenericStringObjectFormat,
-    JsonObjectType, NumInFlightRequests, ObjectDeleteResult, ObjectIdType,
-    ObjectMetadataUpdateResult, ObjectPermissionsUpdateData, Owner, Revision,
-    RevisionAndLastEditor, ServerAIExecutionProfile, ServerAIFact, ServerAmbientAgentEnvironment,
-    ServerCloudAgentConfig, ServerCloudObject, ServerEnvVarCollection, ServerMCPServer,
-    ServerMetadata, ServerPermissions, ServerPreference, ServerScheduledAmbientAgent,
-    ServerTemplatableMCPServer, ServerWorkflowEnum, Space,
+    CloudModelType, CloudObject, CloudObjectEventEntrypoint, GenericCloudObject,
+    GenericStringObjectFormat, JsonObjectType, Owner, Revision, Space,
 };
 #[cfg(test)]
 use crate::cloud_object::{
     CloudObjectLocation, CreateCloudObjectResult, CreateObjectRequest, ObjectType,
+};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::{
+    CloudObjectSyncStatus, NumInFlightRequests, ObjectDeleteResult, ObjectMetadataUpdateResult,
+    ObjectPermissionsUpdateData,
+};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::{
+    GenericServerObject, RevisionAndLastEditor, ServerAIExecutionProfile, ServerAIFact,
+    ServerAmbientAgentEnvironment, ServerCloudAgentConfig, ServerCloudObject,
+    ServerEnvVarCollection, ServerMCPServer, ServerPreference, ServerScheduledAmbientAgent,
+    ServerTemplatableMCPServer, ServerWorkflowEnum,
 };
 use crate::drive::CloudObjectTypeAndId;
 use crate::drive::drive_helpers::{
@@ -64,19 +88,23 @@ use crate::drive::drive_helpers::{
 use crate::drive::folders::CloudFolderModel;
 #[cfg(test)]
 use crate::drive::folders::FolderId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::drive::sharing::SharingAccessLevel;
 use crate::env_vars::{CloudEnvVarCollectionModel, EnvVarCollection};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::network::{NetworkStatus, NetworkStatusEvent, NetworkStatusKind};
 use crate::notebooks::{CloudNotebookModel, NotebookId};
 use crate::persistence::ModelEvent;
-use crate::server::ids::{
-    ClientId, HashableId, HashedSqliteId, ObjectUid, ServerId, SyncId, ToServerId,
-    parse_sqlite_id_to_uid,
-};
+use crate::server::ids::{ClientId, HashableId, ObjectUid, ServerId, SyncId, ToServerId};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::server::ids::{HashedSqliteId, parse_sqlite_id_to_uid};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::retry_strategies::{
     OUT_OF_BAND_REQUEST_RETRY_STRATEGY, PERIODIC_POLL, PERIODIC_POLL_RETRY_STRATEGY,
 };
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::server_api::object::{GuestIdentifier, ObjectClient};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::{
     CreationFailureReason, GenericStringObjectToCreate, QueueItem, SyncQueue, SyncQueueEvent,
 };
@@ -86,9 +114,15 @@ use crate::workflows::workflow::Workflow;
 use crate::workflows::workflow_enum::CloudWorkflowEnum;
 use crate::workflows::workflow_enum::{CloudWorkflowEnumModel, WorkflowEnum};
 use crate::workflows::{CloudWorkflowModel, WorkflowId};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::workspaces::team_tester::{TeamTesterStatus, TeamTesterStatusEvent};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::workspaces::update_manager::TeamUpdateManager;
-use crate::workspaces::user_profiles::{UserProfileWithUID, UserProfiles};
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::workspaces::user_profiles::UserProfileWithUID;
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::workspaces::user_profiles::UserProfiles;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::workspaces::user_workspaces::UserWorkspaces;
 
 lazy_static! {
@@ -105,14 +139,19 @@ lazy_static! {
 #[derive(Debug, PartialEq)]
 pub enum OperationSuccessType {
     Success,
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
     Failure,
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
     Rejection,
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
     Denied(String),
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
     FeatureNotAvailable,
 }
 
 #[derive(Debug, PartialEq)]
 pub enum ObjectOperation {
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
     Create {
         initiated_by: InitiatedBy,
     },
@@ -124,10 +163,13 @@ pub enum ObjectOperation {
     Trash,
     #[allow(dead_code)]
     TakeEditAccess,
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
     Untrash,
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
     Delete {
         initiated_by: InitiatedBy,
     },
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
     UpdatePermissions,
 }
 
@@ -142,15 +184,13 @@ pub struct ObjectOperationResult {
 
 #[derive(Debug)]
 pub enum UpdateManagerEvent {
-    ObjectOperationComplete {
-        result: ObjectOperationResult,
-    },
-    CloudPreferencesUpdated {
-        updated: Vec<Preference>,
-    },
-    MCPGalleryUpdated {
-        templates: Vec<MCPGalleryTemplate>,
-    },
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
+    ObjectOperationComplete { result: ObjectOperationResult },
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
+    CloudPreferencesUpdated { updated: Vec<Preference> },
+    #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
+    MCPGalleryUpdated { templates: Vec<MCPGalleryTemplate> },
+    #[cfg(any(test, feature = "cloud_sync"))]
     AmbientTaskUpdated {
         task_id: AmbientAgentTaskId,
         timestamp: DateTime<Utc>,
@@ -158,6 +198,7 @@ pub enum UpdateManagerEvent {
 }
 
 /// An enum for choosing the behavior of the fetch_single_cloud_object function.
+#[cfg(any(test, feature = "cloud_sync"))]
 pub enum FetchSingleObjectOption {
     /// Perform the normal upsert behavior.
     None,
@@ -167,6 +208,7 @@ pub enum FetchSingleObjectOption {
     ForceOverwrite,
     /// Only perform the normal upsert behavior if the object doesn't already
     /// exist in-memory.
+    #[cfg(any(test, feature = "cloud_sync"))]
     IgnoreIfExists,
 }
 
@@ -188,6 +230,7 @@ where
     pub id: ClientId,
     pub model: GenericStringModel<T, S>,
     pub initial_folder_id: Option<SyncId>,
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub entrypoint: CloudObjectEventEntrypoint,
 }
 
@@ -199,15 +242,21 @@ where
 /// - interact with the SyncQueue by enqueueing an event
 pub struct UpdateManager {
     model_event_sender: Option<SyncSender<ModelEvent>>,
+    #[cfg(any(test, feature = "cloud_sync"))]
     object_client: Arc<dyn ObjectClient>,
+    #[cfg(any(test, feature = "cloud_sync"))]
     next_poll_abort_handle: Option<AbortHandle>,
+    #[cfg(any(test, feature = "cloud_sync"))]
     in_flight_request_abort_handle: Option<AbortHandle>,
+    #[cfg(any(test, feature = "cloud_sync"))]
     should_poll_for_updated_objects: bool,
+    #[cfg(any(test, feature = "cloud_sync"))]
     spawned_futures: Vec<FutureId>,
     has_initial_load: Condition,
 }
 
 impl UpdateManager {
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn new(
         model_event_sender: Option<SyncSender<ModelEvent>>,
         object_client: Arc<dyn ObjectClient>,
@@ -274,6 +323,7 @@ impl UpdateManager {
         }
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn handle_team_tester_status_changed(
         &mut self,
         _: ModelHandle<TeamTesterStatus>,
@@ -288,6 +338,7 @@ impl UpdateManager {
         self.start_polling_for_updated_objects(ctx);
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn handle_model_event(&mut self, event: &SyncQueueEvent, ctx: &mut ModelContext<Self>) {
         match event {
             SyncQueueEvent::ObjectCreationSuccessful {
@@ -568,6 +619,7 @@ impl UpdateManager {
         }
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn resync_object(
         &mut self,
         cloud_object_type_and_id: &CloudObjectTypeAndId,
@@ -592,7 +644,10 @@ impl UpdateManager {
             }
         });
     }
+}
 
+#[cfg(any(test, feature = "cloud_sync"))]
+impl UpdateManager {
     pub fn start_polling_for_updated_objects(&mut self, ctx: &mut ModelContext<Self>) {
         let is_online = NetworkStatus::as_ref(ctx).is_online();
 
@@ -1196,7 +1251,9 @@ impl UpdateManager {
 
         deleted_object_ids
     }
+}
 
+impl UpdateManager {
     /// Wait for an initial load to complete.
     pub fn initial_load_complete(&self) -> impl Future<Output = ()> + use<> {
         // We're not using `async fn` here so that the returned Future doesn't borrow self.
@@ -1217,7 +1274,10 @@ impl UpdateManager {
         log::info!("Resetting initial_load_complete condition for fresh cloud object fetch");
         self.has_initial_load.reset();
     }
+}
 
+#[cfg(any(test, feature = "cloud_sync"))]
+impl UpdateManager {
     pub fn received_message_from_server(
         &mut self,
         message: ObjectUpdateMessage,
@@ -1378,13 +1438,16 @@ impl UpdateManager {
         self.maybe_overwrite_object_action_history(history, ctx);
         self.sync_actions_for_objects_to_sqlite(vec![&history.uid], ctx);
     }
+}
 
+impl UpdateManager {
     fn save_in_memory_object_to_sqlite(&mut self, cloud_model: &CloudModel, uid: &ObjectUid) {
         if let Some(cloud_object) = cloud_model.get_by_uid(uid) {
             self.save_to_db([cloud_object.upsert_event()]);
         }
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn save_in_memory_object_metadata_to_sqlite(
         &mut self,
         cloud_model: &CloudModel,
@@ -1406,6 +1469,7 @@ impl UpdateManager {
     ///
     /// This will overwrite the pending permissions change flag, so should *only* be called with
     /// API responses.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn save_permissions_update(
         &self,
         uid: &ObjectUid,
@@ -1446,6 +1510,7 @@ impl UpdateManager {
     ///
     /// Returns A `Receiver<()>` that completes when the fetch operation is done.
     /// This receiver can be used to wait for the fetch operation to complete before proceeding.
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn fetch_single_cloud_object(
         &mut self,
         server_id: &ServerId,
@@ -1469,13 +1534,12 @@ impl UpdateManager {
                     CloudModel::handle(ctx).update(ctx, |cloud_model, ctx| {
                         for object in objects {
                             let uid = object.uid();
-                            let object_is_some = cloud_model.get_by_uid(&uid).is_some();
-                            let should_skip = matches!(
+                            #[cfg(any(test, feature = "cloud_sync"))]
+                            if matches!(
                                 fetch_single_object_option,
                                 FetchSingleObjectOption::IgnoreIfExists
-                            ) && object_is_some;
-
-                            if should_skip {
+                            ) && cloud_model.get_by_uid(&uid).is_some()
+                            {
                                 continue;
                             }
 
@@ -1539,6 +1603,7 @@ impl UpdateManager {
     //
     // Permissions messages actually can't be out-of-order because the rtc server ignores
     // stale messages, but we could get a message that's staler than info compared to the initial load.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn should_ignore_permissions_message(
         &self,
         object_uid: &ObjectUid,
@@ -1555,6 +1620,7 @@ impl UpdateManager {
         false
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn handle_cloud_object_permissions_changed_v2_event(
         &mut self,
         object_uid: ServerId,
@@ -1603,7 +1669,10 @@ impl UpdateManager {
             self.save_to_db([ModelEvent::UpsertUserProfiles { profiles }]);
         }
     }
+}
 
+#[cfg(any(test, feature = "cloud_sync"))]
+impl UpdateManager {
     fn handle_creation_denied_response(&self, client_id: &ClientId, ctx: &mut ModelContext<Self>) {
         let uid = client_id.to_string();
 
@@ -1842,7 +1911,9 @@ impl UpdateManager {
             | ServerCloudObject::CloudAgentConfig(_) => {}
         }
     }
+}
 
+impl UpdateManager {
     /// Replace an object's data with the conflicting version from the server. If the object does
     /// not have a conflict, this has no effect.
     #[allow(dead_code)]
@@ -1957,7 +2028,10 @@ impl UpdateManager {
             log::warn!("Expected notebook to be in model with id {notebook_id:?}");
         }
     }
+}
 
+#[cfg(any(test, feature = "cloud_sync"))]
+impl UpdateManager {
     /// Attempts to move the object identified by `object_id`
     /// to the folder identified by `folder_id`. If the server accepts
     /// the move, we persist the changes in sqlite. Otherwise, we revert
@@ -2886,7 +2960,9 @@ impl UpdateManager {
 
         ctx.notify();
     }
+}
 
+impl UpdateManager {
     pub fn duplicate_object(
         &mut self,
         cloud_object_type_and_id: &CloudObjectTypeAndId,
@@ -3276,10 +3352,13 @@ impl UpdateManager {
         S: Serializer<T> + 'static,
     {
         let mut objects = Vec::new();
+        #[cfg(any(test, feature = "cloud_sync"))]
         let mut sync_queue_objects = Vec::new();
         for input in inputs {
             let object_id = SyncId::ClientId(input.id);
+            #[cfg(any(test, feature = "cloud_sync"))]
             let serialized_model = input.model.serialized().into();
+            #[cfg(any(test, feature = "cloud_sync"))]
             let uniqueness_key = input.model.string_model.uniqueness_key();
 
             // Update in-memory model.
@@ -3301,6 +3380,7 @@ impl UpdateManager {
                 objects.push(object.clone());
             }
 
+            #[cfg(any(test, feature = "cloud_sync"))]
             sync_queue_objects.push(GenericStringObjectToCreate {
                 id: input.id,
                 format: T::model_format(),
@@ -3324,6 +3404,7 @@ impl UpdateManager {
         )]);
 
         // Populate sync queue with a single bulk request
+        #[cfg(any(test, feature = "cloud_sync"))]
         SyncQueue::handle(ctx).update(ctx, |sync_queue, ctx| {
             sync_queue.enqueue(
                 QueueItem::BulkCreateGenericStringObjects {
@@ -3359,6 +3440,8 @@ impl UpdateManager {
             + 'static,
         M: CloudModelType<IdType = K, CloudObjectType = GenericCloudObject<K, M>> + 'static,
     {
+        #[cfg(not(any(test, feature = "cloud_sync")))]
+        let _ = (entrypoint, initiated_by);
         let object_id = SyncId::ClientId(client_id);
         let auth_state = AuthStateProvider::as_ref(ctx).get();
         let initial_editor = auth_state.user_id();
@@ -3386,6 +3469,7 @@ impl UpdateManager {
         }
 
         // Populate sync queue.
+        #[cfg(any(test, feature = "cloud_sync"))]
         SyncQueue::handle(ctx).update(ctx, |sync_queue, ctx| {
             let cloud_model = CloudModel::as_ref(ctx);
             if let Some(object) = cloud_model.get_object_of_type::<K, M>(&object_id)
@@ -3546,9 +3630,12 @@ impl UpdateManager {
             + 'static,
         M: CloudModelType<IdType = K, CloudObjectType = GenericCloudObject<K, M>> + 'static,
     {
+        #[cfg(not(any(test, feature = "cloud_sync")))]
+        let _ = revision_ts;
         // Update in-memory model.
         CloudModel::handle(ctx).update(ctx, |cloud_model, ctx| {
             cloud_model.update_object_from_edit(model.clone(), object_id, ctx);
+            #[cfg(any(test, feature = "cloud_sync"))]
             if let Some(object) = cloud_model.get_mut_by_uid(&object_id.uid()) {
                 object.increment_in_flight_request_count();
                 ctx.notify();
@@ -3562,6 +3649,7 @@ impl UpdateManager {
         };
 
         // Populate sync queue.
+        #[cfg(any(test, feature = "cloud_sync"))]
         SyncQueue::handle(ctx).update(ctx, |sync_queue, ctx| {
             let cloud_model = CloudModel::as_ref(ctx);
             if let Some(object) = cloud_model.get_object_of_type::<K, M>(&object_id) {
@@ -3597,6 +3685,7 @@ impl UpdateManager {
         self.save_to_db([ModelEvent::InsertObjectAction { object_action }]);
 
         // Populate sync queue.
+        #[cfg(any(test, feature = "cloud_sync"))]
         SyncQueue::handle(ctx).update(ctx, |sync_queue, ctx| {
             sync_queue.enqueue(
                 QueueItem::RecordObjectAction {
@@ -3611,6 +3700,7 @@ impl UpdateManager {
     }
 
     /// After a call to RecordObjectAction returns, we remove whichever pending action caused the call from the model.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn remove_pending_object_action(
         &mut self,
         uid: &ObjectUid,
@@ -3622,6 +3712,7 @@ impl UpdateManager {
         });
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn maybe_overwrite_object_action_history(
         &mut self,
         history: &ObjectActionHistory,
@@ -3647,6 +3738,7 @@ impl UpdateManager {
 
     /// Overwrites the actions in SQLite for a specified set of objects with the actions that
     /// are currently in the ObjectActions singleton model.
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn sync_actions_for_objects_to_sqlite(
         &mut self,
         object_uids: Vec<&ObjectUid>,
@@ -3661,7 +3753,10 @@ impl UpdateManager {
         let actions_to_sync: Vec<ObjectAction> = actions.values().flatten().cloned().collect();
         self.save_to_db([ModelEvent::SyncObjectActions { actions_to_sync }]);
     }
+}
 
+#[cfg(any(test, feature = "cloud_sync"))]
+impl UpdateManager {
     /// Sets the notebooks current editor in memory. SQLite is not updated until we receive
     /// server confirmation.
     #[allow(dead_code)]

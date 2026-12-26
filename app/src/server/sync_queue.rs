@@ -316,6 +316,7 @@ pub enum SyncQueueEvent {
     ObjectUpdateRejected {
         id: String,
         #[derivative(PartialEq = "ignore")]
+        #[cfg_attr(not(any(test, feature = "cloud_sync")), expect(dead_code))]
         object: Arc<ServerCloudObject>,
     },
     #[allow(dead_code)]
@@ -366,6 +367,7 @@ impl SyncQueue {
         )
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn new(
         queue_items: Vec<QueueItem>,
         object_client: Arc<dyn ObjectClient>,
@@ -394,10 +396,12 @@ impl SyncQueue {
         self.should_dequeue
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn stop_dequeueing(&mut self) {
         self.should_dequeue = false
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn start_dequeueing(&mut self, ctx: &mut ModelContext<Self>) {
         self.should_dequeue = true;
         self.dequeue(ctx)
@@ -505,6 +509,7 @@ impl SyncQueue {
 
     /// Given a queue, will initialize queue dependencies for every item in the queue.
     /// Intended to be run only after loading in queue items from SQLite on startup.
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn initialize_queue_dependencies(&mut self, ctx: &mut ModelContext<Self>) {
         let mut queue = self.queue.clone();
         for (queue_item_id, queue_item) in queue.iter_mut() {

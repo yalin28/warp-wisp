@@ -14,6 +14,7 @@ use crate::ai::blocklist::RequestedEditResolution;
 /// Telemetry events associated with the `RequestFileEdits` AI agent action.
 #[derive(Serialize, Debug, EnumDiscriminants)]
 #[strum_discriminants(derive(EnumIter))]
+#[cfg_attr(not(any(test, feature = "agent_edits")), expect(dead_code))]
 pub enum RequestFileEditsTelemetryEvent {
     EditResolved(EditResolvedEvent),
     EditAcceptClicked(EditAcceptClickedEvent),

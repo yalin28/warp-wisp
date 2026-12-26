@@ -25,16 +25,20 @@ use std::sync::Arc;
 
 use agent_history::document::DEFAULT_PLANNING_DOCUMENT_TITLE;
 use chrono::Local;
+pub(crate) use execute::MalformedFinalLineProxyEvent;
+#[cfg(any(test, feature = "agent_edits"))]
+pub use execute::RequestFileEditsExecutor;
 #[cfg(native_mcp)]
 pub(crate) use execute::coerce_integer_args;
 pub use execute::{
     EditAcceptAndContinueClickedEvent, EditAcceptClickedEvent, EditResolvedEvent, EditStats,
     NewConversationDecision, PromptSuggestionExecutor, ReadFileContextResult,
-    RequestFileEditsExecutor, RequestFileEditsFormatKind, RequestFileEditsTelemetryEvent,
-    ShellCommandExecutor, ShellCommandExecutorEvent, StartAgentExecutor, StartAgentExecutorEvent,
-    StartAgentOutcome, StartAgentRequest, StartAgentRequestId, read_local_file_context,
+    RequestFileEditsFormatKind, RequestFileEditsTelemetryEvent, ShellCommandExecutor,
+    ShellCommandExecutorEvent, StartAgentExecutor, StartAgentExecutorEvent, StartAgentOutcome,
+    StartAgentRequest, StartAgentRequestId, read_local_file_context,
 };
-pub(crate) use execute::{FileReadResult, MalformedFinalLineProxyEvent, apply_edits};
+#[cfg(any(test, feature = "agent_edits"))]
+pub(crate) use execute::{FileReadResult, apply_edits};
 use futures::future::{BoxFuture, join_all};
 use itertools::Itertools;
 use parking_lot::FairMutex;
@@ -381,6 +385,7 @@ impl BlocklistAIActionModel {
             .clone()
     }
 
+    #[cfg(any(test, feature = "agent_edits"))]
     pub fn request_file_edits_executor(
         &self,
         app: &AppContext,
@@ -1299,6 +1304,7 @@ impl BlocklistAIActionModel {
         // Every terminal outcome (success, failure, cancellation — from any
         // path) funnels through here, so this is the one place executor-held
         // per-action state is released.
+        #[cfg(any(test, feature = "agent_edits"))]
         self.executor().update(ctx, |executor, ctx| {
             executor.discard_action_state(&action_id, ctx);
         });

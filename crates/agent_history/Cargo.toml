@@ -6,8 +6,11 @@ publish.workspace = true
 license.workspace = true
 
 [features]
+default = ["skill_loading", "diff_matching"]
+diff_matching = ["dep:lazy_static", "dep:regex", "dep:strsim"]
+skill_loading = ["dep:lazy_static", "dep:regex", "dep:serde_yaml"]
 mcp = ["dep:rmcp"]
-test-util = []
+test-util = ["diff_matching"]
 
 [dependencies]
 ai_types.workspace = true
@@ -17,7 +20,7 @@ computer_use.workspace = true
 prost-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-serde_yaml.workspace = true
+serde_yaml = { workspace = true, optional = true }
 typed-path.workspace = true
 anyhow.workspace = true
 itertools.workspace = true
@@ -26,13 +29,12 @@ shellexpand.workspace = true
 strum.workspace = true
 strum_macros.workspace = true
 warpui_core.workspace = true
-warp_graphql.workspace = true
 warp_multi_agent_api.workspace = true
 dirs.workspace = true
-lazy_static.workspace = true
-regex.workspace = true
+lazy_static = { workspace = true, optional = true }
+regex = { workspace = true, optional = true }
 rmcp = { workspace = true, optional = true }
-strsim.workspace = true
+strsim = { workspace = true, optional = true }
 thiserror.workspace = true
 derivative.workspace = true
 warp_core.workspace = true
@@ -44,6 +46,9 @@ uuid.workspace = true
 unicode-width.workspace = true
 
 [dev-dependencies]
+lazy_static.workspace = true
+regex.workspace = true
+strsim.workspace = true
 serial_test = "0.8.0"
 tempfile.workspace = true
 warp_core = { workspace = true, features = ["test-util"] }

@@ -240,6 +240,7 @@ fn match_provider_skills_root(
 /// Returns the skill scope (Home or Project) for a given path.
 /// A skill is considered a "Home" skill if its path starts with the user's home directory.
 /// Otherwise, it's a "Project" skill.
+#[cfg(any(test, feature = "skill_loading"))]
 pub fn get_scope_for_path(path: &Path) -> SkillScope {
     for def in SKILL_PROVIDER_DEFINITIONS.iter() {
         if home_skills_path(def.provider)

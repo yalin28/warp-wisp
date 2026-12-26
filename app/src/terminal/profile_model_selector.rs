@@ -523,7 +523,7 @@ impl ProfileModelSelector {
             ctx.subscribe_to_model(
                 &HarnessAvailabilityModel::handle(ctx),
                 |me, _, event, ctx| {
-                    if let HarnessAvailabilityEvent::Changed = event {
+                    if matches!(event, HarnessAvailabilityEvent::Changed) {
                         me.refresh_state(ctx);
                     }
                 },

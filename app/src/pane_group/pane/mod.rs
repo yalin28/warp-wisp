@@ -47,6 +47,7 @@ use crate::terminal::available_shells::AvailableShell;
 use crate::view_components::action_button::ActionButton;
 use crate::workflows::workflow_view::WorkflowView;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 pub(super) fn init(app: &mut AppContext) {
     self::view::init(app);
 }

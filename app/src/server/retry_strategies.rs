@@ -5,6 +5,7 @@ use anyhow::{Result, anyhow};
 use warpui::r#async::Timer;
 use warpui::{RetryOption, duration_with_jitter};
 
+#[cfg(feature = "warp_managed_secrets")]
 use crate::server::graphql::GraphQLError;
 use crate::server::server_api::presigned_upload::HttpStatusError;
 
@@ -38,6 +39,7 @@ pub const OUT_OF_BAND_REQUEST_RETRY_STRATEGY: RetryOption = RetryOption::exponen
 .with_jitter(0.5 /* max_jitter_percentage */);
 
 // For listeners, retry up to 5 times, waiting between 10-40 seconds between retries.
+#[cfg(any(test, feature = "cloud_sync"))]
 pub const LISTENER_RETRY_STRATEGY: RetryOption = RetryOption::linear(
     Duration::from_secs(25), /* interval */
     5,                       /* max retry count */
@@ -67,6 +69,7 @@ pub(crate) fn is_transient_http_error(e: &anyhow::Error) -> bool {
 /// cause are treated as permanent. This is intended for GraphQL operations where
 /// user-facing GraphQL errors are converted into plain `anyhow` errors at the
 /// operation layer and should not be retried or placed into transient cooldowns.
+#[cfg(feature = "warp_managed_secrets")]
 pub(crate) fn is_transient_graphql_or_http_error(e: &anyhow::Error) -> bool {
     for cause in e.chain() {
         if let Some(graphql_err) = cause.downcast_ref::<GraphQLError>() {
@@ -157,7 +160,7 @@ where
 }
 
 /// General form of [`with_bounded_retry`] for callers that need a different transient-error
-/// classifier than [`is_transient_http_error`] (e.g. [`is_transient_graphql_or_http_error`] for
+/// classifier than [`is_transient_http_error`] (e.g. `is_transient_graphql_or_http_error` for
 /// GraphQL operations), a different attempt budget than [`MAX_ATTEMPTS`], or both.
 ///
 /// Otherwise behaves identically: exponential backoff between attempts (see

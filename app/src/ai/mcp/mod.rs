@@ -11,15 +11,18 @@ use diesel::{QueryDsl, RunQueryDsl, SqliteConnection};
 use strum::IntoEnumIterator;
 use strum_macros::EnumIter;
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "agent_skills"))]
 pub use templatable_manager::McpIntegration;
 pub use templatable_manager::TemplatableMCPServerManager;
 use warp_core::ui::Icon;
 use warp_core::ui::appearance::Appearance;
 
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::cloud_object::Revision;
 use crate::cloud_object::model::generic_string_model::StringModel;
 use crate::cloud_object::model::json_model::JsonModel;
 use crate::cloud_object::{
-    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, Revision,
+    GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType,
 };
 use crate::drive::CloudObjectTypeAndId;
 use crate::drive::items::WarpDriveItem;
@@ -27,6 +30,7 @@ use crate::drive::items::mcp_server::WarpDriveMCPServer;
 #[cfg(native_mcp)]
 use crate::persistence::model::MCPEnvironmentVariables;
 use crate::server::ids::SyncId;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::QueueItem;
 
 cfg_if::cfg_if! {
@@ -48,12 +52,14 @@ pub use gallery::MCPGalleryManager;
 #[cfg(native_mcp)]
 pub mod builtin;
 pub mod templatable;
+#[cfg(any(test, feature = "cloud_sync"))]
+pub use cloud_object_models::CloudMCPServerModel;
 #[cfg(any(native_mcp, test))]
 pub use cloud_object_models::{
     CLIServer, JSONMCPServer, JSONTransportType, ServerSentEvents, StaticEnvVar, StaticHeader,
     TransportType,
 };
-pub use cloud_object_models::{CloudMCPServer, CloudMCPServerModel, MCPServer, MCPServerState};
+pub use cloud_object_models::{CloudMCPServer, MCPServer, MCPServerState};
 #[cfg(any(native_mcp, test))]
 pub use templatable::JsonTemplate;
 pub use templatable::{TemplatableMCPServer, TemplateVariable};
@@ -106,6 +112,7 @@ impl StringModel for MCPServer {
         self.name.clone()
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn update_object_queue_item(
         &self,
         revision_ts: Option<Revision>,

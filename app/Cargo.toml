@@ -80,7 +80,7 @@ cfg-if.workspace = true
 channel_versions.workspace = true
 chrono.workspace = true
 clap.workspace = true
-cloud_object_client.workspace = true
+cloud_object_client = { workspace = true, optional = true }
 cloud_object_models.workspace = true
 cloud_objects.workspace = true
 command = { workspace = true }
@@ -247,9 +247,9 @@ vim.workspace = true
 rmcp = { workspace = true, optional = true }
 warp_isolation_platform.workspace = true
 warp_ripgrep.workspace = true
-warp_managed_secrets.workspace = true
+warp_managed_secrets = { workspace = true, optional = true }
 warp_multi_agent_client = { workspace = true, optional = true }
-local_control.workspace = true
+local_control = { workspace = true, optional = true }
 hashbrown.workspace = true
 rustc-hash.workspace = true
 
@@ -285,7 +285,7 @@ wgpu.workspace = true
 mcp = { workspace = true, optional = true }
 app-installation-detection = { workspace = true, optional = true }
 async-io.workspace = true
-axum.workspace = true
+axum = { workspace = true, optional = true }
 build_cache.workspace = true
 cloud_object_persistence.workspace = true
 diesel = { workspace = true, features = ["sqlite", "chrono"] }
@@ -388,7 +388,9 @@ windows-result = { workspace = true }
 winreg.workspace = true
 
 [dev-dependencies]
-agent_history = { workspace = true, features = ["test-util"] }
+warp_managed_secrets.workspace = true
+warp_graphql = { workspace = true, features = ["cloud_sync"] }
+agent_history = { workspace = true, features = ["test-util", "skill_loading"] }
 ai.workspace = true
 codebase_context = { workspace = true, features = ["test-util"] }
 async-process.workspace = true
@@ -434,7 +436,13 @@ embed-resource = "3.0"
 
 # Note that we support channel-specific enables for these features
 [features]
+agent_skills = ["agent_history/skill_loading"]
+agent_edits = ["agent_history/diff_matching"]
+cloud_sync = ["dep:cloud_object_client", "cloud_object_client/updates", "warp_graphql/cloud_sync"]
 tui = [
+    "agent_edits",
+    "agent_skills",
+    "cloud_sync",
     "firebase_auth",
     "agent_events",
     "ai_providers",
@@ -456,6 +464,9 @@ agent_events = [
     "warp_server_client/eventsource",
 ]
 agent_mode = [
+    "agent_edits",
+    "agent_skills",
+    "cloud_sync",
     "agent_events",
     "ai_providers",
     "ai/grok_subscription",
@@ -477,7 +488,7 @@ agent_shared_sessions = ["agent_events"]
 ask_user_question = []
 async_find = []
 clear_autosuggestion_on_escape = []
-cloud_object_initial_load = ["enforce_revisions_to_cloud_objects"]
+cloud_object_initial_load = ["cloud_sync", "enforce_revisions_to_cloud_objects"]
 codebase_index_speedbump = []
 cocoa_sentry = ["crash_reporting"]
 command_predictor = []
@@ -548,6 +559,7 @@ warp_lite = [
 firebase_auth = ["warp_server_client/firebase_auth"]
 default = [
     "firebase_auth",
+    "local_control",
     "agent_mode",
     "osc_hyperlinks",
     "viewing_shared_sessions",
@@ -841,8 +853,9 @@ local_claude_codex_child_harnesses = []
 # have APIs for interacting with a local filesystem.  It can be used to
 # conditionally include dependencies that should only exist in such
 # environments.
-local_http_server = ["dep:http_server", "dep:app-installation-detection"]
+local_http_server = ["dep:http_server", "dep:app-installation-detection", "dep:axum"]
 local_fs = [
+    "agent_skills",
     "codebase_context/local_fs",
     "lsp/local_fs",
     "persistence/local_fs",
@@ -903,6 +916,8 @@ system_theme = []
 tab_close_button_on_left = []
 team_features_override = []
 test-util = [
+    "agent_skills",
+    "cloud_sync",
     "cloud_object_client/test-util",
     "warp_server_auth/test-util",
     "http_client/test-util",
@@ -918,6 +933,9 @@ terminal_lifecycle_recovery = []
 toggle_bootstrap_block = []
 # Feature enabled only when app is compiled for integration tests.
 integration_tests = [
+    "agent_edits",
+    "agent_skills",
+    "cloud_sync",
     "warp_cli/integration_tests",
     "warpui/integration_tests",
     "warpui/test-util",
@@ -1025,6 +1043,7 @@ agent_view_block_context = ["agent_view"]
 ai_providers = ["dep:ai"]
 warp_managed_secrets = [
     "ai_providers",
+    "dep:warp_managed_secrets",
     "warp_managed_secrets/manager",
     "warp_server_auth/managed_secrets",
 ]
@@ -1082,7 +1101,8 @@ vertical_tabs_summary_mode = []
 tab_configs = []
 grouped_tabs = []
 pinned_tabs = []
-warp_control_cli = []
+local_control = ["dep:local_control", "dep:axum", "warp_cli/local_control"]
+warp_control_cli = ["local_control"]
 agent_harness = []
 oz_handoff = []
 handoff_local_cloud = []

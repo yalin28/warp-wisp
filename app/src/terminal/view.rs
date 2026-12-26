@@ -1652,6 +1652,7 @@ pub enum Event {
     EnvironmentSetupModeSelectorToggled {
         is_open: bool,
     },
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     AuthSecretDeleteConfirmationDialogToggled {
         is_open: bool,
     },
@@ -20018,6 +20019,7 @@ impl TerminalView {
                     purchased_credits: *purchased_credits,
                 });
             }
+            #[cfg(any(test, feature = "warp_managed_secrets"))]
             InputEvent::AuthSecretDeleteConfirmationDialogToggled { is_open } => {
                 ctx.emit(Event::AuthSecretDeleteConfirmationDialogToggled { is_open: *is_open });
             }
@@ -21178,6 +21180,7 @@ impl TerminalView {
             .then_some(&self.environment_setup_mode_selector)
     }
 
+    #[cfg(any(test, feature = "warp_managed_secrets"))]
     pub fn auth_secret_delete_confirmation_dialog_element(
         &self,
         ctx: &AppContext,

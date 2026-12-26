@@ -16,6 +16,7 @@ use warpui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, DropTarget, DropTargetData, Flex,
     MainAxisSize, ParentElement, Radius, SavePosition, Shrinkable,
 };
+#[cfg(any(test, feature = "cloud_sync"))]
 use warpui::keymap::EditableBinding;
 use warpui::presenter::ChildView;
 use warpui::{
@@ -30,10 +31,13 @@ use crate::appearance::Appearance;
 use crate::pane_group::focus_state::{PaneFocusHandle, PaneGroupFocusEvent};
 use crate::pane_group::pane::ActionOrigin;
 use crate::pane_group::{Direction, SplitPaneState, TabBarHoverIndex};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::telemetry::SharingDialogSource;
 use crate::settings::{PaneSettings, PaneSettingsChangedEvent};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::util::bindings::CustomAction;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 const HAS_SHARED_OBJECT_CONTEXT_KEY: &str = "PaneView_HasSharedObject";
 const FOCUS_FADE: Duration = Duration::from_millis(100);
 
@@ -46,6 +50,7 @@ const FOCUS_FADE: Duration = Duration::from_millis(100);
 /// the width finite while still producing a representative header ghost.
 const DRAG_PREVIEW_HEADER_MAX_WIDTH: f32 = 400.;
 
+#[cfg(any(test, feature = "cloud_sync"))]
 pub fn init(app: &mut AppContext) {
     use warpui::keymap::macros::*;
 
@@ -297,6 +302,7 @@ impl<P: BackingView> PaneView<P> {
                 self.header.update(ctx, |header, ctx| {
                     header.set_toolbelt_buttons(buttons, ctx);
                 });
+                #[cfg(any(test, feature = "cloud_sync"))]
                 if matches!(event, PaneConfigurationEvent::SharedSessionLinkChanged) {
                     self.header.update(ctx, |header, ctx| {
                         header.refresh_shared_session_link(ctx);
@@ -304,16 +310,19 @@ impl<P: BackingView> PaneView<P> {
                 }
                 ctx.notify();
             }
+            #[cfg(any(test, feature = "cloud_sync"))]
             PaneConfigurationEvent::ShareableObjectChanged(object) => {
                 self.header.update(ctx, |header, ctx| {
                     header.set_shareable_object(object.clone(), ctx);
                 });
             }
+            #[cfg(any(test, feature = "cloud_sync"))]
             PaneConfigurationEvent::ToggleSharingDialog(source) => {
                 self.header.update(ctx, |header, ctx| {
                     header.share_pane_contents(*source, ctx);
                 });
             }
+            #[cfg(any(test, feature = "cloud_sync"))]
             PaneConfigurationEvent::OpenSharingQrCode(source) => {
                 self.header.update(ctx, |header, ctx| {
                     header.open_shared_session_qr_code(*source, ctx);
@@ -532,6 +541,7 @@ impl<P: BackingView> View for PaneView<P> {
         .finish()
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn keymap_context(&self, ctx: &AppContext) -> warpui::keymap::Context {
         let mut keymap_context = Self::default_keymap_context();
         if self.header.as_ref(ctx).is_sharing_dialog_enabled(ctx) {
@@ -558,6 +568,7 @@ impl<P: BackingView> View for PaneView<P> {
 impl<P: BackingView> TypedActionView for PaneView<P> {
     type Action = PaneAction;
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
         match action {
             PaneAction::ShareContents => self.header.update(ctx, |header, ctx| {

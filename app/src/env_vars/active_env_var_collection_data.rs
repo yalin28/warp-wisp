@@ -5,7 +5,9 @@ use crate::cloud_object::breadcrumbs::ContainingObject;
 use crate::cloud_object::model::persistence::CloudModelEvent;
 use crate::cloud_object::model::view::CloudViewModel;
 use crate::cloud_object::{CloudObject, Owner, Revision, Space};
-use crate::drive::sharing::{ContentEditability, SharingAccessLevel};
+use crate::drive::sharing::ContentEditability;
+#[cfg(any(test, feature = "cloud_sync"))]
+use crate::drive::sharing::SharingAccessLevel;
 use crate::env_vars::CloudEnvVarCollection;
 use crate::server::cloud_objects::update_manager::{
     ObjectOperation, OperationSuccessType, UpdateManagerEvent,
@@ -195,6 +197,7 @@ impl ActiveEnvVarCollectionData {
     }
 
     /// The current user's access level on this env var collection.
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub fn access_level(&self, app: &AppContext) -> SharingAccessLevel {
         match &self.active_env_var_collection {
             ActiveEnvVarCollection::CommittedEnvVarCollection(sync_id) => {

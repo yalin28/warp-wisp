@@ -1178,6 +1178,7 @@ fn handle_terminal_view_event(
                 group.pane_with_open_environment_setup_mode_selector = is_open.then_some(pane_id);
                 ctx.notify();
             }
+            #[cfg(any(test, feature = "warp_managed_secrets"))]
             Event::AuthSecretDeleteConfirmationDialogToggled { is_open } => {
                 group.pane_with_open_auth_secret_delete_confirmation_dialog =
                     is_open.then_some(pane_id);

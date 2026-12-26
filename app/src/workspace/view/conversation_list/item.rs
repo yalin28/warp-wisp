@@ -1,12 +1,16 @@
 use pathfinder_geometry::vector::vec2f;
 use warp_core::ui::theme::color::internal_colors;
 use warp_util::path::user_friendly_path;
+#[cfg(any(test, feature = "cloud_sync"))]
 use warpui::elements::{
-    AnchorPair, ChildAnchor, ChildView, Container, CrossAxisAlignment, DispatchEventResult,
-    Element, EventHandler, Flex, Highlight, Hoverable, MainAxisAlignment, MainAxisSize,
-    MouseInBehavior, MouseStateHandle, OffsetPositioning, OffsetType, ParentAnchor, ParentElement,
-    ParentOffsetBounds, PositionedElementOffsetBounds, PositioningAxis, SavePosition, Shrinkable,
-    Stack, Text, XAxisAnchor, YAxisAnchor,
+    AnchorPair, ChildView, OffsetType, PositionedElementOffsetBounds, PositioningAxis, XAxisAnchor,
+    YAxisAnchor,
+};
+use warpui::elements::{
+    ChildAnchor, Container, CrossAxisAlignment, DispatchEventResult, Element, EventHandler, Flex,
+    Highlight, Hoverable, MainAxisAlignment, MainAxisSize, MouseInBehavior, MouseStateHandle,
+    OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, SavePosition, Shrinkable,
+    Stack, Text,
 };
 use warpui::fonts::{Properties, Weight};
 use warpui::platform::Cursor;
@@ -20,6 +24,7 @@ use crate::ai::agent_conversations_model::{
 };
 use crate::ai::conversation_status_ui::STATUS_ELEMENT_PADDING;
 use crate::appearance::Appearance;
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::drive::sharing::dialog::SharingDialog;
 use crate::menu::Menu;
 use crate::ui_components::agent_icon::agent_conversation_entry_icon_variant;
@@ -37,6 +42,7 @@ const MAX_TOOLTIP_LENGTH: usize = 80;
 const ICON_SPACING: f32 = 4.;
 
 /// Offset for the sharing dialog from the item row
+#[cfg(any(test, feature = "cloud_sync"))]
 const DIALOG_OFFSET_PIXELS: f32 = -16.;
 
 /// Total size of the agent icon-with-status component rendered in each conversation list
@@ -89,7 +95,9 @@ pub struct ItemProps<'a> {
     pub overflow_menu: &'a ViewHandle<Menu<ConversationListViewAction>>,
     pub overflow_menu_display: OverflowMenuDisplay,
     pub conversation_id: AgentConversationEntryId,
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub sharing_dialog: &'a ViewHandle<SharingDialog>,
+    #[cfg(any(test, feature = "cloud_sync"))]
     pub is_share_dialog_open: bool,
     pub list_position_id: &'a str,
     pub tooltip_opens_right: bool,
@@ -106,7 +114,9 @@ pub fn render_item(props: ItemProps<'_>, app: &AppContext) -> Box<dyn Element> {
         overflow_menu,
         overflow_menu_display,
         conversation_id,
+        #[cfg(any(test, feature = "cloud_sync"))]
         sharing_dialog,
+        #[cfg(any(test, feature = "cloud_sync"))]
         is_share_dialog_open,
         list_position_id,
         tooltip_opens_right,
@@ -330,9 +340,12 @@ pub fn render_item(props: ItemProps<'_>, app: &AppContext) -> Box<dyn Element> {
 
     // Wrap in a stack to support the sharing dialog overlay
     let position_id = conversation_item_position_id(&conversation_id);
-    let mut item_stack = Stack::new().with_child(event_handler);
+    let item_stack = Stack::new().with_child(event_handler);
+    #[cfg(any(test, feature = "cloud_sync"))]
+    let mut item_stack = item_stack;
 
     // Add the sharing dialog as a positioned overlay when open for this item
+    #[cfg(any(test, feature = "cloud_sync"))]
     if is_share_dialog_open {
         // Position the dialog to the right of the item row
         item_stack.add_positioned_overlay_child(

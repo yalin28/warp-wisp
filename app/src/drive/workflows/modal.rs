@@ -42,7 +42,8 @@ use crate::editor::{
     PlainTextEditorViewAction as EditorAction, PropagateAndNoOpNavigationKeys, TextOptions,
     TextStyleOperation,
 };
-use crate::menu::{Event, Menu, MenuItem, MenuItemFields};
+use crate::menu::{Event, Menu, MenuItemFields};
+#[cfg(any(test, feature = "cloud_sync"))]
 use crate::network::NetworkStatus;
 use crate::server::cloud_objects::update_manager::UpdateManager;
 use crate::server::ids::{ClientId, SyncId};
@@ -155,6 +156,7 @@ pub enum WorkflowModalAction {
     ViewInWarpDrive(WarpDriveItemId),
     OpenOverflowMenu,
     CopyObjectToClipboard,
+    #[cfg(any(test, feature = "cloud_sync"))]
     TrashObject,
 }
 
@@ -570,7 +572,27 @@ impl WorkflowModal {
     }
 
     fn open_overflow_menu(&mut self, ctx: &mut ViewContext<Self>) {
-        let menu_items = self.menu_items(ctx);
+        let mut menu_items = Vec::new();
+
+        // Add "Copy workflow text" to menu
+        menu_items.push(
+            MenuItemFields::new("Copy workflow text")
+                .with_on_select_action(WorkflowModalAction::CopyObjectToClipboard)
+                .with_icon(Icon::CopyMenuItem)
+                .into_item(),
+        );
+
+        // Add "Trash" to menu
+        #[cfg(any(test, feature = "cloud_sync"))]
+        if self.is_online(ctx) {
+            menu_items.push(
+                MenuItemFields::new("Trash")
+                    .with_on_select_action(WorkflowModalAction::TrashObject)
+                    .with_icon(Icon::Trash)
+                    .into_item(),
+            );
+        }
+
         // We need to set items every time the menu is opened because we don't know whether the Trash action is available
         ctx.update_view(&self.menu, |menu, ctx| {
             menu.set_items(menu_items, ctx);
@@ -613,6 +635,7 @@ impl WorkflowModal {
         }
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn trash_object(&mut self, ctx: &mut ViewContext<Self>) {
         if let Some(workflow_id) = self.workflow_id {
             self.close_overflow_menu(ctx);
@@ -627,30 +650,6 @@ impl WorkflowModal {
                 );
             });
         }
-    }
-
-    fn menu_items(&self, app: &AppContext) -> Vec<MenuItem<WorkflowModalAction>> {
-        let mut menu_items = Vec::new();
-
-        // Add "Copy workflow text" to menu
-        menu_items.push(
-            MenuItemFields::new("Copy workflow text")
-                .with_on_select_action(WorkflowModalAction::CopyObjectToClipboard)
-                .with_icon(Icon::CopyMenuItem)
-                .into_item(),
-        );
-
-        // Add "Trash" to menu
-        if self.is_online(app) {
-            menu_items.push(
-                MenuItemFields::new("Trash")
-                    .with_on_select_action(WorkflowModalAction::TrashObject)
-                    .with_icon(Icon::Trash)
-                    .into_item(),
-            );
-        }
-
-        menu_items
     }
 
     pub fn should_show_unsaved_changes_dialog(&self, app: &AppContext) -> bool {
@@ -1292,6 +1291,7 @@ impl WorkflowModal {
             || self.show_enum_creation_dialog
     }
 
+    #[cfg(any(test, feature = "cloud_sync"))]
     fn is_online(&self, app: &AppContext) -> bool {
         NetworkStatus::as_ref(app).is_online()
     }
@@ -1803,6 +1803,7 @@ impl TypedActionView for WorkflowModal {
             }
             WorkflowModalAction::OpenOverflowMenu => self.open_overflow_menu(ctx),
             WorkflowModalAction::CopyObjectToClipboard => self.copy_object_to_clipboard(ctx),
+            #[cfg(any(test, feature = "cloud_sync"))]
             WorkflowModalAction::TrashObject => self.trash_object(ctx),
         }
     }

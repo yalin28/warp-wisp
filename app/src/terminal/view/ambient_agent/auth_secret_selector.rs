@@ -8,7 +8,7 @@ use warp_core::ui::appearance::Appearance;
 use warp_core::ui::theme::Fill;
 use warp_core::ui::theme::color::internal_colors;
 use warp_errors::report_if_error;
-use warp_managed_secrets::client::SecretOwner;
+use warp_managed_secrets::SecretOwner;
 use warpui::elements::{
     Border, ChildAnchor, ChildView, OffsetPositioning, ParentAnchor, ParentElement as _,
     ParentOffsetBounds, Stack,
@@ -265,10 +265,13 @@ impl AuthSecretSelector {
         }
         self.is_menu_open = is_open;
         if is_open {
-            let harness = self.ambient_agent_model.as_ref(ctx).selected_harness();
-            HarnessAvailabilityModel::handle(ctx).update(ctx, |model, ctx| {
-                model.ensure_auth_secrets_fetched(harness, ctx);
-            });
+            #[cfg(feature = "warp_managed_secrets")]
+            {
+                let harness = self.ambient_agent_model.as_ref(ctx).selected_harness();
+                HarnessAvailabilityModel::handle(ctx).update(ctx, |model, ctx| {
+                    model.ensure_auth_secrets_fetched(harness, ctx);
+                });
+            }
             let selected_action = self
                 .ambient_agent_model
                 .as_ref(ctx)
