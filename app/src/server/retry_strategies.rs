@@ -1,7 +1,10 @@
+#[cfg(any(test, feature = "session_transport"))]
 use std::future::Future;
 use std::time::Duration;
 
+#[cfg(any(test, feature = "session_transport"))]
 use anyhow::{Result, anyhow};
+#[cfg(any(test, feature = "session_transport"))]
 use warpui::r#async::Timer;
 use warpui::{RetryOption, duration_with_jitter};
 
@@ -112,6 +115,7 @@ pub(crate) fn is_auth_error(e: &anyhow::Error) -> bool {
 }
 
 /// Maximum total attempts per operation (initial attempt plus retries on transient errors).
+#[cfg(any(test, feature = "session_transport"))]
 pub(crate) const MAX_ATTEMPTS: usize = 3;
 
 /// Base backoff between retry attempts; each subsequent attempt multiplies by [`BACKOFF_FACTOR`].
@@ -124,7 +128,7 @@ const BACKOFF_FACTOR: f32 = 2.0;
 const BACKOFF_JITTER: f32 = 0.3;
 
 /// Ceiling on the backoff exponent, so a caller with a larger budget than
-/// [`MAX_ATTEMPTS`] can't grow the interval without bound (or overflow the
+/// `MAX_ATTEMPTS` can't grow the interval without bound (or overflow the
 /// multiplication). At [`BACKOFF_FACTOR`] this caps a single wait at ~32s.
 const BACKOFF_MAX_EXPONENT: i32 = 6;
 
@@ -151,6 +155,7 @@ pub(crate) fn backoff_after_attempts(attempts_made: usize) -> Duration {
 /// Transient errors (per [`is_transient_http_error`]) are retried up to [`MAX_ATTEMPTS`]
 /// total. Permanent errors return immediately. A warning is logged between attempts so
 /// retries are visible in logs.
+#[cfg(any(test, feature = "session_transport"))]
 pub(crate) async fn with_bounded_retry<T, F, Fut>(operation: &str, attempt_fn: F) -> Result<T>
 where
     F: FnMut() -> Fut,
@@ -166,6 +171,7 @@ where
 /// Otherwise behaves identically: exponential backoff between attempts (see
 /// [`backoff_after_attempts`]), a warning logged before each retry, and the last error
 /// returned once `max_attempts` is reached.
+#[cfg(any(test, feature = "session_transport"))]
 pub(crate) async fn with_bounded_retry_using<T, F, Fut>(
     operation: &str,
     max_attempts: usize,

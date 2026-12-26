@@ -750,6 +750,7 @@ impl ServerApi {
     }
 
     /// Sends a POST request to a public API endpoint that returns no response body.
+    #[cfg(any(test, feature = "session_transport", feature = "agent_events"))]
     async fn post_public_api_unit<B>(&self, path: &str, body: &B) -> Result<()>
     where
         B: Serialize,

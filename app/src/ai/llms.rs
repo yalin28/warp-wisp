@@ -181,6 +181,7 @@ pub fn model_leading_icon(llm: &LLMInfo, flags: ModelIconFlags) -> Icon {
 /// but was migrated to store a full [`ModelsByFeature`].
 pub const MODELS_BY_FEATURE_CACHE_KEY: &str = "AvailableLLMs";
 const CUSTOM_ENDPOINT_USAGE_FALLBACK_LABEL: &str = "Custom endpoint";
+#[cfg(any(test, feature = "session_transport"))]
 const CLOUD_FALLBACK_OZ_MODEL_ID: &str = "auto";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1080,6 +1081,7 @@ impl LLMPreferences {
 
     /// Returns a cloud-runnable Oz model id, falling back to server-side
     /// automatic model selection when the requested model is local-only.
+    #[cfg(any(test, feature = "session_transport"))]
     pub(crate) fn cloud_runnable_oz_model_id_or_fallback(&self, id: &LLMId) -> String {
         if self.is_cloud_runnable_oz_model_id(id) {
             id.to_string()

@@ -1,29 +1,40 @@
 //! [`TerminalView`]-specific implementation for ambient agent functionality.
 
+#[cfg(any(test, feature = "session_transport"))]
 use std::cell::Cell;
+#[cfg(any(test, feature = "session_transport"))]
 use std::rc::Rc;
 
 use warp_cli::agent::Harness;
 use warp_core::features::FeatureFlag;
+#[cfg(any(test, feature = "session_transport"))]
 use warp_core::send_telemetry_from_ctx;
 use warp_core::ui::appearance::Appearance;
 use warp_terminal::model::BlockId;
 use warpui::elements::Align;
-use warpui::prelude::{Empty, Vector2F};
-use warpui::{AppContext, Element, ModelHandle, SingletonEntity, ViewContext, ViewHandle};
+use warpui::prelude::Empty;
+#[cfg(any(test, feature = "session_transport"))]
+use warpui::prelude::Vector2F;
+use warpui::{AppContext, Element, SingletonEntity, ViewContext};
+#[cfg(any(test, feature = "session_transport"))]
+use warpui::{ModelHandle, ViewHandle};
 
+use super::AmbientAgentViewModelEvent;
 use super::loading_screen::{
     render_cloud_mode_cancelled_screen, render_cloud_mode_error_screen,
     render_cloud_mode_github_auth_required_screen, render_cloud_mode_loading_screen,
 };
-use super::{AmbientAgentEntryBlock, AmbientAgentViewModel, AmbientAgentViewModelEvent};
+#[cfg(any(test, feature = "session_transport"))]
+use super::{AmbientAgentEntryBlock, AmbientAgentViewModel};
 use crate::ai::AIRequestUsageModel;
 use crate::ai::agent::conversation::{AIConversationId, ConversationStatus};
 use crate::ai::agent::{RenderableAIError, display_user_query_with_mode};
 #[cfg(not(target_family = "wasm"))]
 use crate::ai::agent_sdk::driver::harness::auth_check_command_for;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::ambient_agents::telemetry::{CloudAgentTelemetryEvent, CloudModeEntryPoint};
 use crate::ai::blocklist::BlocklistAIHistoryModel;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::pane_group::TerminalViewResources;
 use crate::terminal::CLIAgent;
 use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
@@ -558,6 +569,7 @@ impl TerminalView {
 
     /// Start a cloud mode session nested under this one, pushing a new pane onto this view's
     /// pane_stack and returning the pushed view + model handle.
+    #[cfg(any(test, feature = "session_transport"))]
     pub(crate) fn start_cloud_mode(
         &mut self,
         ctx: &mut ViewContext<Self>,

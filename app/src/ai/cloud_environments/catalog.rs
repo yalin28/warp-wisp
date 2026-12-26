@@ -80,6 +80,7 @@ impl CloudEnvironmentCatalog {
 
     /// Returns the saved environment when it still exists, otherwise the
     /// orchestration GUI's case-sensitive name fallback.
+    #[cfg(any(test, feature = "session_transport"))]
     pub fn orchestration_default_environment_id(&self, ctx: &AppContext) -> Option<SyncId> {
         self.saved_environment_id(ctx)
             .or(self.orchestration_default_environment_id)

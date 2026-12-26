@@ -16,6 +16,7 @@ use crate::cloud_object::{
 #[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::sync_queue::QueueItem;
 use crate::settings::AISettings;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::workspaces::user_workspaces::{TeamScope, UserWorkspaces};
 
 mod config;
@@ -25,6 +26,7 @@ pub use config::{ExecutionProfileId, ExecutionProfilesConfig};
 
 /// Result of resolving the cloud agent computer use setting.
 /// Contains both the effective value and whether it's forced by organization policy.
+#[cfg(any(test, feature = "session_transport"))]
 pub struct CloudAgentComputerUseState {
     /// Whether computer use is enabled for cloud agents.
     pub enabled: bool,
@@ -40,6 +42,7 @@ fn effective_base_model<'a>(profile: &AIExecutionProfile, app: &'a AppContext) -
 
 /// Resolves the effective cloud agent computer use state by reading the workspace
 /// autonomy setting and user's local preference from their respective singletons.
+#[cfg(any(test, feature = "session_transport"))]
 pub fn resolve_cloud_agent_computer_use_state(
     scope: &impl TeamScope,
     ctx: &AppContext,

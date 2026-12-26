@@ -1,37 +1,52 @@
+#[cfg(any(test, feature = "session_transport"))]
 use std::time::Duration;
 
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 use futures::channel::oneshot;
 use instant::Instant;
 use session_sharing_protocol::common::SessionId;
 use warp_cli::agent::Harness;
 use warp_core::features::FeatureFlag;
+#[cfg(any(test, feature = "session_transport"))]
 use warp_core::send_telemetry_from_ctx;
 use warp_errors::report_error;
 use warp_terminal::model::BlockId;
-use warpui::r#async::{SpawnedFutureHandle, Timer};
-use warpui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
+#[cfg(any(test, feature = "session_transport"))]
+use warpui::AppContext;
+use warpui::r#async::SpawnedFutureHandle;
+#[cfg(any(test, feature = "session_transport"))]
+use warpui::r#async::Timer;
+use warpui::{Entity, EntityId, ModelContext, SingletonEntity};
 
 use super::AmbientAgentProgressUIState;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
 use crate::ai::agent::conversation::AIConversationId;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::agent::extract_user_query_mode;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::ambient_agents::github_auth_notifier::{GitHubAuthEvent, GitHubAuthNotifier};
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 use crate::ai::ambient_agents::spawn::monitor_spawned_task;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::ambient_agents::spawn::{AmbientAgentEvent, spawn_task, submit_run_followup};
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::ambient_agents::task::{HarnessAuthSecretsConfig, HarnessConfig};
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::ambient_agents::telemetry::CloudAgentTelemetryEvent;
 use crate::ai::ambient_agents::{AgentSource, AmbientAgentTaskId};
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::blocklist::BlocklistAIHistoryModel;
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 use crate::ai::blocklist::handoff::{HandoffCommitFailure, HandoffCreated, handoff_dispatch_error};
 use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::execution_profiles::{
     CloudAgentComputerUseState, resolve_cloud_agent_computer_use_state,
 };
 use crate::ai::harness_availability::HarnessAvailabilityModel;
 use crate::ai::llms::{LLMId, LLMPreferences};
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::orchestration::{
     CloudAgentStartupBlocker, CloudAgentStartupFailure, CloudAgentStartupIssue,
     classify_cloud_agent_startup_error, should_disable_snapshot,
@@ -41,11 +56,12 @@ use crate::cloud_object::model::persistence::{CloudModel, CloudModelEvent};
 use crate::server::cloud_objects::update_manager::UpdateManager;
 use crate::server::ids::{ServerId, SyncId};
 use crate::server::server_api::ServerApiProvider;
-use crate::server::server_api::ai::{
-    AgentConfigSnapshot, AmbientAgentTaskState, AttachmentInput, SpawnAgentRequest,
-};
+use crate::server::server_api::ai::{AgentConfigSnapshot, SpawnAgentRequest};
+#[cfg(any(test, feature = "session_transport"))]
+use crate::server::server_api::ai::{AmbientAgentTaskState, AttachmentInput};
 use crate::terminal::CLIAgent;
 use crate::terminal::view::ambient_agent::{SetupCommandGroupId, SetupCommandState};
+#[cfg(any(test, feature = "session_transport"))]
 use crate::workspaces::user_workspaces::TeamScope;
 
 /// Tracks progress timestamps for each step during ambient agent spawning.
@@ -62,6 +78,7 @@ pub struct AgentProgress {
 }
 
 impl AgentProgress {
+    #[cfg(any(test, feature = "session_transport"))]
     fn new() -> Self {
         Self {
             spawned_at: Instant::now(),
@@ -115,7 +132,7 @@ pub enum Status {
     /// The agent was cancelled.
     Cancelled { progress: AgentProgress },
 }
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 enum LocalToCloudHandoffState {
     Preparing { cancel: oneshot::Sender<()> },
     Monitoring,
@@ -187,7 +204,7 @@ pub struct AmbientAgentViewModel {
     /// Prompt text for a follow-up that has been submitted but not yet attached to a new session.
     pending_followup_prompt: Option<String>,
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     local_to_cloud_handoff_state: Option<LocalToCloudHandoffState>,
 }
 
@@ -204,6 +221,7 @@ impl AmbientAgentViewModel {
             },
         );
 
+        #[cfg(any(test, feature = "session_transport"))]
         ctx.subscribe_to_model(&GitHubAuthNotifier::handle(ctx), |me, _, event, ctx| {
             if matches!(event, GitHubAuthEvent::AuthCompleted) {
                 me.handle_github_auth_completed(ctx);
@@ -255,7 +273,7 @@ impl AmbientAgentViewModel {
             active_execution_session_id: None,
             last_ended_execution_session_id: None,
             pending_followup_prompt: None,
-            #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+            #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
             local_to_cloud_handoff_state: None,
         }
     }
@@ -266,11 +284,7 @@ impl AmbientAgentViewModel {
 
     /// The terminal view this model belongs to. Used by the handoff open path
     /// to seed the source conversation's selected model onto this pane.
-    ///
-    /// Only the local→cloud handoff callers use this, and they are gated to
-    /// non-wasm targets; gate the getter the same way so it isn't flagged as
-    /// dead code on the wasm build.
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     pub(crate) fn terminal_view_id(&self) -> EntityId {
         self.terminal_view_id
     }
@@ -487,17 +501,17 @@ impl AmbientAgentViewModel {
     /// True when this pane is a local-to-cloud handoff pane. Set when the handoff opens
     /// the pane and stays true through and past the spawn.
     pub(crate) fn is_local_to_cloud_handoff(&self) -> bool {
-        #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+        #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
         {
             self.local_to_cloud_handoff_state.is_some()
         }
-        #[cfg(not(all(feature = "local_fs", not(target_family = "wasm"))))]
+        #[cfg(not(all(not(target_family = "wasm"), any(test, feature = "session_transport"))))]
         {
             false
         }
     }
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     pub(crate) fn begin_local_to_cloud_handoff(
         &mut self,
         request: SpawnAgentRequest,
@@ -520,7 +534,7 @@ impl AmbientAgentViewModel {
         ctx.emit(AmbientAgentViewModelEvent::DispatchedAgent);
     }
     /// `HandoffInitiated.injection_path`. No-op when no handoff context is set.
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     pub(crate) fn monitor_created_handoff(
         &mut self,
         created: HandoffCreated,
@@ -569,7 +583,7 @@ impl AmbientAgentViewModel {
         );
     }
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     pub(crate) fn handle_handoff_commit_failure(
         &mut self,
         failure: HandoffCommitFailure,
@@ -894,6 +908,7 @@ impl AmbientAgentViewModel {
         ctx.emit(AmbientAgentViewModelEvent::ExecutionSessionReady { session_id });
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     pub fn submit_cloud_followup(&mut self, prompt: String, ctx: &mut ModelContext<Self>) {
         if !FeatureFlag::HandoffCloudCloud.is_enabled() {
             log::warn!("Attempted to submit cloud follow-up while HandoffCloudCloud is disabled");
@@ -966,7 +981,7 @@ impl AmbientAgentViewModel {
         self.last_ended_execution_session_id = None;
         self.pending_followup_prompt = None;
         self.request = None;
-        #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+        #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
         {
             self.local_to_cloud_handoff_state = None;
         }
@@ -986,6 +1001,7 @@ impl AmbientAgentViewModel {
     /// host (`WARP_CLOUD_MODE_DEFAULT_HOST`), and the pane's currently-selected env
     /// and harness. Shared by `spawn_agent` and the local-to-cloud handoff path so
     /// both flows route to the same worker host and inherit the same defaults.
+    #[cfg(any(test, feature = "session_transport"))]
     pub(crate) fn build_default_spawn_config(
         &self,
         scope: &impl TeamScope,
@@ -1040,6 +1056,7 @@ impl AmbientAgentViewModel {
         }
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     /// Spawn an ambient agent with the given prompt and current session configuration.
     pub fn spawn_agent(
         &mut self,
@@ -1073,6 +1090,7 @@ impl AmbientAgentViewModel {
         self.spawn_internal(request, ctx);
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     /// Spawn an ambient agent with a fully-constructed request.
     pub fn spawn_agent_with_request(
         &mut self,
@@ -1107,6 +1125,7 @@ impl AmbientAgentViewModel {
         self.spawn_internal(request, ctx);
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     /// Stores `request` and starts the combined spawn-and-monitor stream.
     fn start_spawn_stream(&mut self, mut request: SpawnAgentRequest, ctx: &mut ModelContext<Self>) {
         request.interactive = Some(true);
@@ -1121,6 +1140,7 @@ impl AmbientAgentViewModel {
         );
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     /// Spawn an ambient agent given `request`.
     fn spawn_internal(&mut self, request: SpawnAgentRequest, ctx: &mut ModelContext<Self>) {
         self.start_spawn_stream(request, ctx);
@@ -1132,6 +1152,7 @@ impl AmbientAgentViewModel {
         ctx.emit(AmbientAgentViewModelEvent::DispatchedAgent);
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     fn handle_ambient_agent_event_result(
         &mut self,
         event_result: Result<AmbientAgentEvent, anyhow::Error>,
@@ -1153,6 +1174,7 @@ impl AmbientAgentViewModel {
         }
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     fn handle_ambient_agent_event(
         &mut self,
         event: AmbientAgentEvent,
@@ -1284,6 +1306,7 @@ impl AmbientAgentViewModel {
         }
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     fn handle_ambient_agent_stream_error(
         &mut self,
         err: anyhow::Error,
@@ -1317,6 +1340,7 @@ impl AmbientAgentViewModel {
         }
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     /// Starts the periodic timer that updates the progress UI while waiting for a session.
     fn start_progress_timer(&mut self, ctx: &mut ModelContext<Self>) {
         // Don't start a new timer if one is already running.
@@ -1348,6 +1372,7 @@ impl AmbientAgentViewModel {
         }
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     /// Handles a spawn error by transitioning to the Failed state.
     fn handle_spawn_error(&mut self, error_message: String, ctx: &mut ModelContext<Self>) {
         self.stop_progress_timer();
@@ -1378,6 +1403,7 @@ impl AmbientAgentViewModel {
         ctx.emit(AmbientAgentViewModelEvent::Failed { error_message });
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     /// Handles the need for GitHub authentication by transitioning to the NeedsGithubAuth state.
     fn handle_needs_github_auth(
         &mut self,
@@ -1422,6 +1448,7 @@ impl AmbientAgentViewModel {
         ctx.emit(AmbientAgentViewModelEvent::NeedsGithubAuth);
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     fn handle_github_auth_completed(&mut self, ctx: &mut ModelContext<Self>) {
         if !matches!(self.status, Status::NeedsGithubAuth { .. }) {
             return;
@@ -1458,7 +1485,7 @@ impl AmbientAgentViewModel {
 
         self.status = Status::Cancelled { progress };
         self.pending_followup_prompt = None;
-        #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+        #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
         {
             self.local_to_cloud_handoff_state = match self.local_to_cloud_handoff_state.take() {
                 Some(LocalToCloudHandoffState::Preparing { cancel }) => {

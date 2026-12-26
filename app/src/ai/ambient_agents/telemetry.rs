@@ -11,6 +11,7 @@ use crate::server::ids::ServerId;
 #[serde(rename_all = "snake_case")]
 pub enum CloudModeEntryPoint {
     /// User entered Cloud Mode from an existing local terminal session (e.g., via keyboard shortcut or command).
+    #[cfg(any(test, feature = "session_transport"))]
     LocalSession,
     /// User entered Cloud Mode through the Oz launch modal.
     OzLaunchModal,
@@ -18,6 +19,7 @@ pub enum CloudModeEntryPoint {
     EntryBlock,
 }
 
+#[cfg(any(test, feature = "session_transport"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HandoffSurface {
@@ -45,6 +47,7 @@ pub enum HandoffEntryPoint {
 /// Describes which synthetic-input path drives an empty-prompt handoff.
 /// Captured at handoff initiation so telemetry reflects the intended path
 /// regardless of whether the snapshot derivation later produces content.
+#[cfg(any(test, feature = "session_transport"))]
 #[cfg_attr(target_family = "wasm", allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -78,12 +81,14 @@ pub enum CloudAgentTelemetryEvent {
     /// User opened the environment management pane from the environment selector.
     OpenedEnvironmentManagementPane,
     /// Ambient agent failed to dispatch or encountered an error during subscription.
+    #[cfg(any(test, feature = "session_transport"))]
     DispatchFailed {
         /// Error message describing the failure.
         error: String,
     },
     /// User initiated a local-to-cloud handoff.
     #[cfg_attr(target_family = "wasm", allow(dead_code))]
+    #[cfg(any(test, feature = "session_transport"))]
     HandoffInitiated {
         /// How the handoff was triggered.
         entry_point: HandoffEntryPoint,
@@ -102,6 +107,7 @@ pub enum CloudAgentTelemetryEvent {
     /// Fires once per handoff before the cloud run is spawned.
     /// Pair with `HandoffInitiated` on the same run.
     #[cfg_attr(target_family = "wasm", allow(dead_code))]
+    #[cfg(any(test, feature = "session_transport"))]
     HandoffSnapshotPrepared {
         /// True when derived workspace content was attached to the handoff.
         derived_workspace_had_content: bool,
@@ -132,9 +138,11 @@ impl TelemetryEvent for CloudAgentTelemetryEvent {
                 "environment_id": environment_id.map(|id| id.to_string()),
             })),
             CloudAgentTelemetryEvent::OpenedEnvironmentManagementPane => None,
+            #[cfg(any(test, feature = "session_transport"))]
             CloudAgentTelemetryEvent::DispatchFailed { error } => Some(json!({
                 "error": error,
             })),
+            #[cfg(any(test, feature = "session_transport"))]
             CloudAgentTelemetryEvent::HandoffInitiated {
                 entry_point,
                 surface,
@@ -148,6 +156,7 @@ impl TelemetryEvent for CloudAgentTelemetryEvent {
                 "empty_prompt": empty_prompt,
                 "injection_path": injection_path,
             })),
+            #[cfg(any(test, feature = "session_transport"))]
             CloudAgentTelemetryEvent::HandoffSnapshotPrepared {
                 derived_workspace_had_content,
             } => Some(json!({
@@ -183,8 +192,11 @@ impl TelemetryEventDesc for CloudAgentTelemetryEventDiscriminants {
             Self::EnvironmentSelectorOpened => "AmbientAgent.CloudMode.EnvironmentSelector.Opened",
             Self::EnvironmentSelected => "AmbientAgent.CloudMode.EnvironmentSelector.Selected",
             Self::OpenedEnvironmentManagementPane => "AmbientAgent.EnvironmentSettings.Opened",
+            #[cfg(any(test, feature = "session_transport"))]
             Self::DispatchFailed => "AmbientAgent.DispatchFailed",
+            #[cfg(any(test, feature = "session_transport"))]
             Self::HandoffInitiated => "AmbientAgent.Handoff.Initiated",
+            #[cfg(any(test, feature = "session_transport"))]
             Self::HandoffSnapshotPrepared => "AmbientAgent.Handoff.SnapshotPrepared",
             Self::SleepPromptShown => "AmbientAgent.Handoff.SleepPrompt.Shown",
             Self::SleepPromptEnabled => "AmbientAgent.Handoff.SleepPrompt.Enabled",
@@ -198,8 +210,11 @@ impl TelemetryEventDesc for CloudAgentTelemetryEventDiscriminants {
             Self::EnvironmentSelectorOpened => "User opened the environment selector menu",
             Self::EnvironmentSelected => "User selected an environment from the selector",
             Self::OpenedEnvironmentManagementPane => "User opened the environment management pane",
+            #[cfg(any(test, feature = "session_transport"))]
             Self::DispatchFailed => "Ambient agent failed to dispatch or encountered an error",
+            #[cfg(any(test, feature = "session_transport"))]
             Self::HandoffInitiated => "User initiated a local-to-cloud handoff",
+            #[cfg(any(test, feature = "session_transport"))]
             Self::HandoffSnapshotPrepared => {
                 "Handoff snapshot upload settled; reports whether it carried content"
             }

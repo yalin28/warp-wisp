@@ -19624,6 +19624,7 @@ impl TerminalView {
         }
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     fn restore_followup_prompt_after_failed_submission(
         &mut self,
         prompt: &str,
@@ -19639,6 +19640,7 @@ impl TerminalView {
         ctx.notify();
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     fn try_submit_pending_cloud_followup(
         &mut self,
         prompt: String,
@@ -19752,6 +19754,9 @@ impl TerminalView {
                 });
             }
             InputEvent::SubmitCloudFollowup { prompt } => {
+                #[cfg(not(any(test, feature = "session_transport")))]
+                let _ = prompt;
+                #[cfg(any(test, feature = "session_transport"))]
                 if FeatureFlag::HandoffCloudCloud.is_enabled()
                     && self.try_submit_pending_cloud_followup(prompt.clone(), ctx)
                 {

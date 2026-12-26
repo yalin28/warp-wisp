@@ -20,12 +20,12 @@
 use super::PendingAttachment;
 use crate::server::server_api::ai::AttachmentInput;
 
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "local_fs", any(test, feature = "session_transport")))]
 mod pipeline;
 #[cfg(feature = "local_fs")]
 pub(crate) mod touched_repos;
 
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "local_fs", any(test, feature = "session_transport")))]
 #[cfg_attr(not(feature = "tui"), allow(unused_imports))]
 pub use pipeline::{
     HandoffCommitFailure, HandoffCommitOutcome, HandoffCreated, HandoffPrepareError,

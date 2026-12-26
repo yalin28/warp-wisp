@@ -109,10 +109,12 @@ pub use crate::ai::agent::UserQueryMode;
 use crate::ai::agent::api::ServerConversationToken;
 use crate::ai::agent::conversation::{AIAgentHarness, ServerAIConversationMetadata};
 use crate::ai::ambient_agents::AmbientAgentTaskId;
+#[cfg(any(test, feature = "session_transport"))]
+pub use crate::ai::ambient_agents::TaskStatusMessage;
 // Re-export ambient agent types for backwards compatibility
 pub use crate::ai::ambient_agents::{
     AgentConfigSnapshot, AgentSource, AmbientAgentTask, AmbientAgentTaskState, ExecutionLocation,
-    TaskStatusMessage, task::AttachmentInput,
+    task::AttachmentInput,
 };
 use crate::ai::artifacts::Artifact;
 use crate::ai::harness_availability::HarnessAvailability;
@@ -259,6 +261,7 @@ pub struct ForkConversationResponse {
     pub forked_conversation_id: String,
 }
 
+#[cfg(any(test, feature = "session_transport"))]
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct RunFollowupRequest {
     pub message: String,
@@ -350,6 +353,7 @@ pub struct ReadAgentMessageResponse {
     pub read_at: Option<String>,
 }
 
+#[cfg(any(test, feature = "session_transport"))]
 #[derive(serde::Deserialize)]
 pub struct SpawnAgentResponse {
     pub task_id: AmbientAgentTaskId,
@@ -658,6 +662,7 @@ pub(crate) fn build_list_agent_runs_url(limit: i32, filter: &TaskListFilter) -> 
     url
 }
 
+#[cfg(any(test, feature = "session_transport"))]
 pub(crate) fn build_run_followup_url(run_id: &AmbientAgentTaskId) -> String {
     format!("agent/runs/{run_id}/followups")
 }
@@ -778,6 +783,7 @@ pub trait AIClient: 'static + Send + Sync {
         session_debug_until: Option<DateTime<Utc>>,
     ) -> anyhow::Result<(), anyhow::Error>;
 
+    #[cfg(any(test, feature = "session_transport"))]
     async fn spawn_agent(
         &self,
         request: SpawnAgentRequest,
@@ -808,6 +814,7 @@ pub trait AIClient: 'static + Send + Sync {
         destination: &Path,
     ) -> anyhow::Result<(), anyhow::Error>;
 
+    #[cfg(any(test, feature = "session_transport"))]
     async fn submit_run_followup(
         &self,
         run_id: &AmbientAgentTaskId,
@@ -1324,6 +1331,7 @@ impl AIClient for ServerApi {
         }
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     async fn spawn_agent(
         &self,
         request: SpawnAgentRequest,
@@ -1372,6 +1380,7 @@ impl AIClient for ServerApi {
         Ok(response)
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     async fn submit_run_followup(
         &self,
         run_id: &AmbientAgentTaskId,

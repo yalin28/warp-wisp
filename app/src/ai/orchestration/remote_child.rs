@@ -1,13 +1,19 @@
 //! Classifies cloud-agent startup errors for the surfaces that still render them.
+#[cfg(any(test, feature = "session_transport"))]
 use warpui::{AppContext, SingletonEntity as _};
 
 use crate::ChannelState;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::ai::ambient_agents::{
     OUT_OF_CREDITS_TASK_FAILURE_MESSAGE, SERVER_OVERLOADED_TASK_FAILURE_MESSAGE, github_auth_url,
 };
+#[cfg(any(test, feature = "session_transport"))]
 use crate::server::server_api::{AIApiError, ClientError, CloudAgentCapacityError};
+#[cfg(any(test, feature = "session_transport"))]
 use crate::settings::PrivacySettings;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::workspaces::user_workspaces::UserWorkspaces;
+#[cfg(any(test, feature = "session_transport"))]
 use crate::workspaces::workspace::AdminEnablementSetting;
 
 /// A recoverable startup condition that requires user action.
@@ -15,11 +21,13 @@ use crate::workspaces::workspace::AdminEnablementSetting;
 /// The GUI represents this as `ambient_agent::Status::NeedsGithubAuth`.
 /// Orchestrated children retain their surface so the user can follow the
 /// remediation link, but the original child launch still resolves as failed.
+#[cfg(any(test, feature = "session_transport"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CloudAgentStartupBlocker {
     GitHubAuthRequired { message: String, auth_url: String },
 }
 
+#[cfg(any(test, feature = "session_transport"))]
 #[cfg_attr(not(feature = "tui"), allow(dead_code))]
 impl CloudAgentStartupBlocker {
     pub fn message(&self) -> &str {
@@ -40,6 +48,7 @@ impl CloudAgentStartupBlocker {
 /// The GUI represents these as `ambient_agent::Status::Failed`. Unlike a
 /// blocker, a failure has no remediation action that requires retaining an
 /// optimistic orchestrated-child surface.
+#[cfg(any(test, feature = "session_transport"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CloudAgentStartupFailure {
     Capacity { message: String },
@@ -48,6 +57,7 @@ pub enum CloudAgentStartupFailure {
     Other { message: String },
 }
 
+#[cfg(any(test, feature = "session_transport"))]
 #[cfg_attr(not(feature = "tui"), allow(dead_code))]
 impl CloudAgentStartupFailure {
     pub fn message(&self) -> &str {
@@ -109,6 +119,7 @@ impl CloudAgentStartupPresentation {
 /// This distinction preserves the existing orchestrated-child contract:
 /// blockers remain visible for user action, while terminal failures are
 /// eligible for failed-launch cleanup.
+#[cfg(any(test, feature = "session_transport"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CloudAgentStartupIssue {
     Blocked(CloudAgentStartupBlocker),
@@ -116,6 +127,7 @@ pub enum CloudAgentStartupIssue {
 }
 
 /// Maps server/client launch failures into shared startup presentation.
+#[cfg(any(test, feature = "session_transport"))]
 pub fn classify_cloud_agent_startup_error(error: &anyhow::Error) -> CloudAgentStartupIssue {
     if let Some(client_error) = error.downcast_ref::<ClientError>()
         && let Some(auth_url) = &client_error.auth_url
@@ -163,6 +175,7 @@ pub fn classify_cloud_agent_startup_error(error: &anyhow::Error) -> CloudAgentSt
     })
 }
 
+#[cfg(any(test, feature = "session_transport"))]
 pub(crate) fn should_disable_snapshot(ctx: &AppContext) -> bool {
     let privacy = PrivacySettings::as_ref(ctx);
     if !privacy.is_cloud_conversation_storage_enabled {

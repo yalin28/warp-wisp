@@ -6,12 +6,14 @@ mod remote_child;
 #[cfg(feature = "tui")]
 mod snapshots;
 
+#[cfg(any(test, feature = "session_transport"))]
 pub(crate) use remote_child::should_disable_snapshot;
 #[cfg_attr(not(feature = "tui"), allow(unused_imports))]
+pub use remote_child::{CloudAgentStartupAuthFlow, CloudAgentStartupPresentation, oz_run_url};
+#[cfg(any(test, feature = "session_transport"))]
 pub use remote_child::{
-    CloudAgentStartupAuthFlow, CloudAgentStartupBlocker, CloudAgentStartupFailure,
-    CloudAgentStartupIssue, CloudAgentStartupPresentation, classify_cloud_agent_startup_error,
-    oz_run_url,
+    CloudAgentStartupBlocker, CloudAgentStartupFailure, CloudAgentStartupIssue,
+    classify_cloud_agent_startup_error,
 };
 #[cfg(feature = "tui")]
 pub use snapshots::{

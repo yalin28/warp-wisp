@@ -4261,6 +4261,7 @@ impl Input {
 
     /// Restores the `&` handoff compose draft after a workspace failure.
     #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(any(test, feature = "session_transport"))]
     pub(crate) fn restore_cloud_handoff_draft(
         &mut self,
         launch: PendingCloudLaunch,

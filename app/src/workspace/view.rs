@@ -120,12 +120,13 @@ use self::vertical_tabs::{
     render_settings_popup, render_summary_pane_kind_icons, show_before_indicator,
     vtab_group_position_id,
 };
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 use super::action::AutoCloudHandoffTrigger;
 use super::action::{
     InitContent, NewSessionMenuAnchor, RestoreConversationLayout, TabContextMenuAnchor,
     VerticalTabsPaneContextMenuTarget, WorkspaceAction,
 };
+#[cfg(any(test, feature = "session_transport"))]
 #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
 use super::auto_handoff::AutoCloudHandoffController;
 pub(crate) use super::close_session_confirmation_dialog::OpenDialogSource;
@@ -153,7 +154,7 @@ use super::util::{
 use super::{ActiveSession, TabBarDropTargetData, TabBarLocation, WorkspaceRegistry, util};
 use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
 use crate::ai::agent::AIAgentInput;
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 use crate::ai::agent::CancellationReason;
 use crate::ai::agent::api::ServerConversationToken;
 #[cfg(not(target_family = "wasm"))]
@@ -168,11 +169,11 @@ use crate::ai::agent_conversations_model::{
 use crate::ai::agent_sdk::driver::harness::{claude_transcript, codex_transcript};
 use crate::ai::ambient_agents::AmbientAgentTaskId;
 use crate::ai::ambient_agents::telemetry::CloudAgentTelemetryEvent;
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 use crate::ai::ambient_agents::telemetry::{HandoffEntryPoint, HandoffSurface};
 use crate::ai::blocklist::agent_view::agent_input_footer::editor::AgentToolbarEditorMode;
 use crate::ai::blocklist::agent_view::editor::{AgentToolbarEditorEvent, AgentToolbarEditorModal};
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 use crate::ai::blocklist::handoff::{
     HandoffCommitOutcome, HandoffLaunchAttachments, HandoffPrepareError, HandoffPrepareInput,
     HandoffPresentationSnapshot, HandoffRestoration, HandoffTargetMaterialization,
@@ -188,7 +189,7 @@ use crate::ai::cloud_agent_settings::CloudAgentSettings;
 use crate::ai::conversation_utils;
 use crate::ai::document::ai_document_model::{AIDocumentId, AIDocumentModel};
 use crate::ai::execution_profiles::profiles::AIExecutionProfilesModel;
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 use crate::ai::llms::LLMId as HandoffLLMId;
 use crate::ai::llms::LLMPreferences;
 use crate::ai::persisted_workspace::PersistedWorkspace;
@@ -352,7 +353,7 @@ use crate::terminal::session_settings::{
 use crate::terminal::settings::{SpacingMode, TerminalSettings};
 use crate::terminal::shared_session::SharedSessionActionSource;
 use crate::terminal::shell::ShellType;
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 use crate::terminal::view::ambient_agent::AmbientAgentViewModel as HandoffAmbientAgentViewModel;
 #[cfg(any(test, feature = "warp_managed_secrets"))]
 use crate::terminal::view::ambient_agent::{AuthSecretFtuxView, AuthSecretFtuxViewEvent};
@@ -604,7 +605,7 @@ const MAX_FORK_TOAST_TITLE_LENGTH: usize = 100;
 // The max length of the window title (matching conversation title truncation).
 const MAX_WINDOW_TITLE_LENGTH: usize = 80;
 
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 const AUTO_CLOUD_HANDOFF_PROMPT: &str =
     "Continue this local Warp Agent task in the cloud from the current conversation state.";
 
@@ -680,7 +681,7 @@ pub struct TabPaneGroupIdentifiers {
     pub terminal_ids: Vec<EntityId>,
 }
 
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LocalToCloudHandoffIntent {
     UserInitiated(HandoffEntryPoint),
@@ -690,7 +691,7 @@ enum LocalToCloudHandoffIntent {
     },
 }
 
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+#[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 impl LocalToCloudHandoffIntent {
     fn entry_point(self) -> HandoffEntryPoint {
         match self {
@@ -11752,7 +11753,7 @@ impl Workspace {
         }
     }
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     fn restore_source_handoff_draft(
         source_view: &ViewHandle<TerminalView>,
         launch: Option<PendingCloudLaunch>,
@@ -11770,7 +11771,7 @@ impl Workspace {
         });
     }
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     fn show_handoff_success_toast(ctx: &mut ViewContext<Self>) {
         let window_id = ctx.window_id();
         WorkspaceToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
@@ -11794,7 +11795,7 @@ impl Workspace {
     ///    the swap so the push lands on the orchestrator's PaneStack.
     /// 3. If the resolved view's agent view is fullscreen, exits it so the
     ///    cloud pane is visible at the terminal level.
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     fn prepare_handoff_target(
         &mut self,
         source_view: &ViewHandle<TerminalView>,
@@ -11837,7 +11838,7 @@ impl Workspace {
 
     /// Opens a local-to-cloud handoff pane in place over the active local pane.
     /// Triggered by `/handoff`, `&` compose mode, and the handoff footer chip.
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     fn start_local_to_cloud_handoff(
         &mut self,
         launch: Option<PendingCloudLaunch>,
@@ -11873,7 +11874,7 @@ impl Workspace {
         );
     }
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     fn record_automatic_handoff_succeeded(
         intent: LocalToCloudHandoffIntent,
         ctx: &mut ViewContext<Self>,
@@ -11886,7 +11887,7 @@ impl Workspace {
         }
     }
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     fn record_automatic_handoff_failed(
         intent: LocalToCloudHandoffIntent,
         ctx: &mut ViewContext<Self>,
@@ -11898,7 +11899,7 @@ impl Workspace {
         }
     }
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     fn start_local_to_cloud_handoff_from_source(
         &mut self,
         source_view: ViewHandle<TerminalView>,
@@ -12038,7 +12039,7 @@ impl Workspace {
         });
     }
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     fn materialize_handoff_target(
         &mut self,
         source_view: ViewHandle<TerminalView>,
@@ -12136,7 +12137,7 @@ impl Workspace {
         Ok(())
     }
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     fn handle_handoff_prepare_error(
         &mut self,
         source_view: &ViewHandle<TerminalView>,
@@ -12189,7 +12190,7 @@ impl Workspace {
         });
     }
 
-    #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+    #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
     fn restore_handoff_after_commit_failure(
         &mut self,
         source_view: &ViewHandle<TerminalView>,
@@ -18660,14 +18661,17 @@ impl TypedActionView for Workspace {
                 environment_id,
                 entry_point,
             } => {
-                #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+                #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
                 self.start_local_to_cloud_handoff(
                     launch.clone(),
                     *environment_id,
                     *entry_point,
                     ctx,
                 );
-                #[cfg(not(all(feature = "local_fs", not(target_family = "wasm"))))]
+                #[cfg(not(all(
+                    not(target_family = "wasm"),
+                    any(test, feature = "session_transport")
+                )))]
                 {
                     let _ = (launch, environment_id, entry_point);
                 }
@@ -18677,7 +18681,7 @@ impl TypedActionView for Workspace {
                 conversation_id,
                 trigger,
             } => {
-                #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+                #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
                 {
                     let intent = LocalToCloudHandoffIntent::Automatic {
                         trigger: *trigger,
@@ -18707,7 +18711,10 @@ impl TypedActionView for Workspace {
                         }
                     }
                 }
-                #[cfg(not(all(feature = "local_fs", not(target_family = "wasm"))))]
+                #[cfg(not(all(
+                    not(target_family = "wasm"),
+                    any(test, feature = "session_transport")
+                )))]
                 {
                     let _ = (terminal_view_id, conversation_id, trigger);
                 }
