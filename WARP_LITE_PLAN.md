@@ -6,7 +6,7 @@
 
 已有免登录启动、本地工作区、双语设置、[数据清单](docs/warp-lite/p4-1.md)、[备份回退](docs/warp-lite/p4-3.md)和[旧库双启动](docs/warp-lite/p4-4.md)记录。历史截图见[初始界面](docs/warp-lite/baseline/)、[双尺寸工作区](docs/warp-lite/p2-4/)及[中文设置](docs/warp-lite/p3-5/)。下面只跟踪本轮工作，代码验证与正式包实测分别记账。
 
-**当前状态**　正式安装已更新至 `20261226.093634`。Lite 开发版与正式包均为 774 个依赖包，应用 221.73 MiB。同机 9 组前台对照中，分屏拖动 P95 从 3.395 降至 2.885 ms，输入 P95 从 5.319 升至 5.707 ms。两项均达标，系统简体拼音通过。整机睡眠和网络切换按此前约定暂缓，P0.4 仍为部分通过。
+**当前状态**　已安装 `26.1226.4`（构建 `20261226.142027`），应用 205.46 MiB，Lite 开发版与正式包均为 736 个依赖包。此前 9 组前台对照和系统简体拼音结果属于构建 `20261226.093634`。整机睡眠和网络切换按此前约定暂缓，P0.4 仍为部分通过。
 
 ## P0　关闭后台外联，移除废弃资源
 
@@ -24,19 +24,19 @@
 | 编号 | 状态 | 开发任务 | 验收标准 |
 | --- | --- | --- | --- |
 | P1.1 | 已验证 | 清理项目树和提示符编辑器的英文与失效入口 | 本地文件只有一个外部编辑器入口，目录、复制路径、插入路径等动作与文案一致。中英文切换、中文路径和行列跳转正确，旧 IDE 和 AI 入口不出现。 |
-| P1.2 | 已验证 | 快速选择并区分同目录会话 | 横排和竖排可用无冲突快捷键唤起，保留清屏快捷键。能按名称、前台程序和路径查找，当前任务与退出状态可辨。方向键选中、Enter 切换、Esc 退回原窗格，草稿与焦点不丢。 |
+| P1.2 | 已验证 | 直接切换标签和窗格 | 移除标签栏左侧的「本地会话」和 `⌘J` 选择器。横排和竖排都能用原有快捷键切换标签，返回后保留分屏焦点和草稿。保留清屏、历史与窗口恢复。 |
 | P1.3 | 已验证 | 减少重复路径和悬停时的布局跳动 | 标签、窗格和提示符分工清楚。聚焦、移入和移出时标题与终端网格稳定。长中文路径、放大字体、窄窗下操作可达。 |
 | P1.4 | 交互已验证 | 打磨分屏、焦点和侧栏反馈 | 切换焦点、开关窗格和侧栏时过渡连续，可中断，不延迟键盘输入。快速拖动、缩放还原、切换标签不丢焦点，不误触。对照两种尺寸录制或实测。 |
 | P1.5 | 部分通过 | 补全与真实工作区回归 | 用两个分支、中文和空格路径、同前缀文件与别名跑 L2–L7。覆盖异步候选过期、生成器失败、拼音选词、全屏程序和真实外部编辑器。 |
 
-**界面样本**　1440×900 与 960×640，分别观察单标签、十标签、左一右二分屏、横竖切换和重启恢复。保留浅色默认、胶囊标签、紧凑的连续输出、可辨的选区和退出状态。对照[三窗格](docs/warp-lite/p2-4/narrow/split.png)和[选择器](docs/warp-lite/p2-4/narrow/picker.png)，检查焦点边框、悬停按钮、标题截断、补全遮挡和全屏程序边缘字符。
+**界面样本**　1440×900 与 960×640，分别观察单标签、十标签、左一右二分屏、横竖切换和重启恢复。保留浅色默认、胶囊标签、紧凑的连续输出、可辨的选区和退出状态。与[原三窗格](docs/warp-lite/p2-4/narrow/split.png)对照，确认所有卡片使用相同的中性边框，焦点由标题和光标区分。检查悬停按钮、标题截断、补全遮挡和全屏程序边缘字符。
 
 ## P2　性能与共享依赖
 
 | 编号 | 状态 | 开发任务 | 验收标准 |
 | --- | --- | --- | --- |
 | P2.1 | 已通过正式包前台验收 | 建立可比较的正式版性能基线 | 同机同配置记录系统、字体、缩放、样本和构建号。多次测量首次可输入时间、空闲 RSS、大量输出下的输入延迟与分屏拖动帧耗时，记录中位数和最差样本并复测回归。 |
-| P2.2 | 已拆分 LSP、Node.js、索引、WebSocket、云端任务与预发布认证 | 按实际消费者拆分遗留服务 | 逐项核查云对象、服务端客户端、托管密钥、Agent 历史和输入渲染。区分旧库解码、测试、共享类型和运行服务。移除无人使用的实现与订阅，保留迁移和其他目标需要的能力。 |
+| P2.2 | 已移除云端传输与远程资源下载 | 按实际消费者拆分遗留服务 | 逐项核查云对象、服务端客户端、托管密钥、Agent 历史和输入渲染。区分旧库解码、测试、共享类型和运行服务。移除无人使用的实现与订阅，保留迁移和其他目标需要的能力。 |
 | P2.3 | 产物已核对 | 核对依赖、资源与安装副本 | 记录包名、依赖路径、剩余用途和验证结果。检查设置 schema、模板、图标、框架及旧入口。依赖脚本通过，重跑迁移回退与 L1–L8，记录最终签名包、体积和遗留项。 |
 
 ## 验收矩阵
@@ -90,7 +90,8 @@ cargo test --locked -p warp --lib --no-default-features --features gui,warp_lite
   --test-threads=1 settings::schema_generation::tests lite_does_not_subscribe util::file::external_editor:: context_chips::prompt::tests features::tests \
   terminal::warpify::settings::tests completer::test::lite_generators \
   terminal::model_events::tests warp_lite::tests localization::tests \
-  workspace::view::local_sessions::tests editing_query_clears_matches view_components::find::tests \
+  settings::init::tests util::bindings::tests editing_query_clears_matches view_components::find::tests \
+  server::server_api::tests server::retry_strategies::tests \
   test_tab_completion_with_cursor_movement test_tab_completion_with_multibyte_chars \
   test_history_up_buffer_restoration test_history_up_multiline test_undo_redo \
   test_tab_completion_with_leading_space test_tab_completion_with_spaces \
@@ -102,6 +103,9 @@ cargo test --locked -p warp --lib --no-default-features --features gui,warp_lite
   code::global_buffer_model::tests code::buffer_location::tests util::time_format::tests input_suggestions::tests \
   search::search_bar::tests search::command_search:: search::command_palette:: search::ai_context_menu:: \
   rtc_task_refresh_pending_timestamp test_pending_metadata_update_with_rtc test_metadata_update_with_rtc_no_pending
+cargo test --locked -p asset_cache --lib --no-default-features
+cargo test --locked -p warp_graphql --lib --no-default-features
+cargo test --locked -p warp_server_client --lib --no-default-features
 cargo test --locked -p agent_history --lib --no-default-features
 cargo test --locked -p agent_history --lib -- skills::
 cargo test --locked -p warp_terminal --lib -- grid::flat_storage grid::resize
@@ -111,7 +115,7 @@ cargo test --locked -p warp_completer --lib --no-default-features
 cargo test --locked -p warp_terminal --lib -- parse_dcs_precmd
 cargo build --locked -p integration --bin integration --features warp/warp_lite
 ./script/macos/test_warp_lite_startup "$app" --audit-network --gui \
-  history_search workspace_baseline local_completions session_picker drag_between_windows file_tree tab_close \
+  history_search workspace_baseline local_completions tab_switching drag_between_windows file_tree tab_close \
   layout_narrow layout_wide native_menus local_entries settings_search saved_appearance \
   restore_mixed_notebook_window restore_workflow_only_window frame_timing vim_session
 ./script/macos/test_warp_lite_startup "$app" --audit-network --legacy --online --gui \
@@ -121,6 +125,48 @@ cargo build --locked -p integration --bin integration --features warp/warp_lite
 `--gui` 先完成正式副本的启动、退出与数据库校验，再逐个运行 `target/debug/integration` 的 `test_lite_*` 用例。两段分别校准并审计网络事件。每个 GUI 用例有独立的测试主目录，禁用全局 Git 配置。 单项失败会继续运行后续用例，最后汇总失败项并以非零状态退出。
 
 ## 本轮记录
+
+### 设置导航与图标对齐（构建 `20261226.142027`）
+
+- **界面**　侧栏依次为「外观与布局」「终端功能」「键盘快捷键」「关于和隐私」。调整 ⌘ 的笔画和留白，将滑杆改为三行。搜索框和导航行同高，左右内边距均为 12 点。
+- **窗口实测**　两次检查中，搜索框和导航选中背景在 2 倍缩放下均为 386 × 64 像素，中文文字起点相同。核对了搜索聚焦与失焦、英文结果计数、顶栏圆形悬停、标签切换和原生菜单。
+- **交付**　前五批代码分别通过 Lite 编译检查。最终源码定向测试通过 297 项，0 项失败，2 项共享会话心跳测试按项目标记跳过。正式包通过签名、双启动、版本递增和回滚检查。安装后逐文件比对一致，在安装版确认了导航、搜索框和版本号。
+
+### 设置焦点与标签操作（构建 `20261226.134805`）
+
+- **设置**　侧栏改用单色线条图标。「通用」集中显示版本、打开配置文件和隐私选项，原「关于」入口会跳转到这里。搜索框与普通输入框失焦后取消高亮，点击空白处或切换导航可释放焦点。
+- **工作区**　横排标签右侧恢复独立的「+」。命令面板和设置按钮使用圆形悬停底。多终端标签按实际窗格数叠放，最多三层。目录按钮随状态显示「打开目录」或「收起目录」，指向全局搜索时显示对应操作。在设置页显示禁用光标和切换提示。
+- **验证**　166 项定向单测和常规版编译检查通过。真实窗口覆盖设置搜索、标签切换与关闭、宽窄布局、目录树和原生菜单。检查了搜索框和字号框的聚焦与失焦、macOS 禁用光标、配置文件路径，以及连续点击「+」新建 9 个终端标签。增量编译跟踪 SVG 目录，打包检查会拦截缺少命令或堆叠图标的可执行文件。
+- **安装**　签名、内嵌资源、111 项设置的引用、隔离首次启动和再次启动检查通过。安装后逐文件比对一致。已在安装版核对三窗格堆叠、加号新建、切换导航后取消搜索高亮、目录禁用提示和「通用」页版本号 `26.1226.3`。
+
+### 设置侧栏与顶栏快捷操作（构建 `20261226.124832`）
+
+- **设置与标签**　参照 Rex，设置导航改用彩色图标和浅灰圆角选中行，「打开设置文件」沿用相同行高和间距。横排标签增强未选中标题和终端图标的对比度，当前标签用描边和阴影区分。
+- **快捷操作**　顶栏右侧只保留 ⌘ 和设置。点击 ⌘ 可查找操作、查看当前快捷键并执行。移除横排标签旁的「+⌄」和空的代码审查面板入口，保留 ⌘T 新建标签、⌃⌘T 打开标签配置和终端 Git 统计。旧工具栏布局不会恢复已移除的按钮。
+- **验证**　166 项定向单测通过，配置菜单用例与 `test_terminal_pane_headers` 一起运行以便先初始化 Mockito。设置搜索、原生菜单、标签切换与关闭、宽窄窗口共 6 项真实窗口用例通过。正式包通过资源、签名和隔离启动检查，111 项设置无失效引用。覆盖安装后逐文件比对一致，已在安装版核对 ⌘、⌃⌘T、齿轮和「关于」页版本号。
+
+**每日发布序号（构建 `20261226.120421`）**　macOS 自用版按[日期和当日发布序号](https://x.com/lencx_/status/2136724596313477263)使用 `YY.MMDD.R`。打包时按本机日期和已安装版本预览下一版，成功安装后生效。已验证从旧版迁移至 `26.1226.1`，同日多次试打包均预览 `26.1226.2`，次日预览 `26.1227.1`。同包重装和注册失败回滚均不占号。访达、关于页和复制版本号读取 `CFBundleShortVersionString`，`CFBundleVersion` 保留 UTC 时间戳。
+
+**统一强调色（构建 `20261226.115458`）**　Lite 的设置侧栏、目录与分支菜单、开关和聚焦边框共用 `#2866D5`，保留终端 ANSI 调色板。47 项定向单测和 3 项真实窗口用例通过。截图取样确认设置侧栏、开关和目录选中行同色。安装副本通过签名和文件比对。
+
+### 设置、标签和目录菜单（构建 `20261226.113731`）
+
+- **版本**　该构建采用 [CalVer](https://calver.org/) 的 `YYYY.0M.0D`，同日的不同构建用内部时间戳区分。
+- **设置**　设置标签不提供项目目录，停用项目工具面板入口并跳过相应的面板恢复。竖排标签栏仍能开合。搜索框和各项输入框有常态边框和聚焦描边，保留输入校验的错误色。
+- **标签与菜单**　横排标签用叠放的终端图标表示分屏，最多三层。窄标签保留关闭按钮的空间。目录与分支菜单使用内缩圆角选中行，搜索、上级目录、空结果、分支操作和悬停提示随界面语言显示。文件名、分支名和命令保持原样。
+- **验证**　120 项定向单测通过。设置搜索、目录与文件树、标签切换、宽窄窗口共 5 项真实窗口用例通过。自签名候选包通过签名、资源与隔离启动检查。将候选包的版本字段写入临时集成测试应用后，关于页显示 `2026.12.26`。未替换已安装版本。
+
+### 自用版界面与离线构建（构建 `20261226.105311`）
+
+- **产物**　`20261226.105311` 使用本地临时签名，应用比已安装版本减少 16.41 MiB，主程序 199.31 MiB。严格签名和 112 项设置的 schema 检查通过，83 张排除图片均未检出。主程序符号未匹配到 Warp 服务端客户端、HTTP 客户端或 GraphQL 客户端。第三方许可证清单仍由 `cargo about --workspace` 生成，涵盖其他目标，有 3 条旧 `GPL-2.0` 标识提示，不能用作 Lite 链接清单。
+- **依赖**　按包名和版本去重，独立 Lite 和正式包均从 774 个包降至 736 个。`server_transport` 控制服务端客户端、GraphQL 请求、认证、遥测和远程资源下载。依赖检查会拒绝 `warp_server_client`、`http_client`、`reqwest`、`hyper`、GraphQL 传输和远程资源特性回流。普通 GUI 仍启用这些能力。
+- **保留范围**　`warp_graphql`、`warp_server_auth`、`cloud_objects`、`cloud_object_models`、`cloud_object_persistence`、`agent_history` 仍提供共享类型、本地模型和旧库解码能力。`http` 提供状态码等类型。用户在 Shell 中主动运行的 Git、SSH 和其他程序独立联网。
+- **交互**　删除按标题、目录、前台进程过滤当前窗口的「本地会话」选择器及其 `⌘J` 绑定。保留数字切换、横竖标签、分屏草稿和历史。焦点切换不再改变卡片边框颜色，也不再为边框启动计时器。macOS 默认界面字体为 Helvetica Neue，终端字体为 Menlo，已有字体偏好优先。
+- **设置**　「打开设置文件」使用设置实际读写的 `settings.toml`，缺失时创建，已有文件即使语法错误也不覆写。优先使用所选编辑器，系统缺少关联或关联到 Warp 时回退到文本编辑。快捷键支持中文与英文搜索，设置、原生菜单和关于页统一使用 Warp Lite。关于页显示和复制同一个 `CFBundleVersion`，未打包且无版本信息时显示「开发版」。
+- **验证**　独立 Lite 和普通 GUI 编译检查均通过。应用定向测试 375 项通过、2 项原有忽略，资源缓存 7 项、GraphQL 7 项、服务端客户端 30 项通过。17 项真实窗口用例全部通过。设置测试从侧栏点击并核对发送给编辑器的文件路径，在启动外部编辑器前截获请求。将候选包版本写入临时集成测试应用后，关于页显示 `Warp Lite` 和 `20261226.105311`。
+- **正式包实测**　临时目录安装、升级和失败回滚通过。空配置启动、旧库连续两次启动、前台输入与分屏拖动、简体拼音选词和保留草稿均通过。上述场景、允许联网的旧库启动后 25 秒观察及 17 项 GUI 测试均未捕获应用的 IP 或 DNS 请求，前后探针有效。本次未重做 10 分钟空闲、整机睡眠唤醒、网络切换及 9 组性能对照。
+
+### 此前记录
 
 macOS 27.3，Apple Silicon，zsh。前一轮 47 项应用定向测试、184 项补全引擎测试以及普通版与 Lite 资源测试通过，补全引擎另有 4 项原有忽略项。本轮 15 项断网 GUI 功能测试、1 项帧耗时测试、3 项 Precmd 解码测试、44 项应用定向测试及单独的提示符和编辑回归通过。各测试组有重叠，数量不累加。GUI 测试使用完整特性叠加 Lite。正式包另行检查。
 
