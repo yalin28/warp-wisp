@@ -12,6 +12,7 @@
                     metalDevice:(id)metalDevice
              enableTitlebarDrag:(BOOL)enableTitlebarDrag
                        testMode:(BOOL)testMode;
+- (void)scheduleDisplayForInteraction:(BOOL)interactive;
 - (void)setAsyncCallback:(BOOL)shouldAsync;
 - (void)setPresentsWithTransaction:(BOOL)presentsWithTransaction;
 - (BOOL)keyDownImpl:(NSEvent *)event;

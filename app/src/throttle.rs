@@ -6,13 +6,20 @@ use pin::Pin;
 use task::{Context, Poll};
 use warpui::r#async::Timer;
 
-pub struct Throttle<S> {
-    period: Duration,
+struct Throttle<S, F> {
+    period: F,
     stream: S,
     timer: Option<Timer>,
 }
 
 pub fn throttle<S: Stream>(period: Duration, stream: S) -> impl Stream<Item = S::Item> {
+    throttle_with_period(move || period, stream)
+}
+
+pub fn throttle_with_period<S: Stream>(
+    period: impl Fn() -> Duration,
+    stream: S,
+) -> impl Stream<Item = S::Item> {
     Throttle {
         period,
         stream,
@@ -20,7 +27,7 @@ pub fn throttle<S: Stream>(period: Duration, stream: S) -> impl Stream<Item = S:
     }
 }
 
-impl<S: Stream> Stream for Throttle<S> {
+impl<S: Stream, F: Fn() -> Duration> Stream for Throttle<S, F> {
     type Item = S::Item;
 
     fn poll_next(mut self: Pin<&mut Self>, ctx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
@@ -39,7 +46,7 @@ impl<S: Stream> Stream for Throttle<S> {
             }
 
             if last_poll.is_ready() {
-                let timer = Timer::after(self.period);
+                let timer = Timer::after((self.period)());
                 self.set_timer(Some(timer));
             } else {
                 self.set_timer(None);
@@ -47,14 +54,14 @@ impl<S: Stream> Stream for Throttle<S> {
             last_poll
         } else {
             let item = ready!(self.as_mut().stream().poll_next(ctx));
-            let timer = Timer::after(self.period);
+            let timer = Timer::after((self.period)());
             self.set_timer(Some(timer));
             Poll::Ready(item)
         }
     }
 }
 
-impl<S> Throttle<S> {
+impl<S, F> Throttle<S, F> {
     fn timer(self: Pin<&mut Self>) -> Option<Pin<&mut Timer>> {
         if self.timer.is_some() {
             Some(unsafe { self.map_unchecked_mut(|s| s.timer.as_mut().unwrap()) })

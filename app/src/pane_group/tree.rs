@@ -116,6 +116,29 @@ pub enum PaneNode {
 #[derive(Debug)]
 pub struct PaneFlex(pub f32);
 
+fn resized_pane_flex(
+    first: f32,
+    second: f32,
+    total_size: f32,
+    delta: f32,
+    minimum: f32,
+) -> Option<(f32, f32)> {
+    if total_size <= 2. * minimum || delta == 0. {
+        return None;
+    }
+
+    // Several drag events may arrive before layout has painted the previous change.
+    // Accumulate movement in flex units so those events don't reuse stale pane widths.
+    let total = first + second;
+    let per_pixel = total / total_size;
+    let min_flex = minimum * per_pixel;
+    let next = (first + delta * per_pixel).clamp(min_flex, total - min_flex);
+    if (next - first).abs() < f32::EPSILON {
+        return None;
+    }
+    Some((next, total - next))
+}
+
 impl Default for PaneFlex {
     fn default() -> Self {
         PaneFlex(DEFAULT_FLEX_VALUE)
@@ -212,9 +235,17 @@ impl PaneData {
     }
 
     pub fn visible_pane_count(&self) -> usize {
-        // Use `visible_pane_ids` directly; subtracting hidden count would
-        // double-count temporary-replacement originals (hidden but off-tree).
-        self.visible_pane_ids().len()
+        if self.hidden_panes.is_empty() {
+            return self.len;
+        }
+        // Temporarily replaced panes are hidden but no longer occupy a leaf.
+        let mut count = 0;
+        self.root.for_each_pane(&mut |id| {
+            if !self.is_pane_hidden(&id) {
+                count += 1;
+            }
+        });
+        count
     }
 
     pub fn has_horizontal_split(&self) -> bool {
@@ -479,17 +510,21 @@ impl PaneData {
 
     /// Get the child panes in an array sorted from left to right, up to down.
     pub fn pane_ids(&self) -> Vec<PaneId> {
-        self.root.pane_ids()
+        let mut ids = Vec::with_capacity(self.len);
+        self.root.for_each_pane(&mut |id| ids.push(id));
+        ids
     }
 
     /// Get only the visible child panes in an array sorted from left to right, up to down.
     /// This filters out panes that are hidden for any reason (move, job, close, etc.).
     pub fn visible_pane_ids(&self) -> Vec<PaneId> {
-        self.root
-            .pane_ids()
-            .into_iter()
-            .filter(|pane_id| !self.is_pane_hidden(pane_id))
-            .collect()
+        let mut ids = Vec::with_capacity(self.len);
+        self.root.for_each_pane(&mut |id| {
+            if !self.is_pane_hidden(&id) {
+                ids.push(id);
+            }
+        });
+        ids
     }
 
     /// Returns true if the given pane is hidden for any reason.
@@ -535,8 +570,8 @@ impl PaneData {
         border_id: EntityId,
         delta: f32,
         ctx: &mut ViewContext<PaneGroup>,
-    ) {
-        self.root.adjust_pane_size(border_id, delta, ctx);
+    ) -> bool {
+        self.root.adjust_pane_size(border_id, delta, ctx)
     }
 
     pub fn reset_pane_sizes(&mut self, border_id: EntityId) -> bool {
@@ -720,10 +755,14 @@ impl PaneNode {
         }
     }
 
-    fn pane_ids(&self) -> Vec<PaneId> {
+    fn for_each_pane(&self, visit: &mut impl FnMut(PaneId)) {
         match self {
-            PaneNode::Leaf(pane) => vec![*pane],
-            PaneNode::Branch(branch) => branch.get_children(),
+            PaneNode::Leaf(id) => visit(*id),
+            PaneNode::Branch(branch) => {
+                for (_, node) in &branch.nodes {
+                    node.for_each_pane(visit);
+                }
+            }
         }
     }
 
@@ -1020,15 +1059,13 @@ impl PaneBranch {
         BranchRemoveResult::NotFound
     }
 
+    #[cfg(test)]
     fn get_children(&self) -> Vec<PaneId> {
-        let mut res = vec![];
-        for (_, member) in &self.nodes {
-            match member {
-                PaneNode::Branch(branch) => res.extend(branch.get_children()),
-                PaneNode::Leaf(leaf) => res.push(*leaf),
-            }
+        let mut ids = Vec::new();
+        for (_, node) in &self.nodes {
+            node.for_each_pane(&mut |id| ids.push(id));
         }
-        res
+        ids
     }
 
     /// Returns the leaf panes that are direct children of this branch.
@@ -1146,33 +1183,21 @@ impl PaneBranch {
             let pane_size_1 = self.nodes[idx].1.pane_size(ctx);
             let pane_size_2 = self.nodes[idx + 1].1.pane_size(ctx);
 
-            let flex_1 = self.nodes[idx].0.0;
-            let flex_2 = self.nodes[idx + 1].0.0;
-
-            let total_flex = flex_1 + flex_2;
-
-            let (size_1, size_2) = match self.axis {
-                SplitDirection::Horizontal => (pane_size_1.x(), pane_size_2.x()),
-                SplitDirection::Vertical => (pane_size_1.y(), pane_size_2.y()),
+            let total_size = match self.axis {
+                SplitDirection::Horizontal => pane_size_1.x() + pane_size_2.x(),
+                SplitDirection::Vertical => pane_size_1.y() + pane_size_2.y(),
             };
-
-            // Omit noise in dragging.
-            let minimum_pane_size = get_minimum_pane_size(ctx);
-            if size_1 + delta < minimum_pane_size
-                || size_2 - delta < minimum_pane_size
-                || delta.abs() < f32::EPSILON
-            {
-                return true;
-            }
-
-            // Re-distribute the flex factors.
-            let new_flex = ((size_1 + delta) / (size_1 + size_2) * total_flex)
-                .max(0.)
-                .min(total_flex);
-
-            self.nodes[idx].0 = PaneFlex(new_flex);
-            self.nodes[idx + 1].0 = PaneFlex(total_flex - new_flex);
-
+            let Some((left, right)) = resized_pane_flex(
+                self.nodes[idx].0.0,
+                self.nodes[idx + 1].0.0,
+                total_size,
+                delta,
+                get_minimum_pane_size(ctx),
+            ) else {
+                return false;
+            };
+            self.nodes[idx].0 = PaneFlex(left);
+            self.nodes[idx + 1].0 = PaneFlex(right);
             return true;
         }
 
@@ -1204,20 +1229,14 @@ impl PaneBranch {
 
     // Get the size of a branch by recursively adding the size of its children.
     pub fn size(&self, ctx: &mut ViewContext<PaneGroup>) -> Vector2F {
-        match self.axis {
-            SplitDirection::Horizontal => Vector2F::new(
-                self.nodes
-                    .iter()
-                    .fold(0., |x, (_, node)| x + node.pane_size(ctx).x()),
-                self.nodes[0].1.pane_size(ctx).y(),
-            ),
-            SplitDirection::Vertical => Vector2F::new(
-                self.nodes[0].1.pane_size(ctx).x(),
-                self.nodes
-                    .iter()
-                    .fold(0., |y, (_, node)| y + node.pane_size(ctx).y()),
-            ),
-        }
+        let first = self.nodes[0].1.pane_size(ctx);
+        self.nodes[1..].iter().fold(first, |size, (_, node)| {
+            let child = node.pane_size(ctx);
+            match self.axis {
+                SplitDirection::Horizontal => Vector2F::new(size.x() + child.x(), size.y()),
+                SplitDirection::Vertical => Vector2F::new(size.x(), size.y() + child.y()),
+            }
+        })
     }
 
     pub fn adjust_pane_size_by_id(

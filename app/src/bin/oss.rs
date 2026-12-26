@@ -36,6 +36,14 @@ fn main() -> Result<()> {
     }
     ChannelState::set(state);
 
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn warp_lite_start_check();
+        }
+        // SAFETY: main-thread initialization, before the first window opens.
+        unsafe { warp_lite_start_check() };
+    }
     warp::run()
 }
 

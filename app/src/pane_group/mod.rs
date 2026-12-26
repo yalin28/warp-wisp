@@ -5445,21 +5445,17 @@ impl PaneGroup {
     // If there's no active dragging state on the pane, the event is propagated up
     // to workspace in case there the sidebar divider is being dragged.
     fn maybe_resize_pane(&mut self, position: Vector2F, ctx: &mut ViewContext<Self>) {
-        if self.dragged_border.is_some() {
-            self.resize_pane(position, ctx);
-        }
-    }
-
-    fn resize_pane(&mut self, position: Vector2F, ctx: &mut ViewContext<Self>) {
-        if let Some(border) = &mut self.dragged_border {
-            let delta = match border.direction {
-                SplitDirection::Horizontal => position.x() - border.previous_mouse_location.x(),
-                SplitDirection::Vertical => position.y() - border.previous_mouse_location.y(),
-            };
-
-            self.panes.adjust_pane_size(border.border_id, delta, ctx);
-
-            border.previous_mouse_location = position;
+        let Some(border) = &mut self.dragged_border else {
+            return;
+        };
+        let delta = match border.direction {
+            SplitDirection::Horizontal => position.x() - border.previous_mouse_location.x(),
+            SplitDirection::Vertical => position.y() - border.previous_mouse_location.y(),
+        };
+        border.previous_mouse_location = position;
+        if delta != 0. && self.panes.adjust_pane_size(border.border_id, delta, ctx) {
+            #[cfg(target_os = "macos")]
+            crate::warp_lite::request_interactive_redraw(ctx);
             ctx.notify();
         }
     }

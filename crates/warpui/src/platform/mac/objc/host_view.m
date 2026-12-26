@@ -52,6 +52,9 @@ void warp_marked_text_cleared(WarpHostView *);
 
     // Whether to have resize event callback called asynchronously.
     BOOL asyncCallback;
+    BOOL displayQueued;
+    BOOL interactiveDisplay;
+    CFTimeInterval nextDisplayTime;
 
     // Whether we're in the middle of a call to interpretKeyEvents.
     BOOL interpretingKeyEvents;
@@ -144,8 +147,43 @@ void warp_marked_text_cleared(WarpHostView *);
     }
 }
 
+- (void)scheduleDisplayForInteraction:(BOOL)interactive {
+    interactiveDisplay |= interactive;
+    if (displayQueued) return;
+    displayQueued = YES;
+
+    // Rendering re-enters Rust and must wait for the current event's app borrow to end.
+    CFTimeInterval delay = nextDisplayTime - CACurrentMediaTime();
+    dispatch_time_t when = delay > 0 ? dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC))
+                                     : DISPATCH_TIME_NOW;
+    dispatch_after(when, dispatch_get_main_queue(), ^{
+      self->displayQueued = NO;
+      BOOL prioritize = self->interactiveDisplay;
+      self->interactiveDisplay = NO;
+      if (prioritize && !self.inLiveResize &&
+          (self.window.occlusionState & NSWindowOcclusionStateVisible)) {
+          // Coalesce subsequent terminal output with the next refresh instead of submitting
+          // another drawable immediately after the interactive frame.
+          NSInteger fps = 60;
+          if (@available(macOS 12.0, *)) {
+              fps = self.window.screen.maximumFramesPerSecond;
+          }
+          CFTimeInterval start = CACurrentMediaTime();
+          [self.layer setNeedsDisplay];
+          [self.layer displayIfNeeded];
+          self->nextDisplayTime = start + 1.0 / (fps > 0 ? fps : 60);
+          return;
+      }
+      [self setNeedsDisplay:YES];
+    });
+}
+
 - (void)displayLayer:(CALayer *)layer {
     if (!testMode && self.readyForWarp) {
+        if (nextDisplayTime > CACurrentMediaTime() && !self.inLiveResize) {
+            [self scheduleDisplayForInteraction:NO];
+            return;
+        }
         warp_update_layer(self);
     }
 }

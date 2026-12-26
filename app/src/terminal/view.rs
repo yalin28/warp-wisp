@@ -59,6 +59,7 @@ use std::ops::{Deref as _, Range};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -489,7 +490,7 @@ use crate::terminal::{
     terminal_size_element::TerminalSizeElement,
 };
 use crate::themes::theme::WarpTheme;
-use crate::throttle::throttle;
+use crate::throttle::{throttle, throttle_with_period};
 use crate::ui_components::icons::{self};
 use crate::util::bindings::{
     CustomAction, custom_tag_to_keystroke, keybinding_name_to_display_string,
@@ -3441,10 +3442,33 @@ impl TerminalView {
             );
         }
 
+        // Leave drawable capacity for typing and divider drags when another pane is streaming.
+        // Only wakeups are coalesced. The PTY continues processing every byte.
+        let background = (cfg!(target_os = "macos") && crate::warp_lite::is_active())
+            .then(|| Arc::new(AtomicBool::new(false)));
+        let inactive = background.clone();
+        let wakeups = throttle_with_period(
+            move || {
+                if inactive
+                    .as_ref()
+                    .is_some_and(|flag| flag.load(Ordering::Relaxed))
+                {
+                    WAKEUP_THROTTLE_PERIOD * 2
+                } else {
+                    WAKEUP_THROTTLE_PERIOD
+                }
+            },
+            wakeups_rx,
+        );
         let _ = ctx.spawn_stream_local(
-            throttle(WAKEUP_THROTTLE_PERIOD, wakeups_rx),
-            Self::handle_terminal_wakeup,
-            |_, _| {}, /* on_done */
+            wakeups,
+            move |view, (), ctx| {
+                if let Some(flag) = &background {
+                    flag.store(!view.is_pane_focused(ctx), Ordering::Relaxed);
+                }
+                view.handle_terminal_wakeup((), ctx);
+            },
+            |_, _| {},
         );
 
         let _ = ctx.spawn_stream_local(
@@ -8876,36 +8900,29 @@ impl TerminalView {
             });
         }
 
-        // For simplicity, we simply rescan the entire block for block filter matches.
-        self.model
-            .lock()
-            .block_list_mut()
-            .maybe_refilter_active_block_output();
-
-        // If the block filter editor is open on an active block we update the
-        // number of line matches.
-        if let Some(block_index) = self.active_filter_editor_block_index {
-            let model = self.model.lock();
-            let active_block_index = model.block_list().active_block_index();
-            let num_matched_lines = model
-                .block_list()
-                .num_matched_lines_in_filter_for_block(block_index);
-            if block_index == active_block_index {
-                self.block_filter_editor.update(ctx, |filter_editor, ctx| {
-                    filter_editor.set_num_matched_lines(num_matched_lines);
-                    ctx.notify();
-                });
-            }
-        }
-
-        // The active block height could have changed since the last time it was calculated, as
-        // one cause of the Wakeup signal is the long-running process timer. Make sure that the
-        // model is up-to-date with the current height information.
-        if !self.model.lock().is_alt_screen_active() {
+        let filter_matches = {
             let mut model = self.model.lock();
-            model.block_list_mut().update_background_block_height();
-            model.block_list_mut().update_active_block_height();
+            let is_alt_screen = model.is_alt_screen_active();
+            let blocks = model.block_list_mut();
+            blocks.maybe_refilter_active_block_output();
+
+            // A wakeup can be caused by the long-running process timer changing block height.
+            if !is_alt_screen {
+                blocks.update_background_block_height();
+                blocks.update_active_block_height();
+            }
+            self.active_filter_editor_block_index
+                .filter(|index| *index == blocks.active_block_index())
+                .map(|index| blocks.num_matched_lines_in_filter_for_block(index))
+        };
+
+        if let Some(num_matched_lines) = filter_matches {
+            self.block_filter_editor.update(ctx, |filter_editor, ctx| {
+                filter_editor.set_num_matched_lines(num_matched_lines);
+                ctx.notify();
+            });
         }
+
         self.maybe_emit_terminal_view_state_changed_for_long_running_block(ctx);
 
         // Need to re-render both the alt screen and the blocklist on keypresses.
@@ -14718,7 +14735,7 @@ impl TerminalView {
         size_update: &SizeUpdate,
         ctx: &mut ViewContext<Self>,
     ) {
-        if size_update.is_sharer_size_change() {
+        if crate::warp_lite::is_active() || size_update.is_sharer_size_change() {
             return;
         }
         if !self.model.lock().shared_session_status().is_active_viewer() {

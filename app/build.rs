@@ -47,6 +47,14 @@ fn main() -> Result<()> {
             .file("src/platform/mac/objc/services.m")
             .compile("warp_objc");
 
+        if env::var_os("CARGO_FEATURE_WARP_LITE").is_some() {
+            println!("cargo:rerun-if-changed=src/platform/mac/objc/lite_check.m");
+            cc::Build::new()
+                .file("src/platform/mac/objc/lite_check.m")
+                .flag("-fobjc-arc")
+                .compile("warp_lite_check");
+        }
+
         // Build the dock tile plugin
         println!("cargo:rerun-if-changed=DockTilePlugin/WarpDockTilePlugin.m");
         println!("cargo:rerun-if-changed=DockTilePlugin/WarpDockTilePlugin.h");

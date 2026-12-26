@@ -374,3 +374,43 @@ mod offset_point_conversion {
         assert_eq!(point, original_point);
     }
 }
+
+#[test]
+fn reflow_preserves_offsets_and_wrapping_across_complete_and_partial_rows() {
+    let content = "short\n中文\n😀😃\n\nabcdefghij\nab中😀cd\nwide中文end\nlast\n";
+    let mut storage = FlatStorage::from_content_using_rows(content, 5, None);
+    for columns in [12, 4, 8, 3, 20, 5] {
+        storage.set_columns(columns);
+        let expected = FlatStorage::from_content_using_rows(content, columns, None);
+        assert_eq!(storage.index.content_len, expected.index.content_len);
+        assert_eq!(storage.index.len(), expected.index.len());
+        for (i, entry) in storage.index.rows.iter().enumerate() {
+            let other = &expected.index.rows[i];
+            assert_eq!(entry.content_offset, other.content_offset);
+            assert_eq!(entry.has_trailing_newline, other.has_trailing_newline);
+            assert_eq!(
+                entry.ends_with_leading_wide_char_spacer,
+                other.ends_with_leading_wide_char_spacer
+            );
+            assert_eq!(
+                storage.index.grapheme_runs_for_row(i),
+                expected.index.grapheme_runs_for_row(i)
+            );
+        }
+    }
+}
+
+#[test]
+fn reflow_keeps_truncated_byte_offsets() {
+    let mut storage =
+        FlatStorage::from_content_using_rows("remove\n中文\nascii\n123456789\n", 10, None);
+    let offset = storage.index.truncate_front(1);
+    let len = storage.index.content_len;
+    storage.set_columns(6);
+    assert_eq!(storage.index.rows[0].content_offset, offset);
+    assert_eq!(
+        storage.index.rows[1].content_offset.as_usize(),
+        "remove\n中文\n".len()
+    );
+    assert_eq!(storage.index.content_len, len);
+}

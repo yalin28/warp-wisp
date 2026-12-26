@@ -1,6 +1,31 @@
 use super::*;
 
 #[test]
+fn divider_accumulates_events_between_layouts() {
+    let (first, second) = resized_pane_flex(1., 1., 512., 16., 64.).unwrap();
+    let next = resized_pane_flex(first, second, 512., 16., 64.);
+    assert_eq!(next, resized_pane_flex(1., 1., 512., 32., 64.));
+    assert_eq!(next, Some((1.125, 0.875)));
+}
+
+#[test]
+fn divider_stops_at_minimum_and_reverses_without_a_dead_zone() {
+    let (first, second) = resized_pane_flex(1., 3., 512., 800., 64.).unwrap();
+    assert_eq!((first, second), (3.5, 0.5));
+    assert_eq!(resized_pane_flex(first, second, 512., 8., 64.), None);
+    assert_eq!(
+        resized_pane_flex(first, second, 512., -8., 64.),
+        Some((3.4375, 0.5625))
+    );
+    assert_eq!(
+        resized_pane_flex(first, second, 512., -800., 64.),
+        Some((0.5, 3.5))
+    );
+    assert_eq!(resized_pane_flex(1., 1., 512., 0., 64.), None);
+    assert_eq!(resized_pane_flex(1., 1., 120., 8., 64.), None);
+}
+
+#[test]
 fn test_split_pane_layout() {
     let panes = [
         PaneId::dummy_pane_id(),
@@ -739,12 +764,18 @@ fn test_original_pane_for_replacement() {
     let mut tree = PaneData::new(original);
     tree.split(original, unrelated, Direction::Right);
 
+    assert_eq!(tree.visible_pane_count(), 2);
     // No replacement yet.
     assert_eq!(tree.original_pane_for_replacement(original), None);
     assert_eq!(tree.original_pane_for_replacement(replacement), None);
 
     // Perform a temporary replacement.
     assert!(tree.replace_pane(original, replacement, true));
+    assert_eq!(tree.visible_pane_count(), 2);
+    tree.hide_pane_for_job(unrelated);
+    assert_eq!(tree.visible_pane_count(), 1);
+    assert_eq!(tree.visible_pane_ids(), vec![replacement]);
+    tree.show_pane_for_job(unrelated);
     assert_eq!(
         tree.original_pane_for_replacement(replacement),
         Some(original)

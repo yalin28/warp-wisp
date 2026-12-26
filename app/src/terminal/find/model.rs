@@ -450,6 +450,16 @@ impl TerminalFindModel {
     /// Reruns find with the same options applied to the current run, to be called if terminal
     /// contents have changed since the last find run.
     pub fn rerun_find_on_active_grid(&mut self, ctx: &mut ModelContext<Self>) {
+        if self.alt_screen_find_run.is_none()
+            && self.block_list_find_run.is_none()
+            && !self
+                .async_find_controller
+                .as_ref()
+                .is_some_and(|controller| controller.has_active_find())
+        {
+            return;
+        }
+
         if self.terminal_model.lock().is_alt_screen_active() {
             if let Some(old_find_state) = self.alt_screen_find_run.take() {
                 self.alt_screen_find_run =

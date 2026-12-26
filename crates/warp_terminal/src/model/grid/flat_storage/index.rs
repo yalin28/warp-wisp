@@ -110,24 +110,28 @@ impl Index {
 
         let mut entry_builder = EntryBuilder::new();
 
-        // Loop over rows in the old index, processing each grapheme in order
-        // and adding newlines where appropriate.
-        //
-        // TODO(vorporeal): This can be significantly optimized - processing
-        // each grapheme individually is a clearly poor choice in the (common)
-        // case of a grid that contains only ASCII text.  We could take more
-        // advantage of the run-length encoded `GraphemeRun` structure here.
-        for row_idx in 0..old_index.len() {
+        for (row_idx, entry) in old_index.rows.iter().enumerate() {
+            // A complete, unwrapped line that still fits keeps its byte offsets. Uniform
+            // rows carry all their sizing data inline, including wide grapheme runs.
+            if entry.has_trailing_newline
+                && entry_builder.is_empty()
+                && !entry.ends_with_leading_wide_char_spacer
+                && let GraphemeSizing::Uniform(run) = entry.grapheme_sizing
+                && run.cols() <= columns
+            {
+                debug_assert_eq!(index.content_len, entry.content_offset.as_usize());
+                index.rows.push_back(*entry);
+                index.content_len +=
+                    usize::from(run.count.get()) * usize::from(run.info.utf8_bytes.get()) + 1;
+                continue;
+            }
+
             if let Some(grapheme_infos) = old_index.grapheme_infos_for_row(row_idx) {
                 for info in grapheme_infos {
                     entry_builder.process_grapheme_info(info, &mut index);
                 }
             }
-            if old_index
-                .get_entry(row_idx)
-                .expect("row should have an entry")
-                .has_trailing_newline
-            {
+            if entry.has_trailing_newline {
                 entry_builder.process_grapheme(&Grapheme::NEWLINE, &mut index);
             }
         }

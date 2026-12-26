@@ -1075,6 +1075,14 @@ impl WindowState {
         unsafe { &*self.native_window }
     }
 
+    fn schedule_display(&self, interactive: bool) {
+        if let Some(view) = self.window().contentView() {
+            // SAFETY: both WarpWindow and WarpPanel install a WarpHostView as their content view.
+            let _: () =
+                unsafe { msg_send![&*view, scheduleDisplayForInteraction: Bool::new(interactive)] };
+        }
+    }
+
     /// Returns the logical (resolution-agnostic) size of the current window.
     pub fn logical_size(&self) -> Vector2F {
         let view = self
@@ -1194,16 +1202,12 @@ impl platform::WindowContext for WindowState {
 
     fn render_scene(&self, scene: Rc<Scene>) {
         *self.next_scene.borrow_mut() = Some(scene);
-        // `setNeedsDisplayAsync` is a custom WarpWindow selector.
-        // SAFETY: messaging a valid window.
-        let _: () = unsafe { msg_send![self.window(), setNeedsDisplayAsync] };
+        self.schedule_display(false);
     }
 
     fn request_redraw(&self) {
         let _ = self.next_scene.borrow_mut().take();
-        // `setNeedsDisplayAsync` is a custom WarpWindow selector.
-        // SAFETY: messaging a valid window.
-        let _: () = unsafe { msg_send![self.window(), setNeedsDisplayAsync] };
+        self.schedule_display(false);
     }
 
     fn request_frame_capture(
@@ -1211,14 +1215,15 @@ impl platform::WindowContext for WindowState {
         callback: Box<dyn FnOnce(platform::CapturedFrame) + Send + 'static>,
     ) {
         *self.capture_callback.borrow_mut() = Some(callback);
-        // `setNeedsDisplayAsync` is a custom WarpWindow selector.
-        // SAFETY: messaging a valid window.
-        let _: () = unsafe { msg_send![self.window(), setNeedsDisplayAsync] };
+        self.schedule_display(false);
     }
 }
 
 /// An extension trait defining additional window-management options when running on macOS.
 pub trait WindowExt {
+    /// Prioritizes the next display of local input without drawing inside event dispatch.
+    fn request_interactive_redraw(&self);
+
     /// Returns whether or not the native macOS window buttons are visible.
     fn has_window_buttons(&self) -> bool;
 
@@ -1242,6 +1247,13 @@ fn native_window(window: &dyn platform::Window) -> Option<&Window> {
 }
 
 impl WindowExt for &dyn platform::Window {
+    fn request_interactive_redraw(&self) {
+        if let Some(window) = native_window(*self) {
+            window.0.next_scene.borrow_mut().take();
+            window.0.schedule_display(true);
+        }
+    }
+
     fn has_window_buttons(&self) -> bool {
         native_window(*self).is_none_or(|window| window.0.has_window_buttons())
     }

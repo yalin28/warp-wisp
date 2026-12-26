@@ -60,9 +60,6 @@ dispatch_once_t fullscreenQueueOnce;
 
 @property BOOL hideTitleBar;
 
-// Asynchronously marks the content view as being dirty.
-- (void)setNeedsDisplayAsync;
-
 // Configures the titlebar height and traffic light button constraints.
 - (void)configureTitlebarHeight:(CGFloat)height;
 
@@ -532,13 +529,6 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
     [super dealloc];
 }
 
-- (void)setNeedsDisplayAsync {
-    NSView *contentView = [self contentView];
-    dispatch_async(dispatch_get_main_queue(), ^{
-      [contentView setNeedsDisplay:YES];
-    });
-}
-
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
     // We need to bypass the default performKeyEquivalent implementation which, in the case of
     // having keybinding conflicts with MacOS itself, yields priority to the OS.
@@ -717,13 +707,6 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     warp_dealloc_window(self);
     [super dealloc];
-}
-
-- (void)setNeedsDisplayAsync {
-    NSView *contentView = [self contentView];
-    dispatch_async(dispatch_get_main_queue(), ^{
-      [contentView setNeedsDisplay:YES];
-    });
 }
 
 - (void)closeWindowAsync:(BOOL)forceTermination {
