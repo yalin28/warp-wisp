@@ -63,6 +63,35 @@ pub fn text_owned(text: &str) -> String {
     chinese_text(text).unwrap_or(text).to_owned()
 }
 
+pub fn toggle_message(message: &str, shortcut: Option<String>) -> String {
+    let message = text_owned(message);
+    let Some(shortcut) = shortcut else {
+        return message;
+    };
+    match current_language() {
+        AppLanguage::SimplifiedChinese => format!("{message}按 {shortcut} 撤销。"),
+        AppLanguage::English => format!("{message} Press {shortcut} to undo."),
+    }
+}
+
+pub fn file_search_summary(matches: usize, files: usize) -> String {
+    match current_language() {
+        AppLanguage::SimplifiedChinese => format!("{files} 个文件中有 {matches} 处匹配"),
+        AppLanguage::English => {
+            let result = if matches == 1 { "result" } else { "results" };
+            let file = if files == 1 { "file" } else { "files" };
+            format!("{matches} {result} in {files} {file}")
+        }
+    }
+}
+
+pub fn find_result_announcement(index: usize, count: usize) -> String {
+    match current_language() {
+        AppLanguage::SimplifiedChinese => format!("第 {index} 项，共 {count} 项。"),
+        AppLanguage::English => format!("Result {index} of {count}."),
+    }
+}
+
 fn chinese_text(text: &str) -> Option<&'static str> {
     Some(match text {
         // Native application menus and common actions.
@@ -399,6 +428,12 @@ fn chinese_text(text: &str) -> Option<&'static str> {
         "New tab" => "新建标签页",
         "New window" => "新建窗口",
         "Split pane" => "分屏",
+        "Rename pane" => "重命名窗格",
+        "Reset pane name" => "重置窗格名称",
+        "Rename active pane" => "重命名当前窗格",
+        "Reset active pane name" => "重置当前窗格名称",
+        "Untitled pane" => "未命名窗格",
+        "Move to group" => "移至分组",
         "Rename tab" => "重命名标签页",
         "Reset tab name" => "重置标签页名称",
         "Copy tab title" => "复制标签页标题",
@@ -602,6 +637,154 @@ fn chinese_text(text: &str) -> Option<&'static str> {
         "Plan" => "计划",
         "Screenshot" => "截图",
 
+        "Open folder" => "打开文件夹",
+        "Show in Finder" => "在访达中显示",
+        "Show containing folder" => "显示所在文件夹",
+        "Click" => "单击",
+        "Reveal secret" => "显示敏感信息",
+        "Hide secret" => "隐藏敏感信息",
+        "Copy secret" => "复制敏感信息",
+        "You enabled mouse reporting." => "已启用鼠标事件报告。",
+        "You disabled mouse reporting." => "已关闭鼠标事件报告。",
+        "You enabled synchronized inputs in this tab." => "已在当前标签页的所有窗格中同步输入。",
+        "You disabled synchronized inputs in this tab." => "已停止在当前标签页同步输入。",
+        "You enabled synchronized inputs in all tabs." => "已在所有标签页的所有窗格中同步输入。",
+        "You disabled synchronized inputs in all tabs." => "已停止在所有标签页同步输入。",
+        "Disabled all synchronized inputs." => "已停止所有窗格的同步输入。",
+        "Stop Synchronizing Any Panes" => "停止所有窗格的同步输入",
+        "Toggle Synchronizing All Panes in Current Tab" => "切换当前标签页所有窗格的同步输入",
+        "Toggle Synchronizing All Panes in All Tabs" => "切换所有标签页所有窗格的同步输入",
+        "Close Current Session" => "关闭当前会话",
+        "Switch panes left" => "切换到左侧窗格",
+        "Switch panes right" => "切换到右侧窗格",
+        "Switch panes up" => "切换到上方窗格",
+        "Switch panes down" => "切换到下方窗格",
+        "Resize pane > Move divider left" => "调整窗格大小 > 向左移动分隔线",
+        "Resize pane > Move divider right" => "调整窗格大小 > 向右移动分隔线",
+        "Resize pane > Move divider up" => "调整窗格大小 > 向上移动分隔线",
+        "Resize pane > Move divider down" => "调整窗格大小 > 向下移动分隔线",
+        "Toggle Maximize Active Pane" => "放大或还原当前窗格",
+        "Activate previous pane" => "切换到上一个窗格",
+        "Activate next pane" => "切换到下一个窗格",
+        "Activate previous tab" => "切换到上一个标签页",
+        "Activate next tab" => "切换到下一个标签页",
+        "Switch to 1st tab" => "切换到第 1 个标签页",
+        "Switch to 2nd tab" => "切换到第 2 个标签页",
+        "Switch to 3rd tab" => "切换到第 3 个标签页",
+        "Switch to 4th tab" => "切换到第 4 个标签页",
+        "Switch to 5th tab" => "切换到第 5 个标签页",
+        "Switch to 6th tab" => "切换到第 6 个标签页",
+        "Switch to 7th tab" => "切换到第 7 个标签页",
+        "Switch to 8th tab" => "切换到第 8 个标签页",
+        "Switch to last tab" => "切换到最后一个标签页",
+        "Cycle current tab color" => "切换当前标签页颜色",
+        "Create new tab group" => "新建标签页分组",
+        "Create group from tabs" => "将所选标签页编为一组",
+        "Create tab group from active or selected tab(s)" => "用当前或选中的标签页创建分组",
+        "Remove active or selected tab(s) from group" => "将当前或选中的标签页移出分组",
+        "Pin current tab" => "固定当前标签页",
+        "Unpin current tab" => "取消固定当前标签页",
+        "Pin current tab group" => "固定当前标签页分组",
+        "Unpin current tab group" => "取消固定当前标签页分组",
+        "Increase zoom level" => "放大界面",
+        "Decrease zoom level" => "缩小界面",
+        "Increase font size" => "增大字号",
+        "Decrease font size" => "减小字号",
+        "Open theme picker" => "打开主题选择器",
+        "Alternate terminal paste" => "使用备用方式粘贴到终端",
+        "Cancel active process" => "中断当前进程",
+        "Copy text or cancel active process" => "复制文本或中断当前进程",
+        "Focus terminal input" => "聚焦终端输入框",
+        "Reinput selected commands" => "重新输入所选命令",
+        "Reinput selected commands as root" => "以 root 身份重新输入所选命令",
+        "Select the closest bookmark up" => "选中上一个书签",
+        "Select the closest bookmark down" => "选中下一个书签",
+        "Open block context menu" => "打开命令块右键菜单",
+        "Move cursor one word to the left within an executing command" => {
+            "执行命令时将光标左移一个单词"
+        }
+        "Move cursor one word to the right within an executing command" => {
+            "执行命令时将光标右移一个单词"
+        }
+        "Move cursor home within an executing command" => "执行命令时将光标移至行首",
+        "Move cursor end within an executing command" => "执行命令时将光标移至行尾",
+        "Delete word left within an executing command" => "执行命令时删除左侧单词",
+        "Delete to line start within an executing command" => "执行命令时删除到行首",
+        "Delete to line end within an executing command" => "执行命令时删除到行尾",
+        "Backward tabulation within an executing command" => "执行命令时反向制表",
+        "Select previous block" => "选中上一个命令块",
+        "Select next block" => "选中下一个命令块",
+        "Bookmark selected block" => "为所选命令块添加书签",
+        "Find within selected block" => "在所选命令块中查找",
+        "Copy command and output" => "复制命令和输出",
+        "Copy command output" => "复制命令输出",
+        "Copy commands" => "复制多条命令",
+        "Find within block" => "在命令块中查找",
+        "Find within blocks" => "在所选命令块中查找",
+        "Scroll to top of block" => "滚动到命令块顶部",
+        "Scroll to bottom of block" => "滚动到命令块底部",
+        "Scroll to top of blocks" => "滚动到所选命令块顶部",
+        "Scroll to bottom of blocks" => "滚动到所选命令块底部",
+        "Copy command" => "复制命令",
+        "Scroll terminal output up one line" => "向上滚动一行终端输出",
+        "Scroll terminal output down one line" => "向下滚动一行终端输出",
+        "Scroll terminal output up one page" => "向上滚动一页终端输出",
+        "Scroll terminal output down one page" => "向下滚动一页终端输出",
+        "Scroll to top of selected block" => "滚动到所选命令块顶部",
+        "Scroll to bottom of selected block" => "滚动到所选命令块底部",
+        "Select all blocks" => "选中所有命令块",
+        "Expand selected blocks above" => "向上扩展命令块选区",
+        "Expand selected blocks below" => "向下扩展命令块选区",
+        "Insert Command Correction" => "插入修正后的命令",
+        "Toggle block filter on selected or last block" => "切换所选或最后一个命令块的输出筛选",
+        "Toggle Sticky Command Header in Active Pane" => "切换当前窗格的命令标题吸顶显示",
+        "Toggle PTY Recording for Session" => "切换当前会话的 PTY 录制",
+        "Clear screen" => "清屏",
+        "History Search" => "搜索历史记录",
+        "(Experimental) Toggle classic completions mode" => "切换经典补全模式（实验性）",
+        "Select one word to the left" => "向左选择一个单词",
+        "Select one word to the right" => "向右选择一个单词",
+        "Select one character to the left" => "向左选择一个字符",
+        "Select one character to the right" => "向右选择一个字符",
+        "Select to start of line" => "选择到行首",
+        "Copy and clear selected lines" => "复制并清除选中行",
+        "Add selection for next occurrence" => "加选下一个匹配项",
+        "Select To Line End" => "选择到行尾",
+        "Select To Line Start" => "选择到行首",
+        "Move to start of line" => "移至行首",
+        "Move cursor to the bottom" => "将光标移至底部",
+        "Move cursor to the top" => "将光标移至顶部",
+        "Select and move to the top" => "选择到顶部",
+        "Select and move to the bottom" => "选择到底部",
+        "Move forward one word" => "向前移动一个单词",
+        "Move backward one word" => "向后移动一个单词",
+        "Move to the start of the paragraph" => "移至段首",
+        "Move to the end of the paragraph" => "移至段尾",
+        "Move to the start of the buffer" => "移至输入开头",
+        "Move to the end of the buffer" => "移至输入末尾",
+        "Remove the previous character" => "删除前一个字符",
+        "Cut word left" => "剪切左侧单词",
+        "Cut word right" => "剪切右侧单词",
+        "Clear selected lines" => "清除选中行",
+        "Cut all right" => "剪切右侧全部内容",
+        "Delete all right" => "删除右侧全部内容",
+        "Delete all left" => "删除左侧全部内容",
+        "Insert newline" => "插入换行符",
+        "Fold selected ranges" => "折叠选中区域",
+        "Insert last word of previous command" => "插入上一条命令的最后一个单词",
+        "Move Backward One Word" => "向后移动一个单词",
+        "Move Forward One Word" => "向前移动一个单词",
+        "Move Backward One Subword" => "向后移动一个子词",
+        "Move Forward One Subword" => "向前移动一个子词",
+        "Select one subword to the left" => "向左选择一个子词",
+        "Select one subword to the right" => "向右选择一个子词",
+        "Inspect Command" => "检查命令",
+        "Clear command editor" => "清空命令输入框",
+        "Add cursor above" => "在上方添加光标",
+        "Add cursor below" => "在下方添加光标",
+        "Insert non-expanding space" => "插入不触发展开的空格",
+        "Exit Vim insert mode" => "退出 Vim 插入模式",
+
         // Command palette and keybinding descriptions.
         "New File" => "新建文件",
         "Switch to next tab" => "切换到下一个标签页",
@@ -719,8 +902,74 @@ fn chinese_text(text: &str) -> Option<&'static str> {
         "Clear" => "清除",
 
         // Search filters and search-surface copy.
+        "Find" => "查找",
+        "Find in Terminal" => "在终端中查找",
+        "Find the next occurrence of your search query" => "查找下一个匹配项",
+        "Find the previous occurrence of your search query" => "查找上一个匹配项",
+        "Find in selected block" => "仅在选中的命令块中查找",
+        "Filter block output" => "筛选命令块输出",
+        "Invert filter" => "反向筛选",
+        "Clear filter" => "清除筛选",
+        "Show context lines around matches" => "显示匹配行的上下文",
+        "Type searched phrase." => "输入要查找的内容。",
+        "Press escape to quit" => "按 Esc 退出",
+        "Press escape to quit, use enter and shift-enter to navigate between matches"
+        | "Use enter and shift-enter to navigate between matches. Escape to quit." => {
+            "按 Enter 查找下一项，Shift+Enter 查找上一项，Esc 退出。"
+        }
+        "Regex toggle" | "Toggle Regex" => "使用正则表达式",
+        "Case sensitive search" | "Toggle Case Sensitivity" => "区分大小写",
+        "Scanning..." => "正在查找…",
+        "Searching…" => "正在搜索…",
+        "Loading..." => "正在加载…",
+        "No results" | "No results." => "未找到结果",
+        "Ignore this suggestion" => "忽略此建议",
+        "No suggestions" => "暂无建议",
+        "Suggestion:" => "建议",
+        "Selected:" => "已选择",
+        "Closed suggestions." => "已关闭建议菜单。",
+        "Command suggestions." => "命令建议。",
+        "Navigate with tab and shift-tab, and confirm with enter. Execute selected command \
+            with command + enter. Esc leaves the suggestions menu." => {
+            "按 Tab 或 Shift+Tab 切换建议，Enter 确认，Command+Enter 执行选中的命令，Esc 关闭菜单。"
+        }
+        "Run the following command to generate variants:" => "运行以下命令生成候选项",
+        "Run command" => "运行命令",
+        "Command pending..." => "正在等待命令结果…",
+        "Command failed" => "命令执行失败",
+        "Command returned no results" => "命令没有返回结果",
+        "Search in files" => "在文件中搜索",
+        "Search in files across your current directories." => "搜索当前目录下的文件内容。",
+        "No results found. Review your gitignore files." => {
+            "未找到结果。请检查 .gitignore 中的排除规则。"
+        }
+        "The result set only contains a subset of all matches. Be more specific in your search to narrow down results." => {
+            "仅显示部分匹配项。请缩小搜索范围。"
+        }
+        "Global search unavailable" => "全局搜索不可用",
+        "Global search requires access to your local workspace. Open a new session or navigate to an active session to view." => {
+            "全局搜索需要访问本地工作区。请新建会话或切换到已有会话。"
+        }
+        "Global search isn't available for this remote session." => "此远程会话不支持全局搜索。",
+        "Connecting to remote session" => "正在连接远程会话",
+        "Global search will be available once the connection is ready." => {
+            "连接成功后即可使用全局搜索。"
+        }
+        "Global search doesn't currently work in Git Bash or WSL." => {
+            "Git Bash 和 WSL 暂不支持全局搜索。"
+        }
         "Search for a command" => "搜索命令",
         "Search your history, workflows, and more" => "搜索历史记录、工作流等内容",
+        "Show History" => "显示历史记录",
+        "Result executed" => "已执行所选命令",
+        "Press Cmd-Up to navigate to the command's output." => "按 ⌘↑ 跳到命令输出。",
+        "Result accepted." => "已填入所选命令。",
+        "You can edit the command here before pressing Enter to execute it." => {
+            "可以先编辑命令，再按回车键执行。"
+        }
+        "Use Up and Down to browse history, Enter to insert the selected command, and Escape to close." => {
+            "按上下方向键浏览历史记录，按回车键填入所选命令，按 Esc 关闭。"
+        }
         "Search history" => "搜索历史记录",
         "Search workflows" => "搜索工作流",
         "Search prompts" => "搜索提示词",
@@ -731,6 +980,7 @@ fn chinese_text(text: &str) -> Option<&'static str> {
         "Search sessions" => "搜索会话",
         "Local sessions" => "本地会话",
         "Find a session" => "搜索会话、程序或目录",
+        "↑↓ Move    Enter Select    Esc Close" => "↑↓ 选择    Enter 确认    Esc 关闭",
         "New local session" => "新建本地会话",
         "No matching sessions" => "没有匹配的会话",
         "Running" => "运行中",

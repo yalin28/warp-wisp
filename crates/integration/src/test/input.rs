@@ -170,7 +170,7 @@ exec /usr/bin/git "$@"
         )
         .with_step(clear())
         .with_steps(run_alt_grid_program(
-            "/usr/bin/vim -Nu NONE -i NONE -n 'hello world'",
+            "/usr/bin/vim -Nu NONE -i NONE -n -c 'set laststatus=2 statusline=vim-ready' 'hello world'",
             0,
             0,
             TestStep::new("Leave Vim without saving")
@@ -178,6 +178,15 @@ exec /usr/bin/git "$@"
                 .with_typed_characters(&[":q!"])
                 .with_keystrokes(&["enter"]),
             vec![
+                // Vim enters the alternate screen before it finishes initializing the editor.
+                TestStep::new("Wait for Vim's first draw")
+                    .set_timeout(Duration::from_secs(5))
+                    .add_assertion(|app, window_id| {
+                        single_terminal_view_for_tab(app, window_id, 0).read(app, |view, _| {
+                            let output = view.model.lock().alt_screen().output_to_string();
+                            async_assert!(output.contains("vim-ready"))
+                        })
+                    }),
                 TestStep::new("Send keys directly to Vim")
                     .with_typed_characters(&["i", "vim-input"])
                     .with_keystrokes(&["tab"])

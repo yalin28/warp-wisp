@@ -23,6 +23,7 @@ use crate::editor::{
     EditOrigin, EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys,
     SingleLineEditorOptions, TextOptions, ValidInputType,
 };
+use crate::localization::text_owned;
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::TelemetryEvent;
 use crate::terminal::model::terminal_model::BlockIndex;
@@ -141,7 +142,7 @@ impl BlockFilterEditor {
                 },
                 ctx,
             );
-            editor.set_placeholder_text(FILTER_BLOCK_PLACEHOLDER_TEXT, ctx);
+            editor.bind_localized_placeholder(FILTER_BLOCK_PLACEHOLDER_TEXT, ctx);
             editor
         });
 
@@ -448,7 +449,7 @@ impl BlockFilterEditor {
             if let (Some(tooltip_text), true) = (tooltip_text, state.is_hovered()) {
                 let tooltip = appearance
                     .ui_builder()
-                    .tool_tip(tooltip_text.to_string())
+                    .tool_tip(text_owned(tooltip_text))
                     .build()
                     .finish();
 
@@ -553,7 +554,7 @@ impl View for BlockFilterEditor {
                 .clone(),
             BlockFilterEditorAction::ClearQuery,
             editor_height,
-            None,
+            Some("Clear filter"),
         );
 
         query_editor_row.add_child(matched_line_count);
@@ -612,7 +613,7 @@ impl View for BlockFilterEditor {
                 if state.is_hovered() {
                     let tool_tip = appearance
                         .ui_builder()
-                        .tool_tip(CONTEXT_LINE_EDITOR_TOOLTIP_LABEL.to_string())
+                        .tool_tip(text_owned(CONTEXT_LINE_EDITOR_TOOLTIP_LABEL))
                         .build()
                         .finish();
                     stack.add_positioned_child(
@@ -706,8 +707,8 @@ impl View for BlockFilterEditor {
 
     fn accessibility_contents(&self, _: &AppContext) -> Option<AccessibilityContent> {
         Some(AccessibilityContent::new(
-            "Type searched phrase.",
-            "Press escape to quit",
+            text_owned("Type searched phrase."),
+            text_owned("Press escape to quit"),
             WarpA11yRole::TextareaRole,
         ))
     }

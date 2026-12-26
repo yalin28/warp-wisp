@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::ops::Sub;
 
+use chrono::{DateTime, Duration, Local};
 use warpui::elements::{
     Align, ConstrainedBox, Container, CrossAxisAlignment, Flex, Icon, ParentElement, Shrinkable,
 };
@@ -10,11 +11,39 @@ use warpui::{AppContext, Element, SingletonEntity};
 use super::HistoryEntry;
 use crate::appearance::Appearance;
 use crate::input_suggestions::AIQueryHistoryEntryDetails;
+use crate::localization::{AppLanguage, current_language, text_owned};
 use crate::ui_components::icons::Icon as UiIcon;
 use crate::util::time_format::{format_approx_duration_from_now, human_readable_precise_duration};
 
 /// Vertical spacing between line items in rich history details.
 pub(crate) const DETAILS_PARAGRAPH_SPACING: f32 = 8.;
+
+pub(crate) fn last_run_label(start: DateTime<Local>) -> String {
+    match current_language() {
+        AppLanguage::SimplifiedChinese => format!("上次运行于 {}", start.format("%Y-%m-%d %H:%M")),
+        AppLanguage::English => format!("Last ran {}", format_approx_duration_from_now(start)),
+    }
+}
+
+fn duration_label(elapsed: Duration) -> String {
+    match current_language() {
+        AppLanguage::SimplifiedChinese => {
+            let ms = elapsed.num_milliseconds();
+            if ms < 1000 {
+                format!("耗时 {ms} 毫秒")
+            } else if ms < 60_000 {
+                format!("耗时 {:.2} 秒", ms as f64 / 1000.)
+            } else {
+                format!(
+                    "耗时 {} 分 {} 秒",
+                    elapsed.num_minutes(),
+                    elapsed.num_seconds() % 60
+                )
+            }
+        }
+        AppLanguage::English => format!("Finished in {}", human_readable_precise_duration(elapsed)),
+    }
+}
 
 /// Renders the details panel for rich history items. One of the items, the linked workflow name,
 /// can be enabled/disabled since we only want it for some views and not others.
@@ -41,7 +70,7 @@ pub fn render_rich_history(entry: &HistoryEntry, ctx: &AppContext) -> Box<dyn El
         flex_column.add_child(
             Container::new(render_row_with_icon_and_paragraph(
                 icon.into(),
-                format!("Exit code {}", exit_code.value()),
+                format!("{} {}", text_owned("Exit code"), exit_code.value()),
                 appearance,
             ))
             .with_margin_top(DETAILS_PARAGRAPH_SPACING)
@@ -77,10 +106,7 @@ pub fn render_rich_history(entry: &HistoryEntry, ctx: &AppContext) -> Box<dyn El
         flex_column.add_child(
             Container::new(
                 ui_builder
-                    .paragraph(format!(
-                        "Finished in {}",
-                        human_readable_precise_duration((completed_ts).sub(start_ts))
-                    ))
+                    .paragraph(duration_label(completed_ts.sub(start_ts)))
                     .build()
                     .finish(),
             )
@@ -93,10 +119,7 @@ pub fn render_rich_history(entry: &HistoryEntry, ctx: &AppContext) -> Box<dyn El
         flex_column.add_child(
             Container::new(
                 ui_builder
-                    .paragraph(format!(
-                        "Last ran {}",
-                        format_approx_duration_from_now(start_ts)
-                    ))
+                    .paragraph(last_run_label(start_ts))
                     .build()
                     .finish(),
             )

@@ -31,7 +31,6 @@ use std::collections::{HashMap, HashSet};
 use std::convert::TryFrom;
 #[cfg(target_os = "macos")]
 use std::env;
-use std::fmt::Write;
 #[cfg(all(target_os = "macos", feature = "crash_reporting"))]
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -4544,7 +4543,7 @@ impl Workspace {
                     .unwrap_or_else(|| {
                         let title = configuration.title().trim();
                         if title.is_empty() {
-                            "Untitled pane".to_string()
+                            crate::localization::text_owned("Untitled pane")
                         } else {
                             title.to_string()
                         }
@@ -14330,17 +14329,15 @@ impl Workspace {
                 prev_mouse_reporting_enabled
             });
 
-        let verb = if prev_mouse_reporting_enabled {
-            "disabled"
-        } else {
-            "enabled"
-        };
-        let mut message = format!("You {verb} mouse reporting.");
-        if let Some(keystroke) =
+        let message = crate::localization::toggle_message(
+            if prev_mouse_reporting_enabled {
+                "You disabled mouse reporting."
+            } else {
+                "You enabled mouse reporting."
+            },
             keybinding_name_to_keystroke("workspace:toggle_mouse_reporting", ctx)
-        {
-            let _ = write!(message, " Press {} to undo.", keystroke.displayed());
-        }
+                .map(|key| key.displayed()),
+        );
 
         self.toast_stack.update(ctx, |view, ctx| {
             let new_toast = DismissibleToast::default(message);
@@ -19286,14 +19283,18 @@ impl TypedActionView for Workspace {
 
                     status.is_syncing_all_inputs(window_id)
                 });
-                let verb = if enabled { "enabled" } else { "disabled" };
-                let mut message = format!("You {verb} synchronized inputs in all tabs.");
-                if let Some(keystroke) = keybinding_name_to_keystroke(
-                    "workspace:toggle_sync_all_terminal_inputs_in_all_tabs",
-                    ctx,
-                ) {
-                    let _ = write!(message, " Press {} to undo.", keystroke.displayed());
-                }
+                let message = crate::localization::toggle_message(
+                    if enabled {
+                        "You enabled synchronized inputs in all tabs."
+                    } else {
+                        "You disabled synchronized inputs in all tabs."
+                    },
+                    keybinding_name_to_keystroke(
+                        "workspace:toggle_sync_all_terminal_inputs_in_all_tabs",
+                        ctx,
+                    )
+                    .map(|key| key.displayed()),
+                );
                 self.toast_stack.update(ctx, |view, ctx| {
                     let new_toast = DismissibleToast::default(message);
                     view.add_ephemeral_toast(new_toast, ctx);
@@ -19319,14 +19320,18 @@ impl TypedActionView for Workspace {
 
                     status.should_sync_this_pane_group(current_pane_group_id, window_id)
                 });
-                let verb = if enabled { "enabled" } else { "disabled" };
-                let mut message = format!("You {verb} synchronized inputs in this tab.");
-                if let Some(keystroke) = keybinding_name_to_keystroke(
-                    "workspace:toggle_sync_terminal_inputs_in_tab",
-                    ctx,
-                ) {
-                    let _ = write!(message, " Press {} to undo.", keystroke.displayed());
-                }
+                let message = crate::localization::toggle_message(
+                    if enabled {
+                        "You enabled synchronized inputs in this tab."
+                    } else {
+                        "You disabled synchronized inputs in this tab."
+                    },
+                    keybinding_name_to_keystroke(
+                        "workspace:toggle_sync_terminal_inputs_in_tab",
+                        ctx,
+                    )
+                    .map(|key| key.displayed()),
+                );
                 self.toast_stack.update(ctx, |view, ctx| {
                     let new_toast = DismissibleToast::default(message);
                     view.add_ephemeral_toast(new_toast, ctx);
@@ -19344,8 +19349,9 @@ impl TypedActionView for Workspace {
                 self.process_updated_sync_state(ctx);
 
                 self.toast_stack.update(ctx, |view, ctx| {
-                    let new_toast =
-                        DismissibleToast::success("Disabled all synchronized inputs.".to_string());
+                    let new_toast = DismissibleToast::success(crate::localization::text_owned(
+                        "Disabled all synchronized inputs.",
+                    ));
                     view.add_ephemeral_toast(new_toast, ctx);
                 });
                 send_telemetry_from_ctx!(TelemetryEvent::DisableInputSync, ctx);

@@ -9,6 +9,7 @@ use warpui::{AppContext, Element, EventContext};
 
 use super::{GridHighlightedLink, TerminalAction, TerminalView};
 use crate::appearance::Appearance;
+use crate::localization::text_owned;
 use crate::terminal::TerminalModel;
 use crate::terminal::links::directly_open_link_keybinding_string;
 use crate::terminal::model::{ObfuscateSecrets, Secret};
@@ -58,7 +59,7 @@ fn open_in_warp_tooltip(
         None
     };
     Some(GridTooltipLink {
-        text: "Open in Warp".to_string(),
+        text: text_owned("Open in Warp"),
         action: TerminalAction::OpenCodeInWarp {
             path,
             layout: *EditorSettings::as_ref(app).open_file_layout.value(),
@@ -76,12 +77,11 @@ fn show_in_file_explorer_tooltip(
     path: std::path::PathBuf,
     mouse_state: MouseStateHandle,
 ) -> GridTooltipLink {
-    let text = if cfg!(target_os = "macos") {
+    let text = text_owned(if cfg!(target_os = "macos") {
         "Show in Finder"
     } else {
         "Show containing folder"
-    }
-    .to_string();
+    });
     GridTooltipLink {
         text,
         action: TerminalAction::ShowInFileExplorer(path),
@@ -129,7 +129,7 @@ impl TerminalView {
 
                         if is_redacted {
                             links.push(GridTooltipLink {
-                                text: "Reveal secret".to_string(),
+                                text: text_owned("Reveal secret"),
                                 action: TerminalAction::ToggleGridSecret {
                                     handle,
                                     show_secret: true,
@@ -139,7 +139,7 @@ impl TerminalView {
                             });
                         } else {
                             links.push(GridTooltipLink {
-                                text: "Hide secret".to_string(),
+                                text: text_owned("Hide secret"),
                                 action: TerminalAction::ToggleGridSecret {
                                     handle,
                                     show_secret: false,
@@ -151,7 +151,7 @@ impl TerminalView {
                     }
 
                     links.push(GridTooltipLink {
-                        text: "Copy secret".to_string(),
+                        text: text_owned("Copy secret"),
                         action: TerminalAction::CopyGridSecret(handle),
                         mouse_state: self.mouse_states.copy_secrets_tooltip.clone(),
                         detail: None,
@@ -171,7 +171,7 @@ impl TerminalView {
 
                         if is_obfuscated {
                             links.push(GridTooltipLink {
-                                text: "Reveal secret".to_string(),
+                                text: text_owned("Reveal secret"),
                                 action: TerminalAction::ToggleRichContentSecret {
                                     rich_content_tooltip_info: tooltip_info.clone(),
                                     show_secret: true,
@@ -181,7 +181,7 @@ impl TerminalView {
                             });
                         } else {
                             links.push(GridTooltipLink {
-                                text: "Hide secret".to_string(),
+                                text: text_owned("Hide secret"),
                                 action: TerminalAction::ToggleRichContentSecret {
                                     rich_content_tooltip_info: tooltip_info.clone(),
                                     show_secret: false,
@@ -193,7 +193,7 @@ impl TerminalView {
                     }
 
                     links.push(GridTooltipLink {
-                        text: "Copy secret".to_string(),
+                        text: text_owned("Copy secret"),
                         action: TerminalAction::CopyRichContentSecret(tooltip_info.clone()),
                         mouse_state: self.mouse_states.copy_secrets_tooltip.clone(),
                         detail: None,
@@ -207,7 +207,7 @@ impl TerminalView {
             let mut open_in_warp = None;
             let mut show_in_file_explorer = None;
             let modifier = directly_open_link_keybinding_string();
-            let mut detail = Some(format!("[{modifier} Click]"));
+            let mut detail = Some(format!("[{modifier} {}]", text_owned("Click")));
             #[cfg(feature = "local_fs")]
             {
                 if let GridHighlightedLink::File(file_link) = link
@@ -233,7 +233,7 @@ impl TerminalView {
                 // URLs already show their destination as the visible text.
                 text: match link {
                     GridHighlightedLink::Hyperlink { uri, .. } => uri.clone(),
-                    _ => link.tooltip_text().to_owned(),
+                    _ => text_owned(link.tooltip_text()),
                 },
                 action: TerminalAction::OpenGridLink(link.clone()),
                 mouse_state: self.mouse_states.grid_link_tooltip.clone(),
@@ -250,7 +250,7 @@ impl TerminalView {
             let mut open_in_warp = None;
             let mut show_in_file_explorer = None;
             let modifier_string = directly_open_link_keybinding_string();
-            let mut detail = Some(format!("[{modifier_string} Click]"));
+            let mut detail = Some(format!("[{modifier_string} {}]", text_owned("Click")));
 
             #[cfg(feature = "local_fs")]
             {
@@ -275,7 +275,7 @@ impl TerminalView {
             }
 
             links.push(GridTooltipLink {
-                text: tooltip_info.link.tooltip_text().to_owned(),
+                text: text_owned(tooltip_info.link.tooltip_text()),
                 action: TerminalAction::OpenRichContentLink(tooltip_info.link.clone()),
                 mouse_state: self.mouse_states.rich_content_link_tooltip.clone(),
                 detail,

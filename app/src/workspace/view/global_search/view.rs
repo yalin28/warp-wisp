@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -47,7 +46,9 @@ use crate::editor::{
     EditorOptions, EditorView, Event as EditorEvent, InteractionState,
     PropagateAndNoOpNavigationKeys, PropagateHorizontalNavigationKeys, TextOptions,
 };
+use crate::localization::{file_search_summary, text_owned};
 use crate::search::ItemHighlightState as SearchHighlightState;
+use crate::terminal::general_settings::{GeneralSettings, GeneralSettingsChangedEvent};
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon as UiIcon;
 use crate::ui_components::item_highlight::{ImageOrIcon, ItemHighlightState};
@@ -655,7 +656,7 @@ impl GlobalSearchView {
             };
 
             let mut editor = EditorView::new(options, ctx);
-            editor.set_placeholder_text("Search in files", ctx);
+            editor.bind_localized_placeholder("Search in files", ctx);
             editor
         });
 
@@ -669,7 +670,7 @@ impl GlobalSearchView {
         let case_sensitivity_button = ctx.add_typed_action_view(|_ctx| {
             ActionButton::new_with_boxed_theme(String::new(), Arc::new(NakedTheme))
                 .with_icon(UiIcon::CaseSensitivity)
-                .with_tooltip("Toggle Case Sensitivity")
+                .with_tooltip(text_owned("Toggle Case Sensitivity"))
                 .with_size(ButtonSize::Small)
                 .on_click(|ctx| {
                     ctx.dispatch_typed_action(GlobalSearchAction::ToggleCaseSensitivity);
@@ -679,13 +680,23 @@ impl GlobalSearchView {
         let regex_button = ctx.add_typed_action_view(|_ctx| {
             ActionButton::new_with_boxed_theme(String::new(), Arc::new(NakedTheme))
                 .with_icon(UiIcon::Regex)
-                .with_tooltip("Toggle Regex")
+                .with_tooltip(text_owned("Toggle Regex"))
                 .with_size(ButtonSize::Small)
                 .on_click(|ctx| {
                     ctx.dispatch_typed_action(GlobalSearchAction::ToggleRegexSearch);
                 })
         });
 
+        ctx.subscribe_to_model(&GeneralSettings::handle(ctx), |me, _, event, ctx| {
+            if matches!(event, GeneralSettingsChangedEvent::Language { .. }) {
+                me.case_sensitivity_button.update(ctx, |button, ctx| {
+                    button.set_tooltip(Some(text_owned("Toggle Case Sensitivity")), ctx);
+                });
+                me.regex_button.update(ctx, |button, ctx| {
+                    button.set_tooltip(Some(text_owned("Toggle Regex")), ctx);
+                });
+            }
+        });
         ctx.subscribe_to_view(&query_editor, |me, _handle, event, ctx| {
             me.handle_query_editor_event(event, ctx);
         });
@@ -849,14 +860,20 @@ impl GlobalSearchView {
             | EditorEvent::BufferReplaced
             | EditorEvent::BufferReinitialized => {
                 let query_text = self.query_editor.as_ref(ctx).buffer_text(ctx);
-                if query_text.is_empty() {
+                // Down must not navigate stale matches during the debounce interval.
+                if query_text.is_empty()
+                    || self
+                        .last_searched_pattern
+                        .as_ref()
+                        .is_some_and(|last| last != &query_text)
+                {
                     self.cancel_search(ctx);
                     self.reset_search_state(true);
                     ctx.notify();
-                    return;
                 }
-
-                self.notify_query_changed();
+                if !query_text.is_empty() {
+                    self.notify_query_changed();
+                }
             }
             EditorEvent::Enter => {
                 self.rerun_search_from_query(ctx, true);
@@ -2085,7 +2102,7 @@ impl View for GlobalSearchView {
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
 
-        let search_label = Text::new_inline("Search", appearance.ui_font_family(), 14.)
+        let search_label = Text::new_inline(text_owned("Search"), appearance.ui_font_family(), 14.)
             .with_color(blended_colors::text_sub(theme, theme.background()))
             .finish();
 
@@ -2138,20 +2155,14 @@ impl View for GlobalSearchView {
             .with_child(search_label)
             .with_child(query_row);
 
-        let files = self.unique_match_count();
-        let file_word = if files == 1 { "file" } else { "files" };
-
         let message = if let Some(error) = &self.last_error {
             error.clone()
         } else if self.is_search_in_progress && self.total_match_count == 0 {
-            "Searching…".to_string()
+            text_owned("Searching…")
         } else if !self.is_search_in_progress && self.total_match_count == 0 {
-            "No results found. Review your gitignore files.".to_string()
+            text_owned("No results found. Review your gitignore files.")
         } else {
-            match self.total_match_count {
-                1 => format!("1 result in {files} {file_word}"),
-                n => format!("{n} results in {files} {file_word}"),
-            }
+            file_search_summary(self.total_match_count, self.unique_match_count())
         };
 
         let match_text_styles = UiComponentStyles {
@@ -2172,7 +2183,9 @@ impl View for GlobalSearchView {
             font_color: Some(blended_colors::text_sub(theme, theme.background())),
             ..Default::default()
         };
-        let capped_message = "The result set only contains a subset of all matches. Be more specific in your search to narrow down results.".to_string();
+        let capped_message = text_owned(
+            "The result set only contains a subset of all matches. Be more specific in your search to narrow down results.",
+        );
         let capped_text = Span::new(capped_message, capped_text_styles)
             .with_soft_wrap()
             .build()
@@ -2247,8 +2260,8 @@ impl GlobalSearchView {
     fn render_zero_state(
         &self,
         icon: Icon,
-        title: impl Into<Cow<'static, str>>,
-        body: impl Into<Cow<'static, str>>,
+        title: &str,
+        body: &str,
         app: &AppContext,
     ) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
@@ -2273,7 +2286,7 @@ impl GlobalSearchView {
             )
             .with_child(
                 Text::new(
-                    title,
+                    text_owned(title),
                     appearance.ui_font_family(),
                     appearance.ui_font_size() + 2.,
                 )
@@ -2289,7 +2302,7 @@ impl GlobalSearchView {
                             Shrinkable::new(
                                 1.,
                                 FormattedTextElement::from_str(
-                                    body,
+                                    text_owned(body),
                                     appearance.ui_font_family(),
                                     appearance.ui_font_size() + 2.,
                                 )
@@ -2364,3 +2377,7 @@ impl GlobalSearchView {
         )
     }
 }
+
+#[cfg(test)]
+#[path = "view_tests.rs"]
+mod tests;

@@ -137,7 +137,11 @@ impl CommandSearchView {
             SearchBar::new(
                 mixer.clone(),
                 search_bar_state.clone(),
-                DEFAULT_PLACEHOLDER_TEXT,
+                if crate::warp_lite::is_active() {
+                    "Search history"
+                } else {
+                    DEFAULT_PLACEHOLDER_TEXT
+                },
                 |result_index, result| {
                     QueryResultRenderer::new(
                         result,
@@ -261,6 +265,11 @@ impl CommandSearchView {
                 );
             }
 
+            let history_delay = Duration::from_millis(if crate::warp_lite::is_active() {
+                16
+            } else {
+                50
+            });
             if History::as_ref(ctx).is_queryable(&session_id) {
                 let source = History::handle(ctx).read(ctx, |history_model, app| {
                     history_data_source_for_session(session_id, history_model, app)
@@ -269,7 +278,7 @@ impl CommandSearchView {
                     source,
                     HashSet::from([QueryFilter::History]),
                     AddAsyncSourceOptions {
-                        debounce_interval: Some(Duration::from_millis(50)),
+                        debounce_interval: Some(history_delay),
                         run_in_zero_state: true,
                         run_when_unfiltered: true,
                     },
@@ -290,7 +299,7 @@ impl CommandSearchView {
                                     source,
                                     HashSet::from([QueryFilter::History]),
                                     AddAsyncSourceOptions {
-                                        debounce_interval: Some(Duration::from_millis(50)),
+                                        debounce_interval: Some(history_delay),
                                         run_in_zero_state: true,
                                         run_when_unfiltered: true,
                                     },
@@ -463,13 +472,15 @@ impl CommandSearchView {
 
             let (a11y_content, a11y_help_content) = if was_immediately_executed {
                 (
-                    "Result executed".to_owned(),
-                    "Press Cmd-Up to navigate to the command's output.".to_owned(),
+                    localization::text_owned("Result executed"),
+                    localization::text_owned("Press Cmd-Up to navigate to the command's output."),
                 )
             } else {
                 (
-                    "Result accepted.".to_owned(),
-                    "You can edit the command here before pressing Enter to execute it.".to_owned(),
+                    localization::text_owned("Result accepted."),
+                    localization::text_owned(
+                        "You can edit the command here before pressing Enter to execute it.",
+                    ),
                 )
             };
             ctx.emit_a11y_content(AccessibilityContent::new(
@@ -523,7 +534,7 @@ impl CommandSearchView {
         let muted_color: ColorU = appearance.theme().nonactive_ui_text_color().into();
         let text = appearance
             .ui_builder()
-            .span("Loading...")
+            .span(localization::text_owned("Loading..."))
             .with_style(UiComponentStyles {
                 font_size: Some(appearance.monospace_font_size()),
                 font_family_id: Some(appearance.ui_font_family()),
@@ -911,8 +922,14 @@ impl View for CommandSearchView {
 
     fn accessibility_contents(&self, _ctx: &AppContext) -> Option<AccessibilityContent> {
         Some(AccessibilityContent::new(
-            "Command Search".to_owned(),
-            "Search your history, workflows, and more.  Use the Up and Down arrows to browse search results after typing.  Press Enter to accept a selected result, inserting it into the terminal input.  Press Escape to close.".to_owned(),
+            localization::text_owned("Command Search"),
+            if crate::warp_lite::is_active() {
+                localization::text_owned(
+                    "Use Up and Down to browse history, Enter to insert the selected command, and Escape to close.",
+                )
+            } else {
+                "Search your history, workflows, and more.  Use the Up and Down arrows to browse search results after typing.  Press Enter to accept a selected result, inserting it into the terminal input.  Press Escape to close.".to_owned()
+            },
             WarpA11yRole::MenuRole,
         ))
     }

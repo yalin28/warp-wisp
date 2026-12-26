@@ -27,6 +27,7 @@ use crate::input_suggestions::{
     DETAILS_PANEL_MARGIN, DETAILS_PANEL_PADDING, HISTORY_DETAILS_PANEL_WIDTH,
     LABEL_PADDING as InputSuggestionsLabelPadding,
 };
+use crate::localization::text_owned;
 use crate::themes::theme::WarpTheme;
 
 enum SuggestionsResizeConfig {
@@ -291,7 +292,7 @@ impl Input {
                 ConstrainedBox::new(
                     Container::new(
                         Text::new_inline(
-                            String::from(DYNAMIC_ENUM_GENERATE_MESSAGE),
+                            text_owned(DYNAMIC_ENUM_GENERATE_MESSAGE),
                             appearance.ui_font_family(),
                             appearance.ui_font_size(),
                         )
@@ -342,7 +343,7 @@ impl Input {
                                 1.,
                                 Container::new(
                                     Text::new_inline(
-                                        String::from(DYNAMIC_ENUM_RUN_MESSAGE),
+                                        text_owned(DYNAMIC_ENUM_RUN_MESSAGE),
                                         appearance.ui_font_family(),
                                         appearance.ui_font_size(),
                                     )
@@ -374,7 +375,7 @@ impl Input {
             Align::new(
                 Container::new(
                     Text::new_inline(
-                        String::from(message),
+                        text_owned(message),
                         appearance.monospace_font_family(),
                         appearance.monospace_font_size(),
                     )

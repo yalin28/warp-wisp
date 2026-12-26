@@ -22,6 +22,7 @@ use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
     TextOptions,
 };
+use crate::localization::{find_result_announcement, text_owned};
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::{FindOption, TelemetryEvent};
 use crate::settings::InputModeSettings;
@@ -168,7 +169,7 @@ impl<T: FindModel + Entity<Event = FindEvent> + 'static> Find<T> {
                 },
                 ctx,
             );
-            editor.set_placeholder_text(FIND_PLACEHOLDER_TEXT, ctx);
+            editor.bind_localized_placeholder(FIND_PLACEHOLDER_TEXT, ctx);
             editor
         });
 
@@ -256,16 +257,17 @@ impl<T: FindModel + Entity<Event = FindEvent> + 'static> Find<T> {
     pub fn emit_result_a11y_content(&mut self, ctx: &mut ViewContext<Self>) {
         let content = if let Some(match_index) = self.model.as_ref(ctx).focused_match_index() {
             AccessibilityContent::new(
-                format!(
-                    "Result {} of {}.",
-                    match_index + 1,
-                    self.model.as_ref(ctx).match_count()
+                find_result_announcement(match_index + 1, self.model.as_ref(ctx).match_count()),
+                text_owned(
+                    "Use enter and shift-enter to navigate between matches. Escape to quit.",
                 ),
-                "Use enter and shift-enter to navigate between matches. Escape to quit.",
                 WarpA11yRole::UserAction,
             )
         } else {
-            AccessibilityContent::new_without_help("No results.", WarpA11yRole::UserAction)
+            AccessibilityContent::new_without_help(
+                text_owned("No results."),
+                WarpA11yRole::UserAction,
+            )
         };
         ctx.emit_a11y_content(content);
     }
@@ -329,7 +331,7 @@ impl<T: FindModel + Entity<Event = FindEvent> + 'static> Find<T> {
             let label = if match_count > 0 {
                 format!("{}+ ...", match_count)
             } else {
-                "Scanning...".to_string()
+                text_owned("Scanning...")
             };
             return Text::new_inline(label, appearance.ui_font_family(), FIND_EDITOR_FONT_SIZE)
                 .with_color(blended_colors::text_sub(
@@ -402,7 +404,7 @@ impl<T: FindModel + Entity<Event = FindEvent> + 'static> Find<T> {
             if let (Some(tooltip_text), true) = (tooltip_text, state.is_hovered()) {
                 let tooltip = appearance
                     .ui_builder()
-                    .tool_tip(tooltip_text.to_string())
+                    .tool_tip(text_owned(tooltip_text))
                     .build()
                     .finish();
 
@@ -520,8 +522,10 @@ impl<T: FindModel + Entity<Event = FindEvent> + 'static> View for Find<T> {
 
     fn accessibility_contents(&self, _: &AppContext) -> Option<AccessibilityContent> {
         Some(AccessibilityContent::new(
-            "Type searched phrase.",
-            "Press escape to quit, use enter and shift-enter to navigate between matches",
+            text_owned("Type searched phrase."),
+            text_owned(
+                "Press escape to quit, use enter and shift-enter to navigate between matches",
+            ),
             WarpA11yRole::TextareaRole,
         ))
     }

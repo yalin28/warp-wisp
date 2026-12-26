@@ -5,6 +5,25 @@ use crate::terminal::view::TerminalViewState;
 
 pub(super) const BUTTON_ID: &str = "lite_session_picker";
 
+fn matches_session(query: &str, title: &str, subtitle: &str, directories: &[String]) -> bool {
+    if query.is_empty() {
+        return true;
+    }
+    let title = title.to_lowercase();
+    let subtitle = subtitle.to_lowercase();
+    let matches = |term: &str| {
+        title.contains(term)
+            || subtitle.contains(term)
+            || directories.iter().any(|path| path.contains(term))
+    };
+    // Absolute paths can contain spaces and must match a single pane.
+    if query.starts_with('/') {
+        matches(query)
+    } else {
+        query.split_whitespace().all(matches)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum SessionTarget {
     Tab(EntityId),
@@ -49,6 +68,23 @@ impl Workspace {
                             .with_border_fill(Appearance::as_ref(app).theme().outline()),
                     )
                     .finish()
+            });
+            menu.set_pinned_footer_builder(|app| {
+                let appearance = Appearance::as_ref(app);
+                let theme = appearance.theme();
+                Container::new(
+                    Text::new_inline(
+                        text_owned("↑↓ Move    Enter Select    Esc Close"),
+                        appearance.ui_font_family(),
+                        12.,
+                    )
+                    .with_color(theme.sub_text_color(theme.surface_2()).into())
+                    .finish(),
+                )
+                .with_horizontal_padding(12.)
+                .with_vertical_padding(8.)
+                .with_border(Border::top(1.).with_border_fill(theme.outline()))
+                .finish()
             });
             menu
         });
@@ -159,17 +195,18 @@ impl Workspace {
             let title = group.display_title(ctx);
             let mut details = Vec::new();
             let mut running = false;
-            let mut matches_path = query.is_empty();
+            let mut directories = Vec::new();
             for view in group.visible_terminal_views(ctx) {
                 let terminal = view.as_ref(ctx);
-                if !matches_path {
+                if !query.is_empty() {
                     let directory = if query.starts_with('/') {
                         terminal.pwd()
                     } else {
                         terminal.display_working_directory(ctx)
                     };
-                    matches_path =
-                        directory.is_some_and(|path| path.to_lowercase().contains(&query));
+                    if let Some(directory) = directory {
+                        directories.push(directory.to_lowercase());
+                    }
                 }
                 if terminal.current_state().state == TerminalViewState::LongRunning {
                     running = true;
@@ -202,10 +239,7 @@ impl Workspace {
                 }
             }
             let subtitle = details.join("  ·  ");
-            if !matches_path
-                && !title.to_lowercase().contains(&query)
-                && !subtitle.to_lowercase().contains(&query)
-            {
+            if !matches_session(&query, &title, &subtitle, &directories) {
                 continue;
             }
             let title = if index == self.active_tab_index {
@@ -277,3 +311,7 @@ impl Workspace {
         .finish()
     }
 }
+
+#[cfg(test)]
+#[path = "local_sessions_tests.rs"]
+mod tests;

@@ -97,6 +97,7 @@ use crate::editor::RangeExt;
 use crate::editor::accept_autosuggestion_keybinding_view::AcceptAutosuggestionKeybinding;
 use crate::editor::autosuggestion_ignore_view::{AutosuggestionIgnore, AutosuggestionIgnoreEvent};
 use crate::features::FeatureFlag;
+use crate::localization::text_owned;
 use crate::search::ai_context_menu::mixer::AIContextMenuSearchableAction;
 use crate::search::ai_context_menu::view::{
     AIContextMenu, AIContextMenuCategory, AIContextMenuEvent,
@@ -107,6 +108,7 @@ use crate::settings::{
     InputSettings, SelectionSettings,
 };
 use crate::settings_view::flags;
+use crate::terminal::general_settings::{GeneralSettings, GeneralSettingsChangedEvent};
 use crate::terminal::grid_size_util::grid_cell_dimensions;
 use crate::terminal::model::block::BlockId;
 use crate::themes::theme::Fill;
@@ -3485,6 +3487,23 @@ impl EditorView {
     /// Convenience method for setting the default placeholder (empty prefix).
     pub fn set_placeholder_text(&mut self, text: impl Into<String>, ctx: &mut ViewContext<Self>) {
         self.set_placeholder_text_with_prefix("", text, ctx);
+    }
+
+    /// Bind a static placeholder to the interface language when constructing the editor.
+    pub(crate) fn bind_localized_placeholder(
+        &mut self,
+        label: &'static str,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        self.set_placeholder_text(text_owned(label), ctx);
+        ctx.subscribe_to_model(
+            &GeneralSettings::handle(ctx),
+            move |editor, _, event, ctx| {
+                if matches!(event, GeneralSettingsChangedEvent::Language { .. }) {
+                    editor.set_placeholder_text(text_owned(label), ctx);
+                }
+            },
+        );
     }
 
     #[cfg(test)]

@@ -1600,9 +1600,9 @@ pub fn test_lite_session_picker() -> Builder {
                 .add_assertion(assert_focused_editor_in_tab(1)),
         )
         .with_step(
-            TestStep::new("Search by running program")
+            TestStep::new("Search by shell and running program")
                 .with_keystrokes(&["cmd-j"])
-                .with_typed_characters(&["sleep"]),
+                .with_typed_characters(&["sh sleep"]),
         )
         .with_step(TestStep::new("Capture program match").with_take_screenshot("program.png"))
         .with_step(
@@ -1821,15 +1821,23 @@ pub fn test_lite_frame_timing() -> Builder {
         TestStep::new(label)
             .with_action(move |app, window_id, _| {
                 let drawn = drawn.clone();
+                let timings = Rc::new(Cell::new((0, 0)));
+                let elapsed = timings.clone();
+                let start = Instant::now();
                 app.update(|ctx| {
                     let window = ctx.windows().platform_window(window_id).unwrap();
-                    let start = Instant::now();
                     ctx.on_next_frame_drawn(window_id, move || {
-                        println!("lite-frame {label} {} us", start.elapsed().as_micros());
+                        let frame_us = start.elapsed().as_micros();
+                        let (dispatch_us, update_us) = timings.get();
+                        println!(
+                            "lite-frame {label} {frame_us} us dispatch {dispatch_us} us update {update_us} us"
+                        );
                         drawn.set(true);
                     });
                     (window.callbacks().event_callback)(event.clone(), ctx);
+                    elapsed.set((start.elapsed().as_micros(), 0));
                 });
+                elapsed.set((elapsed.get().0, start.elapsed().as_micros()));
             })
             .set_timeout(Duration::from_secs(5))
             .add_assertion(move |_, _| async_assert!(done.get()))
