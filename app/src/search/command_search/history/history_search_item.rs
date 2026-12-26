@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use chrono::Local;
 use ordered_float::OrderedFloat;
 use warp_core::ui::builder;
 use warpui::elements::{
@@ -11,13 +12,13 @@ use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::{AppContext, Element, SingletonEntity};
 
 use crate::appearance::Appearance;
+use crate::localization;
 use crate::search::command_search::searcher::{AcceptedHistoryItem, CommandSearchItemAction};
 use crate::search::item::SearchItem;
 use crate::search::result_renderer::ItemHighlightState;
 use crate::terminal::HistoryEntry;
 use crate::terminal::rich_history::render_rich_history;
 use crate::ui_components::icons::Icon as UiIcon;
-use crate::util::time_format::format_approx_duration_from_now;
 
 const COMMAND_METADATA_LEFT_MARGIN_FROM_METADATA: f32 = 8.;
 
@@ -156,7 +157,11 @@ impl SearchItem for HistorySearchItem {
     }
 
     fn accessibility_label(&self) -> String {
-        format!("History item: {}", self.entry.command)
+        format!(
+            "{} {}",
+            localization::text_owned("History item:"),
+            self.entry.command
+        )
     }
 }
 
@@ -196,7 +201,7 @@ impl HistorySearchItem {
             metadata_row.add_child(
                 appearance
                     .ui_builder()
-                    .span(format_approx_duration_from_now(start))
+                    .span(localization::history_age(Local::now() - start))
                     .with_style(UiComponentStyles {
                         margin: Some(
                             Coords::uniform(0.).left(COMMAND_METADATA_LEFT_MARGIN_FROM_METADATA),

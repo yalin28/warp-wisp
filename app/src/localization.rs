@@ -92,6 +92,33 @@ pub fn find_result_announcement(index: usize, count: usize) -> String {
     }
 }
 
+pub fn history_age(elapsed: chrono::Duration) -> String {
+    if current_language() == AppLanguage::English {
+        return crate::util::time_format::human_readable_approx_duration(elapsed, false);
+    }
+
+    let minutes = elapsed.num_minutes();
+    match minutes {
+        ..=0 => "刚刚".to_owned(),
+        1..60 => format!("{minutes} 分钟前"),
+        60..1440 => format!("{} 小时前", elapsed.num_hours()),
+        1440..10080 => format!("{} 天前", elapsed.num_days()),
+        _ => match elapsed.num_days() {
+            7..31 => format!("{} 周前", elapsed.num_weeks()),
+            31..365 => format!("{} 个月前", elapsed.num_days() / 30),
+            _ => format!("{} 年前", elapsed.num_days() / 365),
+        },
+    }
+}
+
+pub fn search_loading(filter: &str) -> String {
+    match current_language() {
+        AppLanguage::SimplifiedChinese if filter == "history" => "正在加载历史记录".to_owned(),
+        AppLanguage::SimplifiedChinese => "正在加载搜索建议".to_owned(),
+        AppLanguage::English => format!("Loading {filter} suggestions"),
+    }
+}
+
 fn chinese_text(text: &str) -> Option<&'static str> {
     Some(match text {
         // Native application menus and common actions.
@@ -971,6 +998,9 @@ fn chinese_text(text: &str) -> Option<&'static str> {
             "按上下方向键浏览历史记录，按回车键填入所选命令，按 Esc 关闭。"
         }
         "Search history" => "搜索历史记录",
+        "History item:" => "历史命令",
+        "Selected" => "已选择",
+        "Error finding results" => "搜索失败",
         "Search workflows" => "搜索工作流",
         "Search prompts" => "搜索提示词",
         "Search notebooks" => "搜索笔记本",

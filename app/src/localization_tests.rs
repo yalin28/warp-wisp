@@ -1,6 +1,6 @@
 use super::{
-    AppLanguage, current_language, file_search_summary, find_result_announcement, set_language,
-    text_owned, toggle_message,
+    AppLanguage, current_language, file_search_summary, find_result_announcement, history_age,
+    search_loading, set_language, text_owned, toggle_message,
 };
 
 #[test]
@@ -66,6 +66,9 @@ fn language_switch_round_trips() {
         ("Search in files", "在文件中搜索"),
         ("Ignore this suggestion", "忽略此建议"),
         ("No suggestions", "暂无建议"),
+        ("History item:", "历史命令"),
+        ("Selected", "已选择"),
+        ("Error finding results", "搜索失败"),
         ("Command returned no results", "命令没有返回结果"),
         ("Loading...", "正在加载…"),
         ("No results", "未找到结果"),
@@ -77,6 +80,9 @@ fn language_switch_round_trips() {
     let chinese_without_key = toggle_message(message, None);
     let chinese_summary = file_search_summary(3, 2);
     let chinese_announcement = find_result_announcement(1, 3);
+    let ages = [0, 1, 90, 2880].map(chrono::Duration::minutes);
+    let chinese_ages = ages.map(history_age);
+    let chinese_loading = search_loading("history");
 
     set_language(AppLanguage::English);
     let english = labels.map(|(label, _)| text_owned(label));
@@ -84,6 +90,8 @@ fn language_switch_round_trips() {
     let single = file_search_summary(1, 1);
     let multiple = file_search_summary(3, 2);
     let english_announcement = find_result_announcement(1, 3);
+    let english_ages = ages.map(history_age);
+    let english_loading = search_loading("history");
 
     set_language(original_language);
 
@@ -98,6 +106,13 @@ fn language_switch_round_trips() {
         english_toggle,
         "You enabled synchronized inputs in this tab. Press ⌘I to undo."
     );
+    assert_eq!(chinese_ages, ["刚刚", "1 分钟前", "1 小时前", "2 天前"]);
+    assert_eq!(
+        english_ages,
+        ["just now", "1 min ago", "1 hour ago", "2 days ago"]
+    );
+    assert_eq!(chinese_loading, "正在加载历史记录");
+    assert_eq!(english_loading, "Loading history suggestions");
     assert_eq!(chinese_summary, "2 个文件中有 3 处匹配");
     assert_eq!(chinese_announcement, "第 1 项，共 3 项。");
     assert_eq!(single, "1 result in 1 file");

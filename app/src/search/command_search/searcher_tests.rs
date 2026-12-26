@@ -204,6 +204,13 @@ fn test_exact_matches_rank_above_prefix_matches() {
     })
 }
 
+fn history_command(result: &QueryResult<CommandSearchItemAction>) -> String {
+    match result.execute_result() {
+        CommandSearchItemAction::ExecuteHistory(command) => command,
+        other => panic!("Expected a history item, got {other:?}"),
+    }
+}
+
 #[test]
 fn test_no_query_filter_runs_all_data_sources() {
     App::test((), |mut app| async move {
@@ -241,11 +248,8 @@ fn test_no_query_filter_runs_all_data_sources() {
             let results = mixer.as_ref(app).results();
 
             assert_eq!(
-                results
-                    .iter()
-                    .map(|result| result.accessibility_label())
-                    .collect_vec(),
-                vec!["History item: git", "History item: git checkout"]
+                results.iter().map(history_command).collect_vec(),
+                vec!["git", "git checkout"]
             );
         });
     });
@@ -293,11 +297,8 @@ fn test_query_filter_limits_data_sources() {
         app.read(|app| {
             let results = mixer.as_ref(app).results();
             assert_eq!(
-                results
-                    .iter()
-                    .map(|result| result.accessibility_label())
-                    .collect_vec(),
-                vec!["History item: git"]
+                results.iter().map(history_command).collect_vec(),
+                vec!["git"]
             );
         });
 
@@ -317,11 +318,8 @@ fn test_query_filter_limits_data_sources() {
         app.read(|app| {
             let results = mixer.as_ref(app).results();
             assert_eq!(
-                results
-                    .iter()
-                    .map(|result| result.accessibility_label())
-                    .collect_vec(),
-                vec!["History item: git", "History item: git checkout"]
+                results.iter().map(history_command).collect_vec(),
+                vec!["git", "git checkout"]
             );
         });
     });
