@@ -21,7 +21,8 @@ fn test_find_autosuggestion_from_history_same_directory() {
         HistoryEntry::with_pwd_and_exit_code("cd Documents", "/Users/tadej", 0),
         HistoryEntry::command_only("cd Pictures"),
         HistoryEntry::with_pwd_and_exit_code("cd Downloads", "/Users/tadej/dev", 0),
-    ];
+    ]
+    .map(Arc::new);
 
     // We should return the most recent command from history that starts with the
     // buffer text and was executed in the current working directory.
@@ -31,7 +32,7 @@ fn test_find_autosuggestion_from_history_same_directory() {
         Some("/Users/tadej"),
     )
     .into_iter()
-    .map(|history_entry| history_entry.command)
+    .map(|history_entry| history_entry.command.clone())
     .collect_vec();
 
     assert_eq!(
@@ -51,7 +52,8 @@ fn test_find_autosuggestion_from_history_error_exit_code() {
         HistoryEntry::with_pwd_and_exit_code("cd Documents", "/Users/tadej", 1),
         HistoryEntry::command_only("cd Pictures"),
         HistoryEntry::with_pwd_and_exit_code("cd Downloads", "/Users/tadej/dev", 0),
-    ];
+    ]
+    .map(Arc::new);
 
     // We want to return failed commands in case the user wants to run it again.
     let autosuggestions = find_potential_autosuggestions_from_history(
@@ -60,7 +62,7 @@ fn test_find_autosuggestion_from_history_error_exit_code() {
         Some("/Users/tadej"),
     )
     .into_iter()
-    .map(|history_entry| history_entry.command)
+    .map(|history_entry| history_entry.command.clone())
     .collect_vec();
 
     assert_eq!(
@@ -79,13 +81,14 @@ fn test_find_autosuggestion_from_history_no_working_dir() {
         HistoryEntry::with_pwd_and_exit_code("cd Dotfiles", "/Users/tadej", 0),
         HistoryEntry::command_only("cd Pictures"),
         HistoryEntry::with_pwd_and_exit_code("cd Downloads", "/Users/tadej/dev", 0),
-    ];
+    ]
+    .map(Arc::new);
 
     // No working directory, so return the first successful command.
     let autosuggestions =
         find_potential_autosuggestions_from_history(history_entries.iter(), "cd D", None)
             .into_iter()
-            .map(|history_entry| history_entry.command)
+            .map(|history_entry| history_entry.command.clone())
             .collect_vec();
 
     assert_eq!(
@@ -101,7 +104,8 @@ fn test_find_autosuggestion_from_history_different_directory() {
         HistoryEntry::with_pwd_and_exit_code("cd Documents", "/Users/tadej", 0),
         HistoryEntry::command_only("cd Pictures"),
         HistoryEntry::with_pwd_and_exit_code("cd Downloads", "/Users/tadej/dev", 0),
-    ];
+    ]
+    .map(Arc::new);
 
     // There are no commands in history that were executed in the current directory,
     // So we return the most recent command that starts with the buffer text.
@@ -111,7 +115,7 @@ fn test_find_autosuggestion_from_history_different_directory() {
         Some("/Users/jonas"),
     )
     .into_iter()
-    .map(|history_entry| history_entry.command)
+    .map(|history_entry| history_entry.command.clone())
     .collect_vec();
 
     assert_eq!(
@@ -128,7 +132,7 @@ fn test_find_autosuggestion_from_history_different_directory() {
     let autosuggestions =
         find_potential_autosuggestions_from_history(history_entries.iter(), "cd D", None)
             .into_iter()
-            .map(|history_entry| history_entry.command)
+            .map(|history_entry| history_entry.command.clone())
             .collect_vec();
 
     assert_eq!(
@@ -148,7 +152,8 @@ fn test_find_autosuggestion_from_history_no_matching_commands() {
         HistoryEntry::with_pwd_and_exit_code("cd Documents", "/Users/tadej", 0),
         HistoryEntry::command_only("cd Pictures"),
         HistoryEntry::with_pwd_and_exit_code("cd Downloads", "/Users/tadej/dev", 0),
-    ];
+    ]
+    .map(Arc::new);
 
     let autosuggestions = find_potential_autosuggestions_from_history(
         history_entries.iter(),
@@ -166,7 +171,8 @@ fn test_find_autosuggestion_from_history_matches_command_with_no_pwd() {
         HistoryEntry::with_pwd_and_exit_code("cd Documents", "/Users/tadej", 0),
         HistoryEntry::command_only("cd Pictures"),
         HistoryEntry::with_pwd_and_exit_code("cd Downloads", "/Users/tadej/dev", 0),
-    ];
+    ]
+    .map(Arc::new);
 
     let autosuggestions = find_potential_autosuggestions_from_history(
         history_entries.iter(),
@@ -174,7 +180,7 @@ fn test_find_autosuggestion_from_history_matches_command_with_no_pwd() {
         Some("/Users/tadej"),
     )
     .into_iter()
-    .map(|history_entry| history_entry.command)
+    .map(|history_entry| history_entry.command.clone())
     .collect_vec();
 
     assert_eq!(autosuggestions, vec!["cd Pictures".to_owned()]);
@@ -186,14 +192,15 @@ fn test_find_autosuggestion_from_history_with_no_pwd_and_no_working_directory() 
         HistoryEntry::with_pwd_and_exit_code("cd Dotfiles", "/Users/tadej", 0),
         HistoryEntry::command_only("cd Documents"),
         HistoryEntry::with_pwd_and_exit_code("cd Downloads", "/Users/tadej", 0),
-    ];
+    ]
+    .map(Arc::new);
 
     // When no working directory is passed, it shouldn't consider a command with
     // no pwd to be executed in the "same" directory and prioritize it.
     let autosuggestions =
         find_potential_autosuggestions_from_history(history_entries.iter(), "cd D", None)
             .into_iter()
-            .map(|history_entry| history_entry.command)
+            .map(|history_entry| history_entry.command.clone())
             .collect_vec();
 
     assert_eq!(

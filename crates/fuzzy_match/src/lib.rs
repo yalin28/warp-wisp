@@ -79,14 +79,20 @@ impl FuzzyMatchResult {
 /// Returns struct that contains the score of the match and a vector
 /// of matching byte indices.
 pub fn match_indices(text: &str, query: &str) -> Option<FuzzyMatchResult> {
-    match_internal(text, query, SkimMatcherV2::default())
+    match_internal(text, query, &SkimMatcherV2::default())
 }
 
 /// Performs a case insensitive fuzzy matching algorithm on text and query strings.
 /// Returns struct that contains the score of the match and a vector
 /// of matching byte indices.
 pub fn match_indices_case_insensitive(text: &str, query: &str) -> Option<FuzzyMatchResult> {
-    match_internal(text, query, SkimMatcherV2::default().ignore_case())
+    case_insensitive_matcher(query)(text)
+}
+
+/// Reuses the matching buffers while scanning a set of candidates for one query.
+pub fn case_insensitive_matcher(query: &str) -> impl Fn(&str) -> Option<FuzzyMatchResult> + '_ {
+    let matcher = SkimMatcherV2::default().ignore_case();
+    move |text| match_internal(text, query, &matcher)
 }
 
 /// Performs a case insensitive fuzzy matching algorithm on text and query strings,
@@ -118,14 +124,10 @@ pub fn match_indices_case_insensitive_ignore_spaces(
     }
 
     // Perform the fuzzy match with the space-stripped query
-    match_internal(
-        text,
-        &query_no_spaces,
-        SkimMatcherV2::default().ignore_case(),
-    )
+    match_indices_case_insensitive(text, &query_no_spaces)
 }
 
-fn match_internal(text: &str, query: &str, matcher: SkimMatcherV2) -> Option<FuzzyMatchResult> {
+fn match_internal(text: &str, query: &str, matcher: &SkimMatcherV2) -> Option<FuzzyMatchResult> {
     matcher
         // The fuzzy_indices API returns char indices, so we don't need to manually convert.
         .fuzzy_indices(text, query)

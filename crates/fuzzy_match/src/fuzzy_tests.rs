@@ -1,6 +1,27 @@
 use super::*;
 
 #[test]
+fn reusing_matcher_preserves_scores_and_character_indices() {
+    for query in ["", "gst", "中文", "aB", "中t", "🐚"] {
+        let matches = case_insensitive_matcher(query);
+        for command in [
+            "git status",
+            "echo 🐚 中文",
+            "GIT STATUS",
+            "",
+            "中文test",
+            "ab",
+            "git stash",
+        ] {
+            assert_eq!(
+                matches(command),
+                match_indices_case_insensitive(command, query)
+            );
+        }
+    }
+}
+
+#[test]
 fn test_contains_wildcards() {
     assert!(contains_wildcards("*.rs"));
     assert!(contains_wildcards("file?.txt"));

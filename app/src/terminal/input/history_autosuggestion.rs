@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 #[cfg(feature = "local_fs")]
 use std::path::PathBuf;
+use std::sync::Arc;
 #[cfg(feature = "local_fs")]
 use std::time::Duration;
 
@@ -80,18 +81,16 @@ pub fn get_reverse_chronological_potential_autosuggestions(
     prefix: &str,
     completer_data: &CompleterData,
     app: &AppContext,
-) -> Option<Vec<HistoryEntry>> {
+) -> Option<Vec<Arc<HistoryEntry>>> {
     let session_id = completer_data.active_block_session_id()?;
-    let history_entries = History::as_ref(app).commands(session_id)?;
+    let history_entries = History::as_ref(app).visible_commands(session_id)?;
     let working_dir = completer_data
         .active_block_metadata
         .as_ref()
         .and_then(|block_metadata| block_metadata.current_working_directory());
     let lite = crate::warp_lite::is_active();
     Some(find_potential_autosuggestions_from_history(
-        history_entries
-            .into_iter()
-            .filter(|entry| !lite || !entry.is_agent_executed),
+        history_entries.filter(|entry| !lite || !entry.is_agent_executed),
         prefix,
         working_dir,
     ))
@@ -262,10 +261,10 @@ pub async fn is_command_valid(
 /// in history that were executed in the user's current working directory,
 /// with any command executed in other directories at the end.
 fn find_potential_autosuggestions_from_history<'a>(
-    history_entries: impl DoubleEndedIterator<Item = &'a HistoryEntry>,
+    history_entries: impl DoubleEndedIterator<Item = &'a Arc<HistoryEntry>>,
     buffer_text: &str,
     working_dir: Option<&str>,
-) -> Vec<HistoryEntry> {
+) -> Vec<Arc<HistoryEntry>> {
     let mut commands_in_same_dir = vec![];
     let mut commands_in_other_dirs = vec![];
     for entry in history_entries.rev() {

@@ -397,6 +397,14 @@ fn test_len() {
 
             history_handle.read(&app, |history, _ctx| {
                 assert_eq!(history.len(session.id()), 5);
+                let recent = history
+                    .visible_commands(session.id())
+                    .unwrap()
+                    .rev()
+                    .take(3)
+                    .map(|entry| entry.command.as_str())
+                    .collect::<Vec<_>>();
+                assert_eq!(recent, ["cargo run --bin dev", "echo 'hello'", "ls"]);
 
                 assert_eq!(
                     history.commands(session.id()).unwrap_or_default(),

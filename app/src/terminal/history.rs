@@ -825,14 +825,17 @@ impl History {
     /// It is important that it is this concatenation specifically, because self.session_skip_indices is
     /// an index into this specific concatenation.
     pub fn commands(&self, session_id: SessionId) -> Option<Vec<&HistoryEntry>> {
-        self.collect_visible_commands_for_session(session_id, |h| h.as_ref())
+        Some(
+            self.visible_commands(session_id)?
+                .map(Arc::as_ref)
+                .collect(),
+        )
     }
 
-    fn collect_visible_commands_for_session<'a, T>(
-        &'a self,
+    pub(crate) fn visible_commands(
+        &self,
         session_id: SessionId,
-        mut to_output: impl FnMut(&'a Arc<HistoryEntry>) -> T,
-    ) -> Option<Vec<T>> {
+    ) -> Option<impl DoubleEndedIterator<Item = &Arc<HistoryEntry>>> {
         let Some(shell_host) = self.session_id_to_shell_host.get(&session_id) else {
             log::warn!("ShellHost should be populated in the map for all bootstrapped sessions.");
             return None;
@@ -854,55 +857,35 @@ impl History {
             log::warn!("Session commands for session {session_id:?} are empty.");
             return None;
         };
-        let commands: Vec<T> = histfile_commands
+        let offset = histfile_commands.len();
+        let live = session_commands
             .iter()
-            .chain(session_commands.iter())
             .enumerate()
-            .filter_map(|(idx, h)| {
-                if skip_indices.contains(&idx) {
-                    return None;
-                }
-                // Restored blocks may appear before the session start index because they may be
-                // loaded before the history file has been read. However, restored block commands
-                // have the same semantics as post-start index session commands -- they should only
-                // be shown in the session where they were restored.
-                if idx < *session_start_index && !h.is_for_restored_block {
-                    // This history entry was from before the session's history
-                    // started, so we include it.
-                    return Some(to_output(h));
-                }
-                // Otherwise, we need to check if the history entry is from this session.
-                if let Some(history_session_id) = h.session_id {
-                    if history_session_id == session_id {
-                        Some(to_output(h))
-                    } else {
-                        None
+            .map(move |(i, entry)| (offset + i, entry));
+        Some(
+            histfile_commands
+                .iter()
+                .enumerate()
+                .chain(live)
+                .filter_map(move |(idx, entry)| {
+                    if !skip_indices.is_empty() && skip_indices.contains(&idx) {
+                        return None;
                     }
-                } else {
-                    // No session id, so command is from the history file
-                    Some(to_output(h))
-                }
-            })
-            .collect();
-
-        Some(commands)
-    }
-
-    /// `commands_shared` returns the same logical set as [`Self::commands`], but with shared
-    /// ownership so callers can keep an owned snapshot without deep-cloning command data.
-    pub fn commands_shared(&self, session_id: SessionId) -> Option<Vec<Arc<HistoryEntry>>> {
-        self.collect_visible_commands_for_session(session_id, Arc::clone)
+                    // Restored commands can predate history loading, but must stay in their own session.
+                    let shared = idx < *session_start_index && !entry.is_for_restored_block;
+                    (shared || entry.session_id.is_none_or(|id| id == session_id)).then_some(entry)
+                }),
+        )
     }
 
     #[allow(clippy::len_without_is_empty)]
     pub fn len(&self, session_id: SessionId) -> usize {
-        self.commands(session_id)
-            .map(|c| c.len())
-            .unwrap_or_default()
+        self.visible_commands(session_id).map_or(0, Iterator::count)
     }
 
     pub fn is_empty(&self, session_id: SessionId) -> bool {
-        self.len(session_id) == 0
+        self.visible_commands(session_id)
+            .is_none_or(|mut entries| entries.next().is_none())
     }
 
     #[cfg(feature = "integration_tests")]

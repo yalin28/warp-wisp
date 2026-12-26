@@ -644,7 +644,7 @@ pub enum InputSuggestionsMode {
 
         /// Stores the suggestions for the original buffer_text_original.
         /// Used to filter down results during prefix search.
-        completion_results: SuggestionResults,
+        completion_results: Arc<SuggestionResults>,
 
         /// Stores the original trigger of the completions, so that we can track whether the menu
         /// was opened automatically (AsYouType) or manually (with Tab)
@@ -9474,7 +9474,9 @@ impl Input {
                         {
                             return AutoSuggestionResult {
                                 buffer_text,
-                                autosuggestion_result: Some(reverse_chronological_command.command),
+                                autosuggestion_result: Some(
+                                    reverse_chronological_command.command.clone(),
+                                ),
                             };
                         }
                     }
@@ -9821,11 +9823,13 @@ impl Input {
             self.update_last_word_insertion_state();
         }
 
-        if self.should_close_ai_context_menu(event, ctx) {
-            self.close_ai_context_menu(ctx);
+        let lite = crate::warp_lite::is_active();
+        if !lite {
+            if self.should_close_ai_context_menu(event, ctx) {
+                self.close_ai_context_menu(ctx);
+            }
+            self.check_slash_menu_disabled_state(ctx);
         }
-
-        self.check_slash_menu_disabled_state(ctx);
 
         match event {
             EditorEvent::Edited(edit_origin) => {
@@ -9840,10 +9844,12 @@ impl Input {
                     edit_origin,
                     EditOrigin::UserTyped | EditOrigin::UserInitiated
                 ) {
+                    #[cfg(target_os = "macos")]
+                    crate::warp_lite::request_interactive_redraw(ctx);
                     self.model.lock().set_is_input_dirty(true);
                 }
 
-                if self.maybe_activate_cloud_handoff_prefix(edit_origin, ctx) {
+                if !lite && self.maybe_activate_cloud_handoff_prefix(edit_origin, ctx) {
                     return;
                 }
 
@@ -9870,56 +9876,25 @@ impl Input {
                     });
                 }
 
-                let is_ai_input_enabled = self.ai_input_model.as_ref(ctx).is_ai_input_enabled();
+                let is_ai_input_enabled =
+                    !lite && self.ai_input_model.as_ref(ctx).is_ai_input_enabled();
+                let last_action = self.editor.as_ref(ctx).get_last_action(ctx);
+                let check_alias_expansion = last_action == Some(PlainTextEditorViewAction::Space)
+                    && *edit_origin == EditOrigin::UserTyped;
+                let short_circuit_highlighting =
+                    SHORT_CIRCUIT_HIGHLIGHTING_ACTIONS.contains(&last_action);
 
-                let mut short_circuit_highlighting = false;
-                let mut check_alias_expansion = false;
-                let mut should_open_ai_context_menu = false;
-
-                let cursor_position = self.editor.read(ctx, |editor, editor_ctx| {
-                    editor.start_byte_index_of_last_selection(editor_ctx)
-                });
-
-                let is_alias_expansion_enabled = self.should_expand_aliases(ctx);
-                let session_context = self.completion_session_context(ctx);
-
-                self.editor.read(ctx, |editor, editor_ctx| {
-                    let last_action = editor.get_last_action(editor_ctx);
-                    if Some(PlainTextEditorViewAction::Space) == last_action
-                        && *edit_origin == EditOrigin::UserTyped
-                    {
-                        check_alias_expansion = true;
-                    }
-
-                    // Check if "@" was just typed in a valid context
-                    if FeatureFlag::AIContextMenuEnabled.is_enabled()
-                        && (is_ai_input_enabled || FeatureFlag::AtMenuOutsideOfAIMode.is_enabled())
-                        && Some(PlainTextEditorViewAction::InsertChar) == last_action
-                        && *edit_origin == EditOrigin::UserTyped
-                    {
-                        let buffer_text = editor.buffer_text(ctx);
-                        let should_enable = self.should_enable_ai_context(
-                            &buffer_text,
-                            cursor_position.as_usize(),
-                            is_alias_expansion_enabled,
-                            session_context.as_ref(),
-                            editor.shell_family().unwrap_or(ShellFamily::Posix),
-                            ctx,
-                        );
-                        if should_enable {
-                            should_open_ai_context_menu = true;
-                        }
-                    }
-
-                    if SHORT_CIRCUIT_HIGHLIGHTING_ACTIONS.contains(&last_action) {
-                        short_circuit_highlighting = true;
-                    }
-                });
-
-                if should_open_ai_context_menu {
-                    let cursor_pos = self.editor.read(ctx, |editor, ctx| {
-                        editor.start_byte_index_of_last_selection(ctx)
-                    });
+                if !lite
+                    && FeatureFlag::AIContextMenuEnabled.is_enabled()
+                    && (is_ai_input_enabled || FeatureFlag::AtMenuOutsideOfAIMode.is_enabled())
+                    && last_action == Some(PlainTextEditorViewAction::InsertChar)
+                    && *edit_origin == EditOrigin::UserTyped
+                    && self.should_enable_ai_context(ctx)
+                {
+                    let cursor_pos = self
+                        .editor
+                        .as_ref(ctx)
+                        .start_byte_index_of_last_selection(ctx);
                     self.suggestions_mode_model.update(ctx, |m, ctx| {
                         m.set_mode(
                             InputSuggestionsMode::AIContextMenu {
@@ -9949,7 +9924,9 @@ impl Input {
                 }
 
                 // Update filter text for AI context menu when text changes
-                self.handle_ai_context_menu_search(false, ctx);
+                if !lite {
+                    self.handle_ai_context_menu_search(false, ctx);
+                }
 
                 // Check if cursor is exactly at '@' position after deletion and reset menu state if appropriate
                 if let InputSuggestionsMode::AIContextMenu {
@@ -9980,57 +9957,39 @@ impl Input {
                     self.run_expansion_on_space(ctx);
                 }
 
-                // Don't run NLD autodetection when an inline menu is open (slash commands,
-                // conversation menu, model selector), as the buffer contents are being used as
-                // a search query for the menu rather than as a command/prompt.
-                let is_inline_menu_open = self
-                    .suggestions_mode_model
-                    .as_ref(ctx)
-                    .is_inline_menu_open();
-
-                // NLD autodetection is irrelevant in cloud mode v2 — the input is always AI.
-                let should_run_ai_input_detection = if self.is_cloud_mode_input_v2_composing(ctx) {
+                let should_run_ai_input_detection = if lite {
                     false
                 } else {
-                    match edit_origin {
-                        // Edits made by the local user should trigger autodetection, if
-                        // it is enabled.
-                        EditOrigin::UserInitiated
-                        | EditOrigin::UserTyped
-                        | EditOrigin::SyncedTerminalInput => {
-                            !is_inline_menu_open
-                                && self
-                                    .ai_input_model
-                                    .as_ref(ctx)
-                                    .should_run_input_autodetection(ctx)
-                        }
-                        // Remote edits from shared session viewers should trigger autodetection
-                        // on the sharer's side, so that the sharer's input mode adjusts as viewers type.
-                        EditOrigin::RemoteEdit => {
-                            let is_sharer = self.model.lock().shared_session_status().is_sharer();
-                            !is_inline_menu_open
-                                && is_sharer
-                                && self
-                                    .ai_input_model
-                                    .as_ref(ctx)
-                                    .should_run_input_autodetection(ctx)
-                        }
-                        // System edits should never trigger autodetection.
-                        EditOrigin::SystemEdit => false,
-                    }
+                    // In inline menus the input is a search query. In cloud mode it is always AI.
+                    let can_detect = !self
+                        .suggestions_mode_model
+                        .as_ref(ctx)
+                        .is_inline_menu_open()
+                        && !self.is_cloud_mode_input_v2_composing(ctx)
+                        && match edit_origin {
+                            EditOrigin::UserInitiated
+                            | EditOrigin::UserTyped
+                            | EditOrigin::SyncedTerminalInput => true,
+                            EditOrigin::RemoteEdit => {
+                                self.model.lock().shared_session_status().is_sharer()
+                            }
+                            EditOrigin::SystemEdit => false,
+                        };
+                    let detect = can_detect
+                        && self
+                            .ai_input_model
+                            .as_ref(ctx)
+                            .should_run_input_autodetection(ctx);
+                    self.ai_input_model.update(ctx, |controller, _| {
+                        controller.abort_in_progress_detection();
+                    });
+                    detect
                 };
-
-                // Abort any autodetection work on the old buffer state.
-                self.ai_input_model.update(ctx, |controller, _| {
-                    controller.abort_in_progress_detection();
-                });
-                if self.should_apply_decorations(ctx)
-                    || should_run_ai_input_detection
-                    || is_ai_input_enabled
-                {
+                let apply_decorations = self.should_apply_decorations(ctx);
+                if apply_decorations || should_run_ai_input_detection || is_ai_input_enabled {
                     let mut mode = InputBackgroundJobOptions::default();
 
-                    if self.should_apply_decorations(ctx) {
+                    if apply_decorations {
                         mode = mode.with_command_decoration();
                     }
 
@@ -10045,7 +10004,8 @@ impl Input {
                     }
                 }
 
-                if AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
+                if !lite
+                    && AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
                     && *InputSettings::as_ref(ctx).enable_ai_command_search_hash_trigger
                     && self.editor_starts_with_command_search_trigger(ctx)
                     && *edit_origin == EditOrigin::UserTyped
@@ -10060,15 +10020,17 @@ impl Input {
                     ctx.notify();
                 }
 
-                let is_input_mode_locked = self.ai_input_model.as_ref(ctx).is_input_type_locked();
-                let buffer_text = self.buffer_text(ctx);
+                let is_input_mode_locked =
+                    !lite && self.ai_input_model.as_ref(ctx).is_input_type_locked();
 
                 // If the last buffer didn't start with the AI input prefix and the current buffer does, then enable AI input.
-                if FeatureFlag::AgentMode.is_enabled()
+                if !lite
+                    && FeatureFlag::AgentMode.is_enabled()
                     && !FeatureFlag::AgentView.is_enabled()
                     && AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
                     && (!is_ai_input_enabled || !is_input_mode_locked)
                 {
+                    let buffer_text = self.buffer_text(ctx);
                     if buffer_text.starts_with(AI_INPUT_PREFIX)
                         && *edit_origin == EditOrigin::UserTyped
                     {
@@ -10112,14 +10074,14 @@ impl Input {
                     ctx.notify();
                 }
 
-                let ai_settings = AISettings::as_ref(ctx);
-                if FeatureFlag::AgentView.is_enabled()
-                    && buffer_text.is_empty()
+                if !lite
+                    && FeatureFlag::AgentView.is_enabled()
+                    && self.editor.as_ref(ctx).is_empty(ctx)
                     && self.prefix_mode(ctx) != InputPrefixMode::CloudHandoff
                 {
+                    let ai_settings = AISettings::as_ref(ctx);
                     let last_buffer_text = self.editor.as_ref(ctx).last_buffer_text(ctx);
-                    let was_shell_mode_prefix_stripped =
-                        last_buffer_text == TERMINAL_INPUT_PREFIX && buffer_text.is_empty();
+                    let was_shell_mode_prefix_stripped = last_buffer_text == TERMINAL_INPUT_PREFIX;
 
                     let is_fullscreen_agent_view_active =
                         self.agent_view_controller.as_ref(ctx).is_fullscreen();
@@ -10154,27 +10116,23 @@ impl Input {
 
                 // If the last buffer didn't start with the terminal input prefix and the current buffer does, then enable terminal input and lock it.
                 let is_locked_shell_mode = !is_ai_input_enabled && is_input_mode_locked;
-                let is_agent_view_active = self.agent_view_controller.as_ref(ctx).is_active();
-                let is_agent_in_control_or_tagged_in = self
-                    .model
-                    .lock()
-                    .block_list()
-                    .active_block()
-                    .is_agent_in_control_or_tagged_in();
-                let is_cli_agent_bash_mode_input_open =
-                    CLIAgentSessionsModel::for_terminal(self.terminal_view_id, ctx).is_some_and(
-                        |s| {
-                            s.agent.supports_bash_mode()
-                                && matches!(s.input_state, CLIAgentInputState::Open { .. })
-                        },
-                    );
-                if FeatureFlag::AgentMode.is_enabled()
+                if !lite
+                    && FeatureFlag::AgentMode.is_enabled()
                     && !is_locked_shell_mode
                     && (!FeatureFlag::AgentView.is_enabled()
-                        || is_agent_view_active
-                        || is_cli_agent_bash_mode_input_open)
-                    && !is_agent_in_control_or_tagged_in
+                        || self.agent_view_controller.as_ref(ctx).is_active()
+                        || CLIAgentSessionsModel::for_terminal(self.terminal_view_id, ctx)
+                            .is_some_and(|s| {
+                                s.agent.supports_bash_mode()
+                                    && matches!(s.input_state, CLIAgentInputState::Open { .. })
+                            }))
                     && self.prefix_mode(ctx) != InputPrefixMode::CloudHandoff
+                    && !self
+                        .model
+                        .lock()
+                        .block_list()
+                        .active_block()
+                        .is_agent_in_control_or_tagged_in()
                 {
                     let buffer_text = self.buffer_text(ctx);
                     if buffer_text.starts_with(TERMINAL_INPUT_PREFIX)
@@ -10240,29 +10198,22 @@ impl Input {
                         ..
                     } => {
                         let replacement_start = *replacement_start;
-                        let editor_text = self.buffer_text(ctx);
-                        let cursor_position = self.start_byte_index_of_last_selection(ctx);
-                        let current_word =
-                            editor_text.get(replacement_start..cursor_position.as_usize());
-                        let current_selected_item =
-                            self.input_suggestions.as_ref(ctx).get_selected_item_text();
-                        let selected_item_differs_from_current_word = current_selected_item
-                            .zip(current_word)
-                            .map(|(selected_item, current_word)| selected_item != current_word)
-                            .unwrap_or(true);
-
-                        // To support completions-as-you-type x classic completions,
-                        // we need to make sure we don't recompute the completion results
-                        // as the user cycles (which inserts into buffer and thus is treated
-                        // as an edit). Thus, when using the two features together, we only
-                        // recompute the result set if the selected item doesn't match the
-                        // current word span.
-                        let old_buffer_text_original = buffer_text_original.clone();
-                        if *trigger == CompletionsTrigger::AsYouType
-                            && (!self.is_classic_completions_enabled(ctx)
-                                || (self.is_classic_completions_enabled(ctx)
-                                    && selected_item_differs_from_current_word))
-                        {
+                        // Classic completion cycling inserts the selected item into the buffer.
+                        // Only compare the word when it can change whether we reopen the menu.
+                        let recalculate = *trigger == CompletionsTrigger::AsYouType
+                            && (!self.is_classic_completions_enabled(ctx) || {
+                                let editor_text = self.buffer_text(ctx);
+                                let cursor = self.start_byte_index_of_last_selection(ctx);
+                                let current_word =
+                                    editor_text.get(replacement_start..cursor.as_usize());
+                                self.input_suggestions
+                                    .as_ref(ctx)
+                                    .get_selected_item_text()
+                                    .zip(current_word)
+                                    .is_none_or(|(selected, word)| selected != word)
+                            });
+                        if recalculate {
+                            let old_buffer_text_original = buffer_text_original.clone();
                             // For as-you-type completions, we recalculate suggestions rather than
                             // filtering, since typing could involve moving to a new parameter
                             // within a given command, rather than being a strict subset as is the
@@ -10297,12 +10248,10 @@ impl Input {
                                 },
                             );
                         } else {
-                            let buffer_text_original = buffer_text_original.clone();
-                            let completion_results = completion_results.clone();
                             let should_close = self.update_tab_completion_menu(
                                 replacement_start,
                                 buffer_text_original.as_str(),
-                                &completion_results,
+                                completion_results,
                                 is_user_edit,
                                 ctx,
                             );
@@ -10359,25 +10308,24 @@ impl Input {
                             return;
                         }
 
-                        let editor = self.editor.as_ref(ctx);
-                        let buffer_text = editor.buffer_text(ctx);
-
                         self.maybe_generate_autosuggestion(ctx);
 
-                        if buffer_text.is_empty()
+                        if self.editor.as_ref(ctx).is_empty(ctx)
                             && self.workflows_state.selected_workflow_state.is_some()
                         {
                             self.clear_current_workflow(ctx);
                         }
 
-                        if self.should_show_completions_while_typing(ctx)
-                            && matches!(edit_origin, EditOrigin::UserTyped)
+                        if matches!(edit_origin, EditOrigin::UserTyped)
+                            && self.should_show_completions_while_typing(ctx)
                         {
                             self.open_completion_suggestions(CompletionsTrigger::AsYouType, ctx);
                         }
                     }
                     InputSuggestionsMode::AIContextMenu { .. } => {
-                        self.handle_ai_context_menu_search(false, ctx);
+                        if !lite {
+                            self.handle_ai_context_menu_search(false, ctx);
+                        }
                     }
                     InputSuggestionsMode::SlashCommands => {
                         // empty for now
@@ -10470,14 +10418,12 @@ impl Input {
                             ..
                         } => {
                             let replacement_start = *replacement_start;
-                            let buffer_text_original = buffer_text_original.clone();
-                            let completion_results = completion_results.clone();
                             // A selection change is a cursor move, not a buffer edit, so it
                             // never counts as a user edit for invalidation purposes.
                             let should_close = self.update_tab_completion_menu(
                                 replacement_start,
                                 buffer_text_original.as_str(),
-                                &completion_results,
+                                completion_results,
                                 /*is_user_edit=*/ false,
                                 ctx,
                             );
@@ -11548,15 +11494,6 @@ impl Input {
         }
     }
 
-    fn history_commands<'b>(&self, ctx: &'b ViewContext<Input>) -> Vec<&'b HistoryEntry> {
-        self.active_block_session_id()
-            .map_or_else(Vec::new, |session_id| {
-                History::as_ref(ctx)
-                    .commands(session_id)
-                    .unwrap_or_default()
-            })
-    }
-
     fn insert_last_word_previous_command(&mut self, ctx: &mut ViewContext<Input>) {
         if let Some(word_to_insert) = self.get_last_word_of_command_in_history(
             self.last_word_insertion.insert_command_from_history_index,
@@ -11575,13 +11512,13 @@ impl Input {
         command_history_index: usize,
         ctx: &mut ViewContext<Input>,
     ) -> Option<String> {
-        let commands = self.history_commands(ctx);
-        if commands.is_empty() {
-            return None;
-        }
-
-        let view_command_idx = commands.len().saturating_sub(1 + command_history_index);
-        let view_command = commands[view_command_idx];
+        let lite = crate::warp_lite::is_active();
+        let view_command = History::as_ref(ctx)
+            .visible_commands(self.active_block_session_id()?)?
+            .rev()
+            .filter(|entry| !lite || !entry.is_agent_executed)
+            .take(command_history_index.saturating_add(1))
+            .last()?;
 
         let last_word = view_command
             .command
@@ -11603,13 +11540,13 @@ impl Input {
     }
 
     fn should_show_completions_while_typing(&self, ctx: &mut ViewContext<Self>) -> bool {
-        let editor = self.editor.as_ref(ctx);
-        let buffer_text = editor.buffer_text(ctx);
-
-        self.is_completions_while_typing_turned_on(ctx)
+        if !self.is_completions_while_typing_turned_on(ctx) {
+            return false;
+        }
+        let buffer_text = self.editor.as_ref(ctx).buffer_text(ctx);
+        buffer_text.len() >= MIN_BUFFER_LEN_TO_SHOW_COMPLETIONS_WHILE_TYPING
             && (!self.ai_input_model.as_ref(ctx).is_ai_input_enabled()
                 || should_show_completions_in_ai_input(&buffer_text))
-            && buffer_text.len() >= MIN_BUFFER_LEN_TO_SHOW_COMPLETIONS_WHILE_TYPING
             && self.is_cursor_in_valid_position_for_completions_while_typing(ctx)
     }
 
@@ -11622,42 +11559,29 @@ impl Input {
     /// Returns true if an AI context menu should be enabled at the current cursor position based
     /// on the buffer text and surrounding context. This is triggered when the user just typed '@'
     /// in a valid context and the menu is not disabled for other reasons.
-    fn should_enable_ai_context(
-        &self,
-        buffer_text: &str,
-        cursor_position: usize,
-        is_alias_expansion_enabled: bool,
-        session_context: Option<&SessionContext>,
-        shell_family: ShellFamily,
-        app: &AppContext,
-    ) -> bool {
-        if cursor_position == 0 {
+    fn should_enable_ai_context(&self, ctx: &mut ViewContext<Self>) -> bool {
+        let editor = self.editor.as_ref(ctx);
+        let cursor_position = editor.start_byte_index_of_last_selection(ctx).as_usize();
+        let buffer_text = editor.buffer_text(ctx);
+        let Some(prefix) = buffer_text
+            .get(..cursor_position)
+            .and_then(|text| text.strip_suffix('@'))
+        else {
             return false;
-        }
-
-        if buffer_text.chars().nth(cursor_position.saturating_sub(1)) != Some('@') {
-            return false;
-        }
-
-        // Check if '@' is at beginning of line or after non-alphanumeric
-        let is_valid_context = if cursor_position == 1 {
-            true // '@' is the first character
-        } else {
-            buffer_text
-                .chars()
-                .nth(cursor_position.saturating_sub(2))
-                .is_some_and(|c| !c.is_alphanumeric())
         };
-
-        if !is_valid_context {
+        if prefix
+            .chars()
+            .next_back()
+            .is_some_and(char::is_alphanumeric)
+        {
             return false;
         }
 
         let is_disabled = AtContextMenuDisabledReason::get_disable_reason(
             self.active_block_metadata.as_ref(),
-            self.sessions.as_ref(app),
-            &self.ai_input_model.as_ref(app).input_config(),
-            app,
+            self.sessions.as_ref(ctx),
+            &self.ai_input_model.as_ref(ctx).input_config(),
+            ctx,
         )
         .is_some();
 
@@ -11666,14 +11590,14 @@ impl Input {
         }
 
         // Don't trigger in shell mode for common package installer prefixes, where '@' is valid input.
-        let is_shell_mode = !self.ai_input_model.as_ref(app).is_ai_input_enabled();
+        let is_shell_mode = !self.ai_input_model.as_ref(ctx).is_ai_input_enabled();
         let looks_like_package_install = is_shell_mode
             && command_at_cursor_has_common_package_installer_prefix(
-                buffer_text,
+                &buffer_text,
                 cursor_position - 1,
-                shell_family,
-                is_alias_expansion_enabled,
-                session_context,
+                editor.shell_family().unwrap_or(ShellFamily::Posix),
+                self.should_expand_aliases(ctx),
+                self.completion_session_context(ctx).as_ref(),
             );
 
         !looks_like_package_install
@@ -12184,7 +12108,7 @@ impl Input {
                         InputSuggestionsMode::CompletionSuggestions {
                             replacement_start: results.replacement_span.start(),
                             buffer_text_original,
-                            completion_results: results.clone(),
+                            completion_results: Arc::new(results),
                             trigger: completions_trigger,
                             menu_position,
                         },

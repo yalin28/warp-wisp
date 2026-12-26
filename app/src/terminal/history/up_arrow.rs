@@ -133,9 +133,9 @@ impl History {
         };
 
         let commands = session_id
-            .and_then(|session_id| self.commands(session_id))
-            .unwrap_or_default()
+            .and_then(|session_id| self.visible_commands(session_id))
             .into_iter()
+            .flatten()
             .filter(|entry| {
                 ignored_suggestions.is_none_or(|ignored_suggestions| {
                     !ignored_suggestions.is_ignored(&entry.command, SuggestionType::ShellCommand)

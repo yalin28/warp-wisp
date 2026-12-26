@@ -49,10 +49,11 @@ pub(crate) fn history_data_source_for_session(
     let include_agent_commands = !crate::warp_lite::is_active()
         && *AISettings::as_ref(app).include_agent_commands_in_history;
     let commands: Arc<[Arc<HistoryEntry>]> = history_model
-        .commands_shared(session_id)
-        .unwrap_or_default()
+        .visible_commands(session_id)
         .into_iter()
+        .flatten()
         .filter(|entry| include_agent_commands || !entry.is_agent_executed)
+        .cloned()
         .collect();
     history_data_source_from_shared(commands)
 }
@@ -63,15 +64,13 @@ pub(crate) fn fuzzy_match_history(
 {
     Box::pin(async move {
         let mut results = Vec::new();
+        let match_command = fuzzy_match::case_insensitive_matcher(&snapshot.query_text);
 
         // History entries are cheap to match (single short string), so we use a large chunk
         // size to reduce yield overhead while still allowing cancellation of stale queries.
         for chunk in snapshot.commands.chunks(512) {
             for entry in chunk {
-                if let Some(match_result) = fuzzy_match::match_indices_case_insensitive(
-                    entry.command.as_str(),
-                    snapshot.query_text.as_str(),
-                ) {
+                if let Some(match_result) = match_command(&entry.command) {
                     results.push(
                         HistorySearchItem {
                             entry: entry.clone(),
