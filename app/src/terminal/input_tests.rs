@@ -3006,6 +3006,27 @@ fn build_suggestion_results<S: Into<Span>>(
 }
 
 #[test]
+fn lite_escape_cancels_pending_completion_without_changing_the_draft() {
+    App::test((), |mut app| async move {
+        let _lite = FeatureFlag::WarpLite.override_enabled(true);
+        initialize_app(&mut app);
+        let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
+        let input = terminal.read(&app, |terminal, _| terminal.input().clone());
+        input.update(&mut app, |input, ctx| {
+            input.user_insert("cat 中文", ctx);
+            let (handle, _registration) = AbortHandle::new_pair();
+            input.completions_abort_handle = Some(handle.clone());
+            let generation = input.completion_generation;
+            input.editor_escape(ctx);
+            assert!(handle.is_aborted());
+            assert_ne!(input.completion_generation, generation);
+            assert_eq!(input.buffer_text(ctx), "cat 中文");
+            assert!(input.suggestions_mode_model.as_ref(ctx).is_closed());
+        });
+    });
+}
+
+#[test]
 fn lite_discards_late_completions_after_edit_or_cursor_move() {
     App::test((), |mut app| async move {
         let _lite = FeatureFlag::WarpLite.override_enabled(true);

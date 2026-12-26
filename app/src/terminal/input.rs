@@ -1602,6 +1602,8 @@ pub struct Input {
     /// (e.g. new input), we simply abort the existing run. The same applies to the
     /// syntax highlighting and autosuggestions features (all which use the completer).
     completions_abort_handle: Option<AbortHandle>,
+    // A completed task can already have queued its result on the UI thread when Escape is pressed.
+    completion_generation: u64,
     decorations_future_handle: Option<SpawnedFutureHandle>,
     autosuggestions_abort_handle: Option<AbortHandle>,
 
@@ -3855,6 +3857,7 @@ impl Input {
             decorations_future_handle: None,
             autosuggestions_abort_handle: None,
             completions_abort_handle: None,
+            completion_generation: 0,
             menu_positioning_provider,
             universal_developer_input_button_bar,
             terminal_input_message_bar,
@@ -9016,7 +9019,17 @@ impl Input {
         }
     }
 
+    fn cancel_pending_completions(&mut self) {
+        if let Some(handle) = self.completions_abort_handle.take() {
+            self.completion_generation = self.completion_generation.wrapping_add(1);
+            handle.abort();
+        }
+    }
+
     fn editor_escape(&mut self, ctx: &mut ViewContext<Self>) {
+        if crate::warp_lite::is_active() {
+            self.cancel_pending_completions();
+        }
         let vim_mode = self.editor.as_ref(ctx).vim_mode(ctx);
         let has_attached_context = {
             let context_model = self.ai_context_model.as_ref(ctx);
@@ -11729,11 +11742,10 @@ impl Input {
             _ => CompletionsFallbackStrategy::None,
         };
 
-        if self.is_completions_while_typing_turned_on(ctx)
-            && let Some(last_abort_handle) = self.completions_abort_handle.take()
-        {
-            last_abort_handle.abort();
+        if crate::warp_lite::is_active() || self.is_completions_while_typing_turned_on(ctx) {
+            self.cancel_pending_completions();
         }
+        let generation = self.completion_generation;
 
         let input_type = self.ai_input_model.as_ref(ctx).input_type();
 
@@ -11822,7 +11834,8 @@ impl Input {
                     (suggestions, completions_trigger, editor_snapshot)
                 },
                 move |input, (suggestions, completions_trigger, editor_model), ctx| {
-                    if input.active_block_session_id() != Some(session_id)
+                    if input.completion_generation != generation
+                        || input.active_block_session_id() != Some(session_id)
                         || input
                             .active_block_metadata
                             .as_ref()
@@ -11859,6 +11872,7 @@ impl Input {
             self.suggestions_mode_model.update(ctx, |m, ctx| {
                 m.set_dynamic_enum_status(DynamicEnumSuggestionStatus::Pending, ctx);
             });
+            let generation = self.completion_generation;
             let abort_handle = ctx
                 .spawn(
                     async move {
@@ -11871,7 +11885,9 @@ impl Input {
                         (variants, editor_snapshot)
                     },
                     move |input, (variants, editor_model), ctx| {
-                        input.handle_enum_completion_results(variants, editor_model, ctx);
+                        if input.completion_generation == generation {
+                            input.handle_enum_completion_results(variants, editor_model, ctx);
+                        }
                     },
                 )
                 .abort_handle();
@@ -14554,9 +14570,7 @@ impl Input {
         start_trace!("command_execution:start");
 
         // Abort running completions since we're about to execute a command.
-        if let Some(abort_handle) = self.completions_abort_handle.take() {
-            abort_handle.abort();
-        }
+        self.cancel_pending_completions();
         self.abort_latest_autosuggestion_future();
 
         if let Some(future_handle) = self.decorations_future_handle.take() {
