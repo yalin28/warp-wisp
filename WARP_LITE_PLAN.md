@@ -6,7 +6,7 @@
 
 已有免登录启动、本地工作区、双语设置、[数据清单](docs/warp-lite/p4-1.md)、[备份回退](docs/warp-lite/p4-3.md)和[旧库双启动](docs/warp-lite/p4-4.md)记录。历史截图见[初始界面](docs/warp-lite/baseline/)、[双尺寸工作区](docs/warp-lite/p2-4/)及[中文设置](docs/warp-lite/p3-5/)。下面只跟踪本轮工作，代码验证与正式包实测分别记账。
 
-**当前状态**　系统简体拼音、前台输入和分屏拖动验收通过。正式安装已更新至 `20261226.074152`。整机睡眠和网络切换按此前约定暂缓，P0.4 仍为部分通过。
+**当前状态**　正式安装已更新至 `20261226.084519`。Lite 开发版与正式包均为 776 个依赖包，应用 222.17 MiB。系统简体拼音、前台输入和分屏拖动验收通过，额外的新旧版对照因锁屏中断。整机睡眠和网络切换按此前约定暂缓，P0.4 仍为部分通过。
 
 ## P0　关闭后台外联，移除废弃资源
 
@@ -35,8 +35,8 @@
 
 | 编号 | 状态 | 开发任务 | 验收标准 |
 | --- | --- | --- | --- |
-| P2.1 | 正式包已测启动和后台窗口，待前台复测 | 建立可比较的正式版性能基线 | 同机同配置记录系统、字体、缩放、样本和构建号。多次测量首次可输入时间、空闲 RSS、大量输出下的输入延迟与分屏拖动帧耗时，记录中位数和最差样本并复测回归。 |
-| P2.2 | 已拆分云客户端、托管密钥和 Agent 差异匹配 | 按实际消费者拆分遗留服务 | 逐项核查云对象、服务端客户端、托管密钥、Agent 历史和输入渲染。区分旧库解码、测试、共享类型和运行服务。移除无人使用的实现与订阅，保留迁移和其他目标需要的能力。 |
+| P2.1 | 已通过正式包前台验收 | 建立可比较的正式版性能基线 | 同机同配置记录系统、字体、缩放、样本和构建号。多次测量首次可输入时间、空闲 RSS、大量输出下的输入延迟与分屏拖动帧耗时，记录中位数和最差样本并复测回归。 |
+| P2.2 | 已进一步拆分 LSP、Node.js、索引与 WebSocket | 按实际消费者拆分遗留服务 | 逐项核查云对象、服务端客户端、托管密钥、Agent 历史和输入渲染。区分旧库解码、测试、共享类型和运行服务。移除无人使用的实现与订阅，保留迁移和其他目标需要的能力。 |
 | P2.3 | 产物已核对 | 核对依赖、资源与安装副本 | 记录包名、依赖路径、剩余用途和验证结果。检查设置 schema、模板、图标、框架及旧入口。依赖脚本通过，重跑迁移回退与 L1–L8，记录最终签名包、体积和遗留项。 |
 
 ## 验收矩阵
@@ -98,6 +98,9 @@ cargo test --locked -p warp --lib --no-default-features --features gui,warp_lite
   test_tab_completions_menu_for_classic_completions test_tab_completion_longest_common_prefix \
   test_vim_escape_with_history_menu persistence::sqlite::tests::migration_ \
   terminal::input::tests::lite_ test_alias_expansion test_ai_context_menu pane_group::tree::tests \
+  terminal::history::tests terminal::input::history_autosuggestion::tests terminal::shared_session:: \
+  code::global_buffer_model::tests code::buffer_location::tests util::time_format::tests input_suggestions::tests \
+  search::search_bar::tests search::command_search:: search::command_palette:: search::ai_context_menu:: \
   rtc_task_refresh_pending_timestamp test_pending_metadata_update_with_rtc test_metadata_update_with_rtc_no_pending
 cargo test --locked -p agent_history --lib --no-default-features
 cargo test --locked -p agent_history --lib -- skills::
@@ -108,7 +111,7 @@ cargo test --locked -p warp_completer --lib --no-default-features
 cargo test --locked -p warp_terminal --lib -- parse_dcs_precmd
 cargo build --locked -p integration --bin integration --features warp/warp_lite
 ./script/macos/test_warp_lite_startup "$app" --audit-network --gui \
-  workspace_baseline local_completions session_picker drag_between_windows file_tree tab_close \
+  history_search workspace_baseline local_completions session_picker drag_between_windows file_tree tab_close \
   layout_narrow layout_wide native_menus local_entries settings_search saved_appearance \
   restore_mixed_notebook_window restore_workflow_only_window frame_timing vim_session
 ./script/macos/test_warp_lite_startup "$app" --audit-network --legacy --online --gui \
@@ -120,6 +123,35 @@ cargo build --locked -p integration --bin integration --features warp/warp_lite
 ## 本轮记录
 
 macOS 27.3，Apple Silicon，zsh。前一轮 47 项应用定向测试、184 项补全引擎测试以及普通版与 Lite 资源测试通过，补全引擎另有 4 项原有忽略项。本轮 15 项断网 GUI 功能测试、1 项帧耗时测试、3 项 Precmd 解码测试、44 项应用定向测试及单独的提示符和编辑回归通过。各测试组有重叠，数量不累加。GUI 测试使用完整特性叠加 Lite。正式包另行检查。
+
+### Lite 依赖裁剪与历史搜索　2026-12-26
+
+#### 构建依赖
+
+以 `46b4b6bf9` 为本轮起点，按本机正常依赖和构建依赖的包名、版本去重，开发和打包配置的结果一致。[依赖检查脚本](script/test_warp_lite_dependencies) 分别检查这两种配置，避免工作区其他包启用的功能干扰判断。
+
+| 本轮步骤 | 包数 | 改动与保留范围 |
+| --- | ---: | --- |
+| 上一正式版 | 792 | 已关闭云同步和托管密钥服务 |
+| LSP 与 Node.js | 784 | 移除语言服务器、Node.js 安装链、编辑器同步订阅和对应配置读写，保留本地编辑和旧库数据 |
+| AI 代码库索引 | 781 | 移除索引构建、向量检索、索引同步与对应 GraphQL 操作，保留本地 Git 与目录元数据 |
+| 服务端通信 | 776 | 移除 WebSocket 传输、远程 TTY 与共享会话事件循环，保留本地恢复所需的数据结构以及共享 HTTP、GraphQL 接口 |
+
+#### 交互与测试
+
+- **历史检索**　首行测量只处理请求的 1 行。滚动时按需创建对应的鼠标状态、点击回调和位置标识，保留完整结果、排序和键盘选择。5 万项测试中，首行和最后 10 行共初始化 11 个渲染器，重复读取同一行复用原对象。
+- **补全与分屏**　按 Esc 取消补全后，已排队的旧回调不会再更新候选。四窗格嵌套测试中，横向和纵向拖动都只读取相关的两个窗格尺寸。最近运行时间、历史命令、加载、选中和失败提示支持中英文，命令文本和路径保持原样。
+- **代码验证**　普通版和 Lite 通过编译检查。348 项定向测试通过，2 项心跳测试沿用原有忽略标记。测试夹具使用本地的空模型，避免后台异步任务初始化自托管节点和模型目录的模拟服务。
+- **断网 GUI**　新版集成测试程序通过 16 个真实窗口用例。连续输入将 5 万条合成历史筛至 3 万条，再缩小到 1 条。按回车只回填命令，未执行。其他用例覆盖生成器失败、别名、中文空格路径、跨窗口拖动、菜单、设置、旧布局恢复，以及 Vim 内连续 12 轮放大还原后返回原中文草稿。历史搜索计时来自调试版集成程序，未计入正式包性能数据。
+
+#### 正式包验收
+
+- **功能与恢复**　`20261226.084519` 通过 112 项设置与 49 个定义的引用检查，83 项排除图像均未检出。模拟首次安装、注册失败回滚、升级、暂存清理均通过。隔离空配置到 zsh 可输入为 2630.5 ms，旧库首次为 2628.0 ms。旧库再启动 3 次，中位 751.8 ms，空闲 RSS 中位 198.56 MiB。
+- **系统拼音**　简体拼音组词、退格、两次候选锚点定位、空格选出“你好”、回车保留草稿均通过，输入源已恢复。
+- **单独前台采样**　候选包启动 9 次，右侧输出 141–153 批，PTY 从 53 列缩至 41 列。输入和拖动各 108 个样本，从应用收到事件至完成绘制。P95 分别为 3.12 ms 和 6.37 ms，中位数分别为 0.76 ms 和 0.68 ms，最长分别为 10.77 ms 和 12.43 ms。P95 均满足 12 ms 和 10 ms 的项目验收线。拖动 P95 高于上一版历史记录的 3.66 ms。
+- **额外对照**　新旧版本每组交换启动顺序。第 2 组遇到锁屏，后台样本被拒绝，只有第 1 组两边均有效。没有将不同批次混入上述统计，现有对照不足以认定分屏拖动稳定变快或变慢。
+- **离线检查**　正式候选包的空配置、旧库、系统拼音和 9 轮前台测试共 12 组 IP 与 DNS 探针均有效，未观测到应用访问。整机睡眠与网络切换沿用此前约定暂缓。
+- **安装**　`/Applications/Warp Lite.app` 从 `20261226.074152` 更新至 `20261226.084519`。应用 231.08 → 222.17 MiB，主程序 225.07 → 216.16 MiB。签名、逐文件对比与唯一注册路径核验通过，主程序 SHA-256 为 `7e4f673a14fdd318aefd9131e9088b667322c009e335fe17cc06240b6d9138cc`。本机使用 ad-hoc 签名，未公证。第三方许可清单已生成，工具仍报告旧式 `GPL-2.0` 标识解析问题。
 
 ### 前台验收、依赖与交互　2026-12-26
 
