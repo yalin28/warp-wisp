@@ -2093,13 +2093,13 @@ pub(crate) fn initialize_app(
     themes::theme_creator_modal::init(ctx);
     themes::theme_deletion_modal::init(ctx);
     root_view::init(ctx);
-    if !FeatureFlag::WarpLite.is_enabled() {
+    if !warp_lite::is_active() {
         voltron::init(ctx);
     }
     crate::view_components::find::init(ctx);
     prompt::editor_modal::init(ctx);
     undo_close::init(ctx);
-    if !FeatureFlag::WarpLite.is_enabled() {
+    if !warp_lite::is_active() {
         ai::blocklist::agent_view::editor::init(ctx);
         billing::shared_objects_creation_denied_modal::init(ctx);
         tab_configs::new_worktree_modal::init(ctx);
@@ -2108,7 +2108,7 @@ pub(crate) fn initialize_app(
         drive::sharing::dialog::init(ctx);
     }
     ai::blocklist::init(ctx);
-    if !FeatureFlag::WarpLite.is_enabled() {
+    if !warp_lite::is_active() {
         ai::blocklist::block::status_bar::init(ctx);
     }
     env_vars::env_var_collection_block::init(ctx);
@@ -2238,7 +2238,7 @@ pub(crate) fn initialize_app(
         );
     }
 
-    if FeatureFlag::WarpLite.is_enabled() {
+    if warp_lite::is_active() {
         ctx.add_singleton_model(|ctx| RepoOutlines::new_with_indexing_enabled(false, ctx));
     } else if launch_mode.supports_indexing() {
         ctx.add_singleton_model(RepoOutlines::new);

@@ -88,7 +88,9 @@ impl Input {
                 )
                 .finish(),
         );
-        column.add_child(ChildView::new(&self.universal_developer_input_button_bar).finish());
+        if let Some(bar) = &self.universal_developer_input_button_bar {
+            column.add_child(ChildView::new(bar).finish());
+        }
 
         if matches!(input_mode, InputMode::PinnedToTop)
             && let Some(banner) =

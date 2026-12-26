@@ -2195,6 +2195,13 @@ impl Workspace {
         // reads the sizes from the window snapshot. A new window initializes with all default sizes.
         let resizable_data = ResizableData::handle(ctx);
         let window_id = ctx.window_id();
+        #[cfg(target_os = "macos")]
+        if crate::warp_lite::is_active()
+            && let Some(window) = ctx.windows().platform_window(window_id)
+        {
+            use warpui::platform::mac::WindowExt;
+            window.as_ref().prioritize_input_redraws();
+        }
         let has_horizontal_split = workspace_setting.has_horizontal_split();
 
         let (left_panel_size, right_panel_size) =
@@ -16701,6 +16708,21 @@ impl Workspace {
             }
             button = button.with_style(style);
         }
+        let overlay_open = crate::warp_lite::is_active()
+            && (self.is_palette_open()
+                || self.current_workspace_state.is_command_search_open
+                || self.show_new_session_dropdown_menu.is_some());
+        if !overlay_open {
+            button = button.with_tooltip(self.render_tab_bar_icon_button_tooltip(
+                appearance,
+                tool_tip_label_text,
+                if disable {
+                    None
+                } else {
+                    tool_tip_sublabel_text
+                },
+            ));
+        }
         if disable {
             // A disabled Hoverable ignores cursor updates. Keep hover and omit the click action.
             return button
@@ -16710,11 +16732,6 @@ impl Workspace {
                 )
                 .with_hovered_styles(UiComponentStyles::default())
                 .with_clicked_styles(UiComponentStyles::default())
-                .with_tooltip(self.render_tab_bar_icon_button_tooltip(
-                    appearance,
-                    tool_tip_label_text,
-                    None,
-                ))
                 .build()
                 .with_cursor(Cursor::NotAllowed);
         }
@@ -16737,12 +16754,10 @@ impl Workspace {
             });
         }
 
+        if overlay_open && !is_active {
+            button = button.with_hovered_styles(UiComponentStyles::default());
+        }
         button
-            .with_tooltip(self.render_tab_bar_icon_button_tooltip(
-                appearance,
-                tool_tip_label_text,
-                tool_tip_sublabel_text,
-            ))
             .build()
             .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
     }

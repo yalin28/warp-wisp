@@ -53,6 +53,7 @@ use crate::pane_group::focus_state::PaneGroupFocusState;
 use crate::pane_group::pane::PaneStack;
 use crate::pane_group::{BackingView, TerminalPaneId};
 use crate::server::ids::{ClientId, SyncId};
+use crate::server::server_api::ServerApiProvider;
 use crate::server::server_api::ai::SpawnAgentRequest;
 use crate::settings::{AISettings, AppEditorSettings, RightClickBehavior, WarpPromptSeparator};
 use crate::terminal::alt_screen::should_intercept_mouse;
@@ -71,18 +72,22 @@ use crate::terminal::model::ansi::{self, BootstrappedValue, InitShellValue, Pree
 use crate::terminal::model::block::AgentViewVisibility;
 use crate::terminal::model::blocks::{TotalIndex, insert_block};
 use crate::terminal::model::grid::Dimensions as _;
+use crate::terminal::model::session::SessionInfo;
 use crate::terminal::model::terminal_model::WithinBlock;
-use crate::terminal::session_settings::AgentToolbarChipSelection;
-use crate::terminal::session_settings::GithubPrPromptChipDefaultValidation;
+use crate::terminal::session_settings::{
+    AgentToolbarChipSelection, GithubPrPromptChipDefaultValidation,
+};
 use crate::terminal::shared_session::shared_handlers::{
     RemoteUpdateGuard, apply_cli_agent_state_update,
 };
 use crate::terminal::shared_session::{SharedSessionSource, SharedSessionStatus};
+use crate::terminal::shell::ShellName;
 use crate::terminal::view::ambient_agent::AmbientAgentViewModelEvent;
 use crate::terminal::view::load_ai_conversation::RestoredAIConversation;
 use crate::terminal::view::shared_session::ConversationEndedTombstoneView;
 use crate::terminal::{
-    CLIAgent, MockTerminalManager, TerminalManager, TerminalModel, should_right_click_paste,
+    CLIAgent, MockTerminalManager, ShellLaunchState, TerminalManager, TerminalModel,
+    should_right_click_paste,
 };
 use crate::test_util::terminal::{
     add_window_with_id_and_terminal, initialize_app_for_terminal_view,
@@ -1853,6 +1858,48 @@ impl TerminalManager for TestTerminalManager {
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
+}
+
+#[test]
+fn lite_header_shows_launch_shell_before_session_is_ready() {
+    App::test((), |mut app| async move {
+        initialize_app_for_terminal_view(&mut app);
+        let (window_id, _) = add_window_with_id_and_terminal(&mut app, None);
+        let terminal = app.update(|ctx| {
+            MockTerminalManager::create_model(
+                ShellLaunchState::DeterminingShell {
+                    available_shell: None,
+                    display_name: ShellName::MoreDescriptive("zsh".to_owned()),
+                },
+                TerminalViewResources {
+                    tips_completed: ctx.add_model(|_| Default::default()),
+                    server_api: ServerApiProvider::as_ref(ctx).get(),
+                    model_event_sender: None,
+                },
+                None,
+                None,
+                vec2f(7., 10.5),
+                window_id,
+                ctx,
+            )
+        });
+
+        terminal.view.update(&mut app, |view, ctx| {
+            assert_eq!(view.active_session_shell_type(ctx), None);
+            assert_eq!(view.lite_header_label(ctx), "zsh");
+            view.model.lock().set_login_shell_spawned(ShellType::Zsh);
+            assert_eq!(view.lite_header_label(ctx), "zsh");
+
+            let session = SessionInfo::new_for_test().with_shell_type(ShellType::Bash);
+            view.active_block_metadata = Some(BlockMetadata::new(Some(session.session_id), None));
+            view.sessions.update(ctx, |sessions, _| {
+                sessions.register_session_for_test(session);
+            });
+            assert_eq!(view.lite_header_label(ctx), "bash");
+            view.running_program = Some("vim".to_owned());
+            assert_eq!(view.lite_header_label(ctx), "vim");
+        });
+    });
 }
 
 #[test]
@@ -5038,6 +5085,28 @@ fn test_clear_buffer() {
             }
         });
     })
+}
+
+#[test]
+fn input_menu_only_offers_hint_toggle_when_hints_are_available() {
+    for lite in [true, false] {
+        App::test((), |mut app| async move {
+            let _lite = FeatureFlag::WarpLite.override_enabled(lite);
+            initialize_app_for_terminal_view(&mut app);
+            let terminal = add_window_with_terminal(&mut app, None);
+            terminal.update(&mut app, |view, ctx| {
+                let items = view.input_context_menu_items(ctx);
+                let mut labels = items
+                    .iter()
+                    .filter_map(|item| item.fields().map(|fields| fields.label()));
+                assert!(labels.clone().any(|label| label == "Paste"));
+                assert_eq!(
+                    labels.any(|label| label.ends_with("input hint text")),
+                    !lite
+                );
+            });
+        });
+    }
 }
 
 #[test]

@@ -1278,9 +1278,11 @@ impl<'a> TabComponent<'a> {
     ) -> Self {
         let appearance = Appearance::as_ref(ctx);
         let group = tab.pane_group.as_ref(ctx);
-        let mut title = group.display_title(ctx);
-        let has_custom_title = group.custom_title(ctx).is_some();
-        if crate::warp_lite::uses_capsule_tab_bar()
+        let lite = crate::warp_lite::uses_capsule_tab_bar();
+        let custom_title = group.custom_title(ctx);
+        let has_custom_title = custom_title.is_some();
+        let mut title = custom_title.unwrap_or_else(|| group.title(ctx));
+        if lite
             && !has_custom_title
             && let Some(view) = group.focused_session_view(ctx)
             && view.as_ref(ctx).display_working_directory(ctx).as_deref() == Some(title.as_str())
@@ -1289,24 +1291,10 @@ impl<'a> TabComponent<'a> {
             title = directory.to_string_lossy().into_owned();
         }
 
-        let active_pane_is_ambient_agent_session = tab
-            .pane_group
-            .as_ref(ctx)
-            .active_session_view(ctx)
-            .map(|view| view.as_ref(ctx).is_cloud_agent_session(ctx))
-            .unwrap_or(false);
-        // Auto-save persists edits automatically, so the tab-level unsaved
-        // indicator is suppressed for changes it can persist (avoiding flicker
-        // as the user types); unsaveable changes (untitled buffers,
-        // disconnected remotes) still surface it.
-        let active_pane_has_unsaved_code_changes = tab
-            .pane_group
-            .as_ref(ctx)
-            .has_active_code_pane_with_unsaved_indicator(ctx);
-        let is_being_shared = tab
-            .pane_group
-            .as_ref(ctx)
-            .is_terminal_pane_being_shared(ctx);
+        let active_pane_is_ambient_agent_session = !lite
+            && group
+                .active_session_view(ctx)
+                .is_some_and(|view| view.as_ref(ctx).is_cloud_agent_session(ctx));
         let should_show_indicators = *TabSettings::as_ref(ctx).show_indicators.value();
         let shortcut_hint_label = if reveals_tab_shortcut_hints(ctx) {
             tab_activate_binding_name(tab_index, tab_bar.tab_count)
@@ -1314,49 +1302,49 @@ impl<'a> TabComponent<'a> {
         } else {
             None
         };
-        let are_inputs_synced = SyncedInputState::as_ref(ctx)
-            .should_sync_this_pane_group(tab.pane_group.id(), tab.pane_group.window_id(ctx));
-
-        let pane_state_indicator: Indicator = tab
-            .pane_group
-            .as_ref(ctx)
-            .most_recent_pane_state(ctx)
-            .into();
-        let has_active_pane_state_indicator = !(matches!(pane_state_indicator, Indicator::None));
-        let is_maximized = tab.pane_group.as_ref(ctx).is_focused_pane_maximized(ctx);
-        let shell_indicator_type = tab.pane_group.as_ref(ctx).focused_shell_indicator_type(ctx);
-
-        // If a session is being shared, we want to show that indicator in the tab bar above all else.
-        // Otherwise, if the tab indicator setting is explicitly turned off, we don't want to show any indicator.
-        // But if it's on, we want to show the synced indicator if this tab is being synced.
-        // If we aren't showing the synced indicator (and we know the setting is on),
-        // we will show long-running, error indicators, etc. as applicable.
+        let window_id = tab.pane_group.window_id(ctx);
         let indicator = if active_pane_is_ambient_agent_session {
             Indicator::AmbientAgent
-        } else if active_pane_has_unsaved_code_changes {
+        } else if group.has_active_code_pane_with_unsaved_indicator(ctx) {
             Indicator::UnsavedChanges
-        } else if FeatureFlag::CreatingSharedSessions.is_enabled() && is_being_shared {
+        } else if !lite
+            && FeatureFlag::CreatingSharedSessions.is_enabled()
+            && group.is_terminal_pane_being_shared(ctx)
+        {
             Indicator::Shared
         } else if !should_show_indicators {
             Indicator::None
-        } else if are_inputs_synced {
+        } else if SyncedInputState::as_ref(ctx)
+            .should_sync_this_pane_group(tab.pane_group.id(), window_id)
+        {
             Indicator::Synced
-        } else if let Some(agent) = Self::agent_indicator(tab, ctx) {
+        } else if !lite && let Some(agent) = Self::agent_indicator(tab, ctx) {
             agent
-        } else if let Some(shell_indicator_type) = shell_indicator_type {
-            Indicator::Shell(shell_indicator_type)
-        } else if has_active_pane_state_indicator {
-            pane_state_indicator
-        } else if is_maximized {
-            Indicator::Maximized
+        } else if let Some(shell) = group.focused_shell_indicator_type(ctx) {
+            Indicator::Shell(shell)
         } else {
-            Indicator::None
+            let state = Indicator::from(group.most_recent_pane_state(ctx));
+            if matches!(state, Indicator::None) && group.is_focused_pane_maximized(ctx) {
+                Indicator::Maximized
+            } else {
+                state
+            }
         };
 
-        let tooltip_message = Self::get_tooltip_message(&indicator, tab, ctx);
+        // Reading an original title locks the PTY model. Only the delayed hover needs it.
+        let tooltip_message = if !lite
+            || tab
+                .tooltip_mouse_state
+                .lock()
+                .expect("lock acquired")
+                .is_hovered()
+        {
+            Self::get_tooltip_message(&indicator, tab, ctx)
+        } else {
+            None
+        };
         let tooltip_directory = Self::get_tooltip_directory(&indicator, tab, ctx);
         let tooltip_git_branch = Self::get_tooltip_git_branch(&indicator, tab, ctx);
-        let window_id = tab.pane_group.window_id(ctx);
         let background_opacity = WindowSettings::as_ref(ctx)
             .background_opacity
             .effective_opacity(window_id, ctx)
@@ -1376,7 +1364,7 @@ impl<'a> TabComponent<'a> {
             tab_index,
             styles: TabStyles::default(appearance, tab.color()),
             ui_builder: appearance.ui_builder().clone(),
-            terminal_layers: if crate::warp_lite::uses_capsule_tab_bar()
+            terminal_layers: if lite
                 && pane_id.is_terminal_pane()
                 && matches!(indicator, Indicator::None)
             {
@@ -2377,7 +2365,7 @@ pub fn tab_position_id(index: usize) -> String {
 impl UiComponent for TabComponent<'_> {
     type ElementType = Shrinkable;
 
-    fn build(self) -> Self::ElementType {
+    fn build(mut self) -> Self::ElementType {
         let appearance = self.appearance;
         let tab_mouse_state = self.tab.tab_mouse_state.clone();
         let tab_index = self.tab_index;
@@ -2394,9 +2382,9 @@ impl UiComponent for TabComponent<'_> {
         let is_in_multi_tab_selection = self.is_in_multi_tab_selection;
 
         // Extract values before moving self into closure
-        let tooltip_text = self.tooltip_message.clone();
-        let tooltip_directory = self.tooltip_directory.clone();
-        let tooltip_git_branch = self.tooltip_git_branch.clone();
+        let tooltip_text = self.tooltip_message.take();
+        let tooltip_directory = self.tooltip_directory.take();
+        let tooltip_git_branch = self.tooltip_git_branch.take();
         let tab_text_position_id = self.tab_text_position_id();
         let tooltip_mouse_state = self.tab.tooltip_mouse_state.clone();
         let over_close_button = crate::warp_lite::uses_capsule_tab_bar()
@@ -2411,17 +2399,12 @@ impl UiComponent for TabComponent<'_> {
             self.render_tab_container(is_hovered)
         });
 
-        // Add tooltip hover on top with delay if we have a tooltip message
-        if let Some(tooltip_text) = tooltip_text {
-            let tooltip_text_clone = tooltip_text.clone();
-            let tooltip_directory_clone = tooltip_directory.clone();
-            let tooltip_git_branch_clone = tooltip_git_branch.clone();
-
-            // Layer the tooltip hover on top
+        if crate::warp_lite::uses_capsule_tab_bar() || tooltip_text.is_some() {
             tab = Hoverable::new(tooltip_mouse_state, move |tooltip_state| {
                 let base_tab = tab.finish();
 
-                if tooltip_state.is_hovered()
+                if let Some(tooltip_text) = tooltip_text
+                    && tooltip_state.is_hovered()
                     && !over_close_button
                     && !is_tab_being_renamed
                     && !is_any_tab_dragging
@@ -2429,7 +2412,7 @@ impl UiComponent for TabComponent<'_> {
                     let font_color = appearance.theme().background().into_solid();
 
                     let title_text = Text::new(
-                        tooltip_text_clone.clone(),
+                        tooltip_text,
                         appearance.ui_font_family(),
                         appearance.ui_font_size(),
                     )
@@ -2437,12 +2420,12 @@ impl UiComponent for TabComponent<'_> {
                     .finish();
 
                     let has_extra_info =
-                        tooltip_directory_clone.is_some() || tooltip_git_branch_clone.is_some();
+                        tooltip_directory.is_some() || tooltip_git_branch.is_some();
 
                     let tooltip_content: Box<dyn Element> = if has_extra_info {
                         let mut column = Flex::column().with_child(title_text);
 
-                        if let Some(directory) = &tooltip_directory_clone {
+                        if let Some(directory) = &tooltip_directory {
                             let folder_icon = Icon::Folder
                                 .to_warpui_icon(ThemeFill::Solid(font_color))
                                 .finish();
@@ -2475,7 +2458,7 @@ impl UiComponent for TabComponent<'_> {
                             );
                         }
 
-                        if let Some(branch) = &tooltip_git_branch_clone {
+                        if let Some(branch) = &tooltip_git_branch {
                             let branch_icon = Icon::GitBranch
                                 .to_warpui_icon(ThemeFill::Solid(font_color))
                                 .finish();

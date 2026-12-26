@@ -6,16 +6,17 @@
 
 ## 当前状态
 
-- 自用版从 `personal/main` 的 `2e69a1d33` 起步，独立应用身份在 `9dba51ce2` 落地。当前进度和验收记录见 [Warp Lite 开发计划](WARP_LITE_PLAN.md)。
+- 当前 macOS 开发分支为 `codex/warp-lite-v2`。最新正式包体积、性能数据和复测步骤见 [Warp Lite 开发与验收](WARP_LITE_PLAN.md)。
 - macOS 应用名是 Warp Lite，标识是 `dev.warp.WarpLite`，链接协议是 `warplite://`。数据库在 `~/Library/Application Support/dev.warp.WarpLite`，配置在 `~/.warp-lite`，日志是 `~/Library/Logs/warp-lite.log`。
 - 内部仍使用 `Channel::Oss` 和程序名 `warp-oss`，便于继续合并上游。图标沿用 OSS 图标。
-- 本机已用正式包安装到 `/Applications/Warp Lite.app`，并完成导入旧数据、日常输入、历史、补全和拼音验收。自用阶段不上传、不公证、不公开发布。
+- 设置分为「外观与布局」「终端功能」「键盘快捷键」「关于和隐私」。Lite 固定使用浅色主题，保留终端字体、配色标签、分屏、提示符和 Shell（PS1）设置。旧主题偏好保留在原处。
+- 正式包供本机自签名安装，默认安装位置为 `/Applications/Warp Lite.app`。单独打包和隔离测试均不替换已安装的应用。自用阶段不上传、不公证、不公开发布。
 - 已完成旧配置下的 10 分钟空闲联网检查。整机睡眠唤醒和真实断线重连暂缓实测。共享依赖仍在拆分，Linux 和 Windows 打包脚本仍写着 WarpOss，TUI 打包仍启用已删除的 `voice_input`。
 
 ## 当前目标
 
 - 以 macOS 作为第一阶段的主要验证平台。
-- 保留终端、标签页、分屏、搜索、主题、快捷键和设置等核心能力。
+- 保留终端、标签页、分屏、搜索、历史、补全、快捷键和本地配置。
 - 完成简体中文界面，优先覆盖菜单、设置、命令面板和常用提示。
 - 按“隐藏入口 → 停止行为 → 清理状态 → 删除实现”的顺序裁剪功能。
 - 减少不必要的登录、云同步、团队、托管 AI、反馈和后台网络行为。
@@ -105,7 +106,7 @@ git switch -c codex/feat/short-description
 
 ### M1：功能盘点与入口裁剪
 
-- [x] 建立功能清单，分为“必须保留、暂时隐藏、完全删除、待定”（见 [M1_FEATURE_INVENTORY.md](M1_FEATURE_INVENTORY.md)）。
+- [x] 记录[初期功能清单与现行入口](M1_FEATURE_INVENTORY.md)，区分历史取舍和当前设置。
 - [x] 盘点 AI、Drive、团队、账户、Billing、Feedback 和 onboarding 入口（见 [M1_FEATURE_INVENTORY.md](M1_FEATURE_INVENTORY.md)）。
 - [x] 隐藏不需要的菜单、按钮、设置页、快捷命令和命令面板入口。
 - [x] 检查被隐藏功能是否仍会初始化后台服务或订阅事件。
@@ -234,7 +235,16 @@ Warp Lite 的 macOS 自用版按本机日期使用 `YY.MMDD.R`。当天首次发
 ./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign
 ```
 
-打包产物保存在 `target/release-lto/bundle/osx/`，分别为 `Warp Lite.app` 和可选的 `Warp Lite.dmg`。单独打包不会替换已安装的应用。
+macOS Lite 正式包使用独立的 `release-lite` 配置，保留终端解析、编辑和界面绘制的速度优化。应用和可选的 DMG 仍输出到 `target/release-lto/bundle/osx/`。调试符号留在 Cargo 构建目录。
+
+打包后可在临时目录验证签名、安装回退和十标签恢复。启动测试会等所有 Zsh 都能输入，首次启动单独记录，汇总值仅包含后续重启。
+
+```bash
+app="target/release-lto/bundle/osx/Warp Lite.app"
+./script/macos/test_warp_lite_bundle "$app"
+./script/macos/test_warp_lite_install "$app"
+./script/macos/test_warp_lite_startup "$app" --tabs 10 --runs 4 --seconds 4 --background-seconds 8
+```
 
 如果本机的 `sccache` 无法启动，可以临时使用：
 

@@ -11191,12 +11191,11 @@ impl TerminalView {
 
                                     me.maybe_auto_open_cli_agent_rich_input(ctx);
                                     me.input.update(ctx, |input, ctx| {
-                                        input.universal_developer_input_button_bar().update(
-                                            ctx,
-                                            |bar, ctx| {
+                                        if let Some(bar) = input.universal_developer_input_button_bar() {
+                                            bar.update(ctx, |bar, ctx| {
                                                 bar.update_segmented_control_disabled_state(ctx);
-                                            },
-                                        )
+                                            });
+                                        }
                                     });
                                     // Update agent view back button state when command becomes long-running
                                     if FeatureFlag::AgentView.is_enabled()
@@ -16104,7 +16103,7 @@ impl TerminalView {
         }
 
         // Section 4: input hint text toggle
-        if !is_editor_disabled {
+        if !crate::warp_lite::is_active() && !is_editor_disabled {
             let input_settings = InputSettings::as_ref(ctx);
             let inverse_action = if *input_settings.show_hint_text {
                 "Hide"
@@ -19906,14 +19905,16 @@ impl TerminalView {
             InputEvent::InputStateChanged(_) => {}
             InputEvent::InputEmptyStateChanged { is_empty, reason } => {
                 // Update the universal developer input button bar with the new empty state
-                let universal_developer_input_button_bar = self
+                if let Some(bar) = self
                     .input
                     .as_ref(ctx)
                     .universal_developer_input_button_bar()
-                    .clone();
-                universal_developer_input_button_bar.update(ctx, |button_bar, ctx| {
-                    button_bar.update_input_empty_state(*is_empty, ctx);
-                });
+                    .cloned()
+                {
+                    bar.update(ctx, |button_bar, ctx| {
+                        button_bar.update_input_empty_state(*is_empty, ctx);
+                    });
+                }
 
                 // When AgentView is enabled and the buffer is cleared, reset the input type
                 // based on whether there's an active agent view. Skip for cloud mode v2

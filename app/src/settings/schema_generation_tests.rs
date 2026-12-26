@@ -84,6 +84,13 @@ fn lite_schema_only_advertises_local_controls() {
     let full: serde_json::Value = serde_json::from_str(&full).unwrap();
     for pointer in [
         "/properties/account",
+        "/properties/appearance/properties/themes",
+        "/properties/experimental/properties/async_find_enabled",
+        "/properties/terminal/properties/input/properties/classic_completions_mode",
+        #[cfg(target_os = "macos")]
+        "/properties/system/properties/linux_selection_clipboard",
+        #[cfg(target_os = "macos")]
+        "/properties/system/properties/preferred_graphics_backend",
         "/properties/appearance/properties/vertical_tabs/properties/hide_title_bar_search_bar",
         "/properties/appearance/properties/tabs/properties/header_toolbar_chip_selection",
         "/properties/code/properties/editor/properties/show_code_review_button",
@@ -94,6 +101,8 @@ fn lite_schema_only_advertises_local_controls() {
         "/properties/warpify/properties/ssh",
         "/properties/privacy/properties/telemetry_enabled",
         "/properties/general/properties/autoupdate_enabled",
+        "/properties/general/properties/user_native_preference",
+        "/properties/terminal/properties/input/properties/show_hint_text",
         "/properties/notifications/properties/preferences/default/is_agent_task_completed_enabled",
         "/$defs/NotificationsSettings/properties/is_agent_task_completed_enabled",
         "/$defs/AgentToolbarChipSelection",
@@ -103,6 +112,7 @@ fn lite_schema_only_advertises_local_controls() {
     }
     for pointer in [
         "/properties/general/properties/language",
+        "/properties/appearance/properties/tabs/properties/show_indicators_button",
         "/properties/terminal/properties/input/properties/autosuggestions",
         "/properties/code/properties/editor/properties/open_file_editor",
         "/properties/privacy/properties/secret_redaction",

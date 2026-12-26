@@ -3,7 +3,13 @@
 use warp_core::features::FeatureFlag;
 
 pub fn is_active() -> bool {
-    FeatureFlag::WarpLite.is_enabled()
+    // The standalone bundle always enables Lite. Let the linker discard full-app branches
+    // while keeping the runtime override available to tests and development builds.
+    cfg!(all(
+        feature = "warp_lite",
+        feature = "release_bundle",
+        not(any(test, feature = "integration_tests", debug_assertions))
+    )) || FeatureFlag::WarpLite.is_enabled()
 }
 
 #[cfg(target_os = "macos")]

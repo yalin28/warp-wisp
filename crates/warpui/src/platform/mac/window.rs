@@ -484,6 +484,8 @@ pub struct WindowState {
     window_id: WindowId,
     callbacks: WindowCallbacks,
     next_scene: RefCell<Option<Rc<Scene>>>,
+    prioritize_input: Cell<bool>,
+    dispatching_input: Cell<bool>,
     device: Option<Device>,
     renderer_manager: Option<Rc<RefCell<RendererManager>>>,
     synthetic_drag_counter: Cell<usize>,
@@ -614,6 +616,8 @@ impl Window {
                 window_id,
                 callbacks,
                 next_scene: Default::default(),
+                prioritize_input: Cell::new(false),
+                dispatching_input: Cell::new(false),
                 renderer_manager: Some(renderer_manager),
                 device,
                 synthetic_drag_counter: Cell::new(0),
@@ -1075,6 +1079,18 @@ impl WindowState {
         unsafe { &*self.native_window }
     }
 
+    fn dispatch_input(self: &Rc<Self>, event: Event) -> bool {
+        // Only promote redraws actually requested by this event. Unhandled mouse motion
+        // must not start a render loop or promote subsequent PTY output.
+        let previous = self.dispatching_input.replace(self.prioritize_input.get());
+        let handled = app::callback_dispatcher()
+            .for_window(&Window(self.clone()))
+            .dispatch_event(event)
+            .handled;
+        self.dispatching_input.set(previous);
+        handled
+    }
+
     fn schedule_display(&self, interactive: bool) {
         if let Some(view) = self.window().contentView() {
             // SAFETY: both WarpWindow and WarpPanel install a WarpHostView as their content view.
@@ -1207,7 +1223,7 @@ impl platform::WindowContext for WindowState {
 
     fn request_redraw(&self) {
         let _ = self.next_scene.borrow_mut().take();
-        self.schedule_display(false);
+        self.schedule_display(self.dispatching_input.get());
     }
 
     fn request_frame_capture(
@@ -1221,6 +1237,9 @@ impl platform::WindowContext for WindowState {
 
 /// An extension trait defining additional window-management options when running on macOS.
 pub trait WindowExt {
+    /// Let redraws caused by native input bypass the output throttle.
+    fn prioritize_input_redraws(&self);
+
     /// Prioritizes the next display of local input without drawing inside event dispatch.
     fn request_interactive_redraw(&self);
 
@@ -1247,6 +1266,12 @@ fn native_window(window: &dyn platform::Window) -> Option<&Window> {
 }
 
 impl WindowExt for &dyn platform::Window {
+    fn prioritize_input_redraws(&self) {
+        if let Some(window) = native_window(*self) {
+            window.0.prioritize_input.set(true);
+        }
+    }
+
     fn request_interactive_redraw(&self) {
         if let Some(window) = native_window(*self) {
             window.0.next_scene.borrow_mut().take();
@@ -1503,10 +1528,7 @@ extern "C-unwind" fn warp_handle_view_event(
             _ => {}
         }
 
-        return app::callback_dispatcher()
-            .for_window(&Window(window.clone()))
-            .dispatch_event(event)
-            .handled;
+        return window.dispatch_input(event);
     }
 
     false
@@ -1521,10 +1543,7 @@ extern "C-unwind" fn warp_handle_first_mouse_event(this: &Object, native_event: 
     let event =
         unsafe { super::event::from_native(native_event, Some(window.logical_size().y()), true) };
     if let Some(event) = event {
-        return app::callback_dispatcher()
-            .for_window(&Window(window.clone()))
-            .dispatch_event(event)
-            .handled;
+        return window.dispatch_input(event);
     }
     false
 }
@@ -1534,9 +1553,7 @@ extern "C-unwind" fn warp_handle_insert_text(this: &Object, characters: id) {
     // SAFETY: `characters` is a valid `NSString` of the inserted text.
     let string = unsafe { &*characters.cast::<NSString>() }.to_string();
     let window = unsafe { get_window_state(this) };
-    app::callback_dispatcher()
-        .for_window(&Window(window.clone()))
-        .dispatch_event(Event::TypedCharacters { chars: string });
+    window.dispatch_input(Event::TypedCharacters { chars: string });
 }
 
 #[unsafe(no_mangle)]
@@ -1599,20 +1616,16 @@ extern "C-unwind" fn warp_marked_text_updated(
     // SAFETY: `marked_text` is a valid `NSString`.
     let marked_text = unsafe { &*marked_text.cast::<NSString>() }.to_string();
     let selected_range = nsrange_to_rust_range(selected_range);
-    app::callback_dispatcher()
-        .for_window(&Window(state.clone()))
-        .dispatch_event(Event::SetMarkedText {
-            marked_text,
-            selected_range,
-        });
+    state.dispatch_input(Event::SetMarkedText {
+        marked_text,
+        selected_range,
+    });
 }
 
 #[unsafe(no_mangle)]
 extern "C-unwind" fn warp_marked_text_cleared(this: &mut Object) {
     let state = unsafe { get_window_state(&*this) };
-    app::callback_dispatcher()
-        .for_window(&Window(state.clone()))
-        .dispatch_event(Event::ClearMarkedText);
+    state.dispatch_input(Event::ClearMarkedText);
 }
 
 #[unsafe(no_mangle)]

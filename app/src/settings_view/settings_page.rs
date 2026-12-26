@@ -2,7 +2,6 @@ use core::fmt::{self, Display};
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use itertools::Itertools as _;
 use pathfinder_geometry::vector::vec2f;
 use settings::Setting;
 use warp_core::settings::SyncToCloud;
@@ -1120,17 +1119,22 @@ impl From<usize> for MatchData {
     }
 }
 
-/// Returns true if every whitespace-delimited word in `query` appears somewhere
-/// in `terms` (case-insensitive). An empty query matches everything.
-pub(super) fn search_terms_match(terms: &str, query: &str) -> bool {
-    if query.is_empty() {
-        return true;
+/// Matches every word in the query, in any order and ignoring case.
+pub(super) fn search_matcher(query: &str) -> impl Fn(&str) -> bool {
+    let query = query.to_lowercase();
+    move |terms| {
+        if query.is_empty() {
+            return true;
+        }
+        let lowercase;
+        let terms = if terms.chars().any(char::is_uppercase) {
+            lowercase = terms.to_lowercase();
+            &lowercase
+        } else {
+            terms
+        };
+        query.split_whitespace().all(|word| terms.contains(word))
     }
-    let terms_lower = terms.to_lowercase();
-    query
-        .to_lowercase()
-        .split_whitespace()
-        .all(|word| terms_lower.contains(word))
 }
 
 /// Combines `header` with `trailing_element`, in a space-between row, when the accessory is
@@ -1248,58 +1252,35 @@ impl<V: warpui::View> PageType<V> {
     /// Uses all-words matching: every word in the query must appear somewhere in the
     /// widget's search terms (but not necessarily contiguously).
     pub(super) fn update_filter(&mut self, query: &str, app: &AppContext) -> MatchData {
-        match self {
+        let matches = search_matcher(query);
+        let filter_widgets = |widgets: &[Box<dyn SettingsWidget<View = V>>],
+                              indices: &mut Vec<usize>| {
+            indices.clear();
+            indices.extend(widgets.iter().enumerate().filter_map(|(i, widget)| {
+                (widget.should_render(app) && matches(widget.search_terms())).then_some(i)
+            }));
+            indices.len()
+        };
+        let count = match self {
             Self::Monolith { widget, filter, .. } => {
-                *filter =
-                    widget.should_render(app) && search_terms_match(widget.search_terms(), query);
-                (*filter).into()
+                *filter = widget.should_render(app) && matches(widget.search_terms());
+                return (*filter).into();
             }
             Self::Uncategorized {
                 widgets, filter, ..
-            } => {
-                *filter = widgets
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, widget)| {
-                        (widget.should_render(app)
-                            && search_terms_match(widget.search_terms(), query))
-                        .then_some(i)
-                    })
-                    .collect();
-                if query.is_empty() {
-                    MatchData::Uncounted(true)
-                } else {
-                    filter.len().into()
-                }
-            }
+            } => filter_widgets(widgets, filter),
             Self::Categorized {
                 categories, filter, ..
-            } => {
-                *filter = categories
-                    .iter()
-                    .map(|category| {
-                        category
-                            .widgets
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(i, widget)| {
-                                (widget.should_render(app)
-                                    && search_terms_match(widget.search_terms(), query))
-                                .then_some(i)
-                            })
-                            .collect_vec()
-                    })
-                    .collect();
-                if query.is_empty() {
-                    MatchData::Uncounted(true)
-                } else {
-                    filter
-                        .iter()
-                        .map(|indices| indices.len())
-                        .sum::<usize>()
-                        .into()
-                }
-            }
+            } => categories
+                .iter()
+                .zip(filter)
+                .map(|(category, indices)| filter_widgets(&category.widgets, indices))
+                .sum(),
+        };
+        if query.is_empty() {
+            MatchData::Uncounted(true)
+        } else {
+            count.into()
         }
     }
 

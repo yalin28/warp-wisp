@@ -654,6 +654,9 @@ fn lite_preserves_shell_prefixes_and_rejects_ai_mode_changes() {
         let input = terminal.read(&app, |terminal, _| terminal.input().clone());
 
         input.update(&mut app, |input, ctx| {
+            assert!(input.universal_developer_input_button_bar().is_none());
+            assert!(input.terminal_input_message_bar.is_none());
+            assert!(input.prompt_suggestions_view.is_none());
             lock_input_to_ai(input, ctx);
             input.ai_input_model.update(ctx, |model, ctx| {
                 model.set_input_type(InputType::AI, None, ctx);

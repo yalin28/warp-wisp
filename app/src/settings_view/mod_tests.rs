@@ -1,7 +1,7 @@
 use pathfinder_geometry::vector::vec2f;
 use settings_page::{
     Category, CategoryHeader, FilteredPageType, MatchData, PageTitle, PageType, SettingsWidget,
-    categories_with_visible_content, search_terms_match,
+    categories_with_visible_content, search_matcher,
 };
 use warpui::elements::Empty;
 use warpui::platform::WindowStyle;
@@ -287,29 +287,14 @@ fn visible_widget_count<V: View>(page: &PageType<V>) -> usize {
 
 #[test]
 fn search_terms_match_direct_unit_checks() {
-    // Empty query matches everything (mirrors PageType::update_filter's guard).
-    assert!(search_terms_match("warp agent global ai toggle", ""));
-    // All-words, case-insensitive, non-contiguous.
-    assert!(search_terms_match(
-        "active ai autosuggestions prompt",
-        "autosuggestions"
-    ));
-    assert!(search_terms_match(
-        "active ai autosuggestions prompt",
-        "ACTIVE AI"
-    ));
-    assert!(search_terms_match(
-        "file search fuzzy opener",
-        "file search"
-    ));
-    // Every word must appear.
-    assert!(!search_terms_match(
-        "warp agent global ai toggle",
-        "file search"
-    ));
-    assert!(!search_terms_match(
-        "active ai autosuggestions prompt",
-        "autosuggestions key"
+    assert!(search_matcher("")("warp agent global ai toggle"));
+    let matches = search_matcher("ACTIVE AI");
+    assert!(matches("active ai autosuggestions prompt"));
+    assert!(matches("AI prompt Active"));
+    assert!(!matches("active prompt"));
+    assert!(search_matcher("  终端  FONT ")("font family 终端字体"));
+    assert!(!search_matcher("autosuggestions key")(
+        "active ai autosuggestions prompt"
     ));
 }
 

@@ -798,11 +798,7 @@ impl<S> TerminalManager<S> {
             // For more on why this is necessary on Git Bash, see https://linear.app/warpdotdev/issue/CORE-3202.
             || shell_starter.is_msys2()
         {
-            let init_shell_script = crate::terminal::bootstrap::init_shell_script_for_shell(
-                shell_type,
-                &crate::ASSETS,
-                session_id,
-            );
+            let init_shell_script = local_init_script(shell_starter, session_id);
             let tx = self.event_loop_tx.lock();
             tx.send(Message::Input(init_shell_script.into_bytes().into()))?;
             tx.send(Message::Input(shell_type.execute_command_bytes().into()))
@@ -1008,6 +1004,40 @@ fn wire_up_terminal_attribute_poller_with_surface<S: TerminalSurface>(
     );
 }
 
+fn local_init_script(starter: &ShellStarter, session_id: SessionId) -> String {
+    #[cfg(target_os = "macos")]
+    {
+        use nix::unistd::{Uid, User};
+
+        use crate::terminal::model::session::get_local_hostname;
+
+        // Only the system zsh is known to run with the same identity as the host app.
+        // Send the hook without spawning hostname, whoami, od and tr in every new tab.
+        if crate::warp_lite::is_active()
+            && let ShellStarter::Direct(shell) = starter
+            && shell.shell_path() == std::path::Path::new("/bin/zsh")
+            && let Ok(Some(user)) = User::from_uid(Uid::effective())
+            && let Ok(hostname) = get_local_hostname()
+        {
+            let id = session_id.as_u64();
+            let hook = serde_json::json!({
+                "hook": "InitShell",
+                "value": {"session_id": id, "shell": "zsh", "user": user.name, "hostname": hostname}
+            });
+            let message = hex::encode(hook.to_string());
+            // The leading space keeps the bootstrap out of zsh history (HIST_IGNORE_SPACE).
+            return format!(
+                r#" unsetopt ZLE; WARP_SESSION_ID={id}; WARP_USING_WINDOWS_CON_PTY=false; _WARP_USE_BUILTIN_HEX=1; builtin printf '\x1b\x50\x24\x64{message}\x1b\x5c'"#
+            );
+        }
+    }
+    crate::terminal::bootstrap::init_shell_script_for_shell(
+        starter.shell_type(),
+        &crate::ASSETS,
+        session_id,
+    )
+}
+
 pub fn get_shell_starter(
     chosen_shell: Option<AvailableShell>,
     auth_state: &AuthState,
@@ -1068,3 +1098,7 @@ impl EventLoopSender for mio_channel::Sender<Message> {
         })
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "terminal_manager_tests.rs"]
+mod tests;

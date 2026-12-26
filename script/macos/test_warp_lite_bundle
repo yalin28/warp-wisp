@@ -58,9 +58,13 @@ def check_bundle(app):
         resources / "bin/warp-oss",
         resources / "THIRD_PARTY_LICENSES.txt",
         dock / "MacOS/WarpDockTilePlugin",
+        dock / "Resources/warp_2.png",
+        dock / "Resources/original.png",
     ):
         if not path.is_file() or not path.stat().st_size:
             raise SystemExit(f"Missing or empty bundle file: {path}")
+    if any((dock / "Resources" / f"{channel}.png").exists() for channel in ("dev", "local", "preview")):
+        raise SystemExit("Unexpected channel icon in the Lite Dock plugin")
     frameworks = contents / "Frameworks"
     if frameworks.exists() and any(frameworks.iterdir()):
         raise SystemExit("Unexpected bundled frameworks, review the Lite dependency list")
@@ -72,14 +76,17 @@ def check_bundle(app):
     for group, key in (
         ("warpify", "ssh"), ("code", "indexing"), ("general", "autoupdate_enabled"),
         ("privacy", "telemetry_enabled"), ("privacy", "crash_reporting_enabled"),
+        ("appearance", "themes"), ("experimental", "async_find_enabled"),
+        ("system", "linux_selection_clipboard"), ("system", "preferred_graphics_backend"),
     ):
         if key in groups.get(group, {}).get("properties", {}):
             raise SystemExit(f"Unexpected setting: {group}.{key}")
     if (
         "language" not in groups["general"]["properties"]
         or "input" not in groups["terminal"]["properties"]
+        or "classic_completions_mode" in groups["terminal"]["properties"]["input"]["properties"]
     ):
-        raise SystemExit("Missing language or terminal input settings")
+        raise SystemExit("Unexpected language or terminal input settings")
     check_definitions(schema)
     print(schema["description"])
     for name in ("bundled/skills", "bundled/mcp_skills", "async"):

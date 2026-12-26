@@ -68,10 +68,10 @@ impl Input {
                 .finish(),
         );
 
-        if should_show_terminal_input_message_bar(&model, app) {
-            column.add_child(
-                Clipped::new(ChildView::new(&self.terminal_input_message_bar).finish()).finish(),
-            );
+        if let Some(bar) = &self.terminal_input_message_bar
+            && should_show_terminal_input_message_bar(&model, app)
+        {
+            column.add_child(Clipped::new(ChildView::new(bar).finish()).finish());
         } else if !(matches!(input_mode, InputMode::PinnedToTop)
             && self
                 .suggestions_mode_model

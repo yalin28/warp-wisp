@@ -86,7 +86,25 @@ def check_database(db, terminal=None):
                 raise SystemExit("Lost the original notebook")
 
 
-def fixture(home, *, frames=False):
+def seed_tabs(db, repo, count):
+    root = Path(__file__).resolve().parents[2]
+    db.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / "crates/integration/tests/data/restored_settings.sqlite", db)
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE windows SET window_width=960, window_height=640, origin_x=40, origin_y=80")
+        for table in ("settings_panes", "terminal_panes", "pane_leaves", "pane_branches", "pane_nodes", "tabs"):
+            conn.execute(f"DELETE FROM {table}")
+        for i in range(1, count + 1):
+            conn.execute("INSERT INTO tabs(id, window_id) VALUES (?, 1)", (i,))
+            conn.execute("INSERT INTO pane_nodes(id, tab_id, is_leaf) VALUES (?, ?, 1)", (i, i))
+            conn.execute("INSERT INTO pane_leaves VALUES (?, 'terminal', 1)", (i,))
+            conn.execute(
+                "INSERT INTO terminal_panes(id, uuid, cwd, is_active) VALUES (?, ?, ?, 1)",
+                (i, uuid.uuid4().bytes, str(repo)),
+            )
+
+
+def fixture(home, *, frames=False, tabs=1):
     env = {
         "HOME": str(home),
         "CFFIXED_USER_HOME": str(home),
@@ -128,6 +146,8 @@ def fixture(home, *, frames=False):
         '    : > "$HOME/input-ready"\n'
         '  fi\n'
     )
+    if tabs > 1:
+        hook = '  [[ "$WARP_BOOTSTRAPPED" == 1 ]] && : > "$HOME/tab-ready-$$"\n'
     (home / ".zshrc").write_text(
         ('[[ "$PWD" == "$HOME/output" ]] && output_pane=1\n' if frames else "")
         + 'cd "$HOME/中文 项目"\n'
@@ -340,6 +360,8 @@ def observe(executable, home, repo, env, args, launch, network):
     marker.unlink(missing_ok=True)
     input_marker = home / "input-ready"
     input_marker.unlink(missing_ok=True)
+    for marker_path in home.glob("tab-ready-*"):
+        marker_path.unlink()
     # A temporary HOME doesn't isolate macOS login items. Warp skips SMAppService in
     # integration mode and sends the bootstrap log to stderr instead of the log directory.
     log = home / f"warp-lite-{launch}.log"
@@ -358,6 +380,11 @@ def observe(executable, home, repo, env, args, launch, network):
         try:
             while app.poll() is None:
                 elapsed = time.monotonic() - start
+                if ready is None and args.tabs > 1:
+                    markers = list(home.glob("tab-ready-*"))
+                    if len(markers) == args.tabs:
+                        input_marker = max(markers, key=lambda path: path.stat().st_mtime_ns)
+                        print(f"All {args.tabs} restored shells reached ZLE", flush=True)
                 if (
                     ready is None and marker.exists() and input_marker.exists()
                     and b"Received Bootstrapped hook" in log.read_bytes()
@@ -462,6 +489,7 @@ if __name__ == "__main__":
         help="Require real sleep/wake and network loss/recovery during an online audit",
     )
     parser.add_argument("--runs", type=int, default=1, help="Launches using the same temporary data")
+    parser.add_argument("--tabs", type=int, default=1, help="Measure readiness of every restored Zsh tab")
     parser.add_argument(
         "--interaction", choices=["frames", "pinyin"],
         help="Exercise this isolated app's own window. Pinyin needs Simplified Pinyin enabled.",
@@ -483,6 +511,8 @@ if __name__ == "__main__":
         parser.error("--background-seconds needs at least 5 seconds without interaction or sleep")
     if args.runs < 1:
         parser.error("--runs must be positive")
+    if args.tabs < 1 or (args.tabs > 1 and (args.legacy or args.interaction)):
+        parser.error("--tabs needs a positive count and a separate run from --legacy or --interaction")
     if args.interaction and (args.runs != 1 or args.legacy or args.online or args.gui):
         parser.error("--interaction needs one clean offline launch without --gui")
     if args.require_foreground and not args.interaction:
@@ -497,7 +527,7 @@ if __name__ == "__main__":
         # Removing a test bundle alone leaves its URL in Launch Services.
         cleanup.callback(unregister, home / "Warp Lite.app")
         executable = prepare_copy(args.app, home, domain, args.interaction)
-        repo, env = fixture(home, frames=args.interaction == "frames")
+        repo, env = fixture(home, frames=args.interaction == "frames", tabs=args.tabs)
         if args.background_seconds:
             run(
                 "swiftc", Path(__file__).with_name("warp_lite_idle.swift"),
@@ -511,6 +541,8 @@ if __name__ == "__main__":
         db = home / "Library/Application Support" / domain / "warp.sqlite"
         if args.interaction == "frames":
             prepare_output_pane(home, db, repo)
+        if args.tabs > 1:
+            seed_tabs(db, repo, args.tabs)
         terminal = seed_database(db, repo) if args.legacy else None
         try:
             if args.legacy:

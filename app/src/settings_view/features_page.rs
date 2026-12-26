@@ -294,14 +294,16 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         .with_enabled(|| FeatureFlag::AllowIgnoringInputSuggestions.is_enabled()),
     ];
 
-    toggle_binding_pairs.push(ToggleSettingActionPair::new(
-        "reuse existing SSH ControlMaster in the Warp SSH wrapper",
-        builder(SettingsAction::FeaturesPageToggle(
-            FeaturesPageAction::ToggleSshReuseControlMaster,
-        )),
-        context,
-        flags::SSH_REUSE_CONTROL_MASTER_CONTEXT_FLAG,
-    ));
+    if !crate::warp_lite::is_active() {
+        toggle_binding_pairs.push(ToggleSettingActionPair::new(
+            "reuse existing SSH ControlMaster in the Warp SSH wrapper",
+            builder(SettingsAction::FeaturesPageToggle(
+                FeaturesPageAction::ToggleSshReuseControlMaster,
+            )),
+            context,
+            flags::SSH_REUSE_CONTROL_MASTER_CONTEXT_FLAG,
+        ));
+    }
 
     toggle_binding_pairs.push(ToggleSettingActionPair::new(
         "show tooltip on click on links",
@@ -436,21 +438,23 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         ),
     );
 
-    toggle_binding_pairs.push(
-        ToggleSettingActionPair::new(
-            "input hint text",
-            builder(SettingsAction::FeaturesPageToggle(
-                FeaturesPageAction::ToggleShowInputHintText,
-            )),
-            context,
-            flags::SHOW_INPUT_HINT_TEXT_CONTEXT_FLAG,
-        )
-        .is_supported_on_current_platform(
-            InputSettings::as_ref(app)
-                .show_hint_text
-                .is_supported_on_current_platform(),
-        ),
-    );
+    if !crate::warp_lite::is_active() {
+        toggle_binding_pairs.push(
+            ToggleSettingActionPair::new(
+                "input hint text",
+                builder(SettingsAction::FeaturesPageToggle(
+                    FeaturesPageAction::ToggleShowInputHintText,
+                )),
+                context,
+                flags::SHOW_INPUT_HINT_TEXT_CONTEXT_FLAG,
+            )
+            .is_supported_on_current_platform(
+                InputSettings::as_ref(app)
+                    .show_hint_text
+                    .is_supported_on_current_platform(),
+            ),
+        );
+    }
 
     toggle_binding_pairs.push(
         ToggleSettingActionPair::new(

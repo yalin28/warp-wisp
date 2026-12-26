@@ -91,6 +91,6 @@ if __name__ == "__main__":
     install(SOURCE, dest)
     subprocess.run(["mdimport", "-i", dest])
     unregister(SOURCE)
-    unregister(ROOT / "target/aarch64-apple-darwin/release-lto/bundle/osx" / APP)
+    unregister(ROOT / "target/aarch64-apple-darwin/release-lite/bundle/osx" / APP)
     shutil.rmtree(SOURCE)
     print(f"已安装 {dest}")

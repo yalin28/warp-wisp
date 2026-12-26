@@ -398,6 +398,8 @@ else
     CARGO_PROFILE="release-tui"
   elif [[ "$ARTIFACT" == "cli" || "$ARTIFACT" == "warpctrl" ]]; then
     CARGO_PROFILE="release-cli"
+  elif [[ "$ARTIFACT" == app && "$RELEASE_CHANNEL" == oss ]]; then
+    CARGO_PROFILE="release-lite"
   else
     CARGO_PROFILE="release-lto"
   fi
@@ -459,6 +461,10 @@ elif [[ $RELEASE_CHANNEL = "oss" ]]; then
 fi
 
 OUT_DIR="target/$TARGET_PROFILE_DIR/bundle/osx"
+if [[ "$CARGO_PROFILE" == release-lite ]]; then
+    # Keep the installer and CI artifact paths independent of the compilation profile.
+    OUT_DIR="target/release-lto/bundle/osx"
+fi
 DOCK_TILE_PLUGIN_DIR="target/$TARGET_PROFILE_DIR/WarpDockTilePlugin.docktileplugin"
 
 # Handle specific architecture targeting
@@ -725,6 +731,9 @@ if [[ "$ARTIFACT" == "app" ]]; then
   echo "Creating PlugIns directory and copying pre-built DockTilePlugin..."
   mkdir -p "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/PlugIns"
   cp -R "$DOCK_TILE_PLUGIN_DIR" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/PlugIns/"
+  if [[ "$RELEASE_CHANNEL" == oss ]]; then
+    rm -f "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/PlugIns/WarpDockTilePlugin.docktileplugin/Contents/Resources/"{dev,local,preview}.png
+  fi
 
   echo "Updating plist with dock tile plugin entries"
   plutil -insert NSDockTilePlugIn -string "WarpDockTilePlugin.docktileplugin" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/Info.plist"
@@ -951,7 +960,7 @@ fi
 ##############################
 
 # Keep local symbols in Cargo's executable and dSYM. Stripping invalidates the linker signature.
-if [[ "$ARTIFACT" == app && "$RELEASE_CHANNEL" == oss && "$CARGO_PROFILE" == release-lto &&
+if [[ "$CARGO_PROFILE" == release-lite &&
       ( "$SELFSIGN" == true || "$CODESIGN" == true ) ]]; then
   xcrun strip -S -x "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/MacOS/$WARP_BIN"
 fi

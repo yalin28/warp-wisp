@@ -36,7 +36,7 @@ fn available_in_lite(entry: &SettingSchemaEntry) -> bool {
         return false;
     }
     match section {
-        "appearance.zero_state" | "code.indexing" | "warpify.ssh" => false,
+        "appearance.zero_state" | "appearance.themes" | "code.indexing" | "warpify.ssh" => false,
         "code.editor" => matches!(
             entry.storage_key,
             "open_file_editor"
@@ -45,10 +45,7 @@ fn available_in_lite(entry: &SettingSchemaEntry) -> bool {
                 | "show_global_search"
         ),
         "appearance.blocks" => entry.storage_key != "should_show_ssh_block",
-        "appearance.tabs" => !matches!(
-            entry.storage_key,
-            "header_toolbar_chip_selection" | "show_indicators_button"
-        ),
+        "appearance.tabs" => entry.storage_key != "header_toolbar_chip_selection",
         "appearance.text" => !matches!(
             entry.storage_key,
             "ai_font_name"
@@ -60,18 +57,29 @@ fn available_in_lite(entry: &SettingSchemaEntry) -> bool {
             entry.storage_key,
             "show_pr_link" | "use_latest_prompt_as_title" | "hide_title_bar_search_bar"
         ),
-        "general" => entry.storage_key != "autoupdate_enabled",
+        "experimental" => entry.storage_key != "async_find_enabled",
+        "general" => !matches!(
+            entry.storage_key,
+            "autoupdate_enabled" | "user_native_preference"
+        ),
         "privacy" => !matches!(
             entry.storage_key,
             "telemetry_enabled" | "crash_reporting_enabled"
+        ),
+        #[cfg(target_os = "macos")]
+        "system" => !matches!(
+            entry.storage_key,
+            "linux_selection_clipboard" | "preferred_graphics_backend"
         ),
         "terminal" => entry.storage_key != "show_terminal_zero_state_block",
         "terminal.input" => !matches!(
             entry.storage_key,
             "at_context_menu_in_terminal_mode"
+                | "classic_completions_mode"
                 | "enable_ai_command_search_hash_trigger"
                 | "enable_slash_commands_in_terminal"
                 | "outline_codebase_symbols_for_at_context_menu"
+                | "show_hint_text"
                 | "show_terminal_input_message_bar"
         ),
         "text_editing" => entry.storage_key != "code_editor_line_number_mode",

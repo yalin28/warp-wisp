@@ -6,7 +6,7 @@
 
 已有免登录启动、本地工作区、双语设置、[数据清单](docs/warp-lite/p4-1.md)、[备份回退](docs/warp-lite/p4-3.md)和[旧库双启动](docs/warp-lite/p4-4.md)记录。历史截图见[初始界面](docs/warp-lite/baseline/)、[双尺寸工作区](docs/warp-lite/p2-4/)及[中文设置](docs/warp-lite/p3-5/)。下面只跟踪本轮工作，代码验证与正式包实测分别记账。
 
-**当前状态**　已安装 `26.1226.7`（构建 `20261226.153755`），应用 91.68 MiB，Lite 开发版与正式包均为 709 个依赖包。此前 9 组前台对照和系统简体拼音结果属于构建 `20261226.093634`。整机睡眠和网络切换按此前约定暂缓，P0.4 仍为部分通过。
+**当前状态**　已安装 `26.1227.1`（构建 `20261226.160808`），本轮在隔离目录验证 `26.1227.2`。Lite 开发版与正式包均为 709 个依赖包。最新数据见[本轮记录](#本轮记录)。下方保留原验收矩阵的编号。整机睡眠和网络切换仍未实测，P0.4 保留部分通过。
 
 ## P0　关闭后台外联，移除废弃资源
 
@@ -64,6 +64,9 @@ cargo check --locked -p warp --bin warp-oss --no-default-features --features gui
 app="target/release-lto/bundle/osx/Warp Lite.app"
 ./script/macos/test_warp_lite_bundle "$app"
 ./script/macos/test_warp_lite_install "$app"
+./script/macos/test_warp_lite_startup "$app" --runs 5 --seconds 3
+./script/macos/test_warp_lite_startup "$app" --tabs 10 --runs 4 --seconds 4 --background-seconds 8
+./script/macos/test_warp_lite_startup "$app" --tabs 10 --runs 5 --seconds 3
 ./script/macos/test_warp_lite_startup "$app" --audit-network
 ./script/macos/test_warp_lite_startup "$app" --legacy --runs 4 --audit-network
 ./script/macos/test_warp_lite_startup "$app" --legacy --runs 3 --seconds 4 --background-seconds 12
@@ -74,6 +77,8 @@ done
 ./script/macos/test_warp_lite_startup "$app" --legacy --online --seconds 610 --audit-network
 git diff --check
 ```
+
+`--tabs 10` 从临时工作区恢复一个窗口、十个本地终端。每个 zsh 进入行编辑器时按进程号写入独立标记。计时截止到最后一个标记出现。重启前会清除上一轮标记，缺少任何一个都会超时失败。
 
 `--background-seconds` 在常规观察结束后启动[后台测量程序](script/macos/warp_lite_idle.swift)。测试窗口保持可见并失去焦点，稳定两秒后每秒检查一次状态和内存。以主进程累计用户态与内核态 CPU 时间之和的增量除以实际墙钟时间，一个核心满载计为 100%。分别记录中断唤醒频率、常驻内存（RSS）和系统计入进程的内存占用（physical footprint）。这些数据不含终端服务和用户 Shell 子进程。首次迁移单独记录，从第二次启动开始统计日常重启。
 
@@ -90,6 +95,8 @@ git diff --check
 
 ```bash
 cargo test --locked -p warp --lib --no-default-features --features gui,warp_lite -- \
+  terminal::local_tty::terminal_manager::tests terminal::view::tests::lite_header \
+  terminal::view::tests::input_menu_only settings_view::tests tab::tests \
   --test-threads=1 settings::schema_generation::tests lite_does_not_subscribe util::file::external_editor:: context_chips::prompt::tests features::tests \
   terminal::warpify::settings::tests completer::test::lite_generators \
   terminal::model_events::tests warp_lite::tests localization::tests \
@@ -130,6 +137,37 @@ cargo build --locked -p integration --bin integration --features warp/warp_lite
 `--gui` 先完成正式副本的启动、退出与数据库校验，再逐个运行 `target/debug/integration` 的 `test_lite_*` 用例。两段分别校准并审计网络事件。每个 GUI 用例有独立的测试主目录，禁用全局 Git 配置。 单项失败会继续运行后续用例，最后汇总失败项并以非零状态退出。
 
 ## 本轮记录
+
+### 26.1227.2　启动、包体与交互（构建 `20261226.171204`）
+
+按应用目录内普通文件的字节数求和，排除符号链接。arm64 自签名包从 95.59 MB 减至 **55.64 MB**（55,640,548 字节，53.06 MiB），减少 41.8%。主程序从 89.86 MB 减至 51.58 MB。本机 Kaku 0.35.0 为 70.17 MB，包含 arm64 和 x86_64 两种架构。两者只比较安装体积。
+
+- **打包**　macOS Lite 使用独立的 `release-lite` 配置。终端解析、编辑器和界面绘制保留速度优化，其余代码按体积优化。主程序不再导出内部 Rust 符号，调试符号留在本机构建目录。Dock 插件移除三个其他渠道专用图标。
+- **终端**　新建标签时先显示待启动的 Shell 名称，启动后继续跟随当前会话与前台程序。直启系统 `/bin/zsh` 时由应用生成初始化消息，省去四个外部命令。自定义 Shell 或读取用户信息失败时沿用原引导脚本。每个终端跳过隐藏的 Agent 按钮栏、消息栏与提示横幅。
+- **zsh**　直接使用控制字符常量。系统 zsh 通过内置 `printf` 按字节编码不超过 4096 字节的短消息，长消息继续使用 `od` 与 `tr`。逐字节对照覆盖中文、表情、全部 256 个字节值、长度边界和长消息。
+- **交互**　只优先处理键鼠或输入法事件触发的重绘，终端持续输出仍按原策略限频。按需读取标签提示。打开命令面板、历史搜索或新会话菜单时收起顶栏提示。设置搜索复用结果列表，跳过隐藏的 AI 字体排序。
+- **设置**　macOS 配置文件的可补全选项从 111 项变为 103 项。去除三项主题设置、异步查找、经典补全、输入提示和三项其他平台选项，恢复有效的标签状态指示器。命令面板移除 SSH 包装器复用与输入提示开关，输入框右键菜单也不再显示提示开关。用户已保存的偏好不变。
+
+157 项定向单测和 17 项真实窗口集成测试通过。覆盖历史、补全、设置搜索、跨窗拖动、宽窄布局、会话恢复与 Vim 分屏。帧耗时用例一次未取得活动窗口，单独重跑通过。截图确认从设置按钮移入命令面板时不再残留旧提示。正式副本的 zsh 对短消息和一万字符的长消息分别比较两种编码路径，输出一致。
+
+正式包通过严格签名、设置引用、内置资源和临时目录安装测试。升级失败可回退，成功后逐文件一致。第三方许可清单已生成，工具仍报告两条旧式 `GPL-2.0` 标识解析提示。本轮保留原安装与正在运行的会话。
+
+**正式包对照**　在同一台 Apple Silicon Mac 上用隔离副本和相同的本地 Git 目录样本测试。每个版本在同一窗口通过 `warplite://action/new_tab` 顺序新增 10 个标签，按发出请求到新 zsh 进入行编辑器计时。退出后核对数据库中的窗口和标签数量。重启统计排除每份临时副本首次启动。下表使用中位数。
+
+| 指标 | 26.1227.1 | 26.1227.2 |
+| --- | ---: | ---: |
+| 单标签重启可输入（各 8 次） | 383.8 ms | 355.3 ms |
+| 单标签前台 RSS | 148.76 MiB | 135.04 MiB |
+| 新建标签可输入（各 10 次） | 208.7 ms | 165.3 ms |
+| 十标签重启全部可输入（各 7 次） | 952.1 ms | 802.7 ms |
+| 十标签前台 RSS | 187.92 MiB | 172.05 MiB |
+| 十标签后台 RSS（各 3 次） | 188.52 MiB | 172.51 MiB |
+| 十标签后台 physical footprint | 117.39 MiB | 115.98 MiB |
+| 十标签后台 CPU（单核） | 0.1763% | 0.3137% |
+
+表中后台数据每次采样 8 秒，只计主进程。新版 CPU 样本从 0.6147% 到 0.1928% 波动较大。两版各另测一次 30 秒，旧版与新版 CPU 分别为单核的 0.1761% 和 0.2005%，RSS 分别为 185.81 和 172.58 MiB。后台常驻内存下降，CPU 略有上升。系统计入进程的内存占用变化小于 RSS。
+
+新版前台连续输出期间检查了 12 次输入与 12 次分隔线拖动，右侧 PTY 从 52 列调整为 40 列，草稿完整。输入与拖动的帧耗时中位数分别是 3.82 和 1.24 ms，单轮用作功能回归检查。系统简体拼音组词、退格、空格选词和回车保留草稿通过。旧库连续两次启动通过备份、偏好和数据校验，前后网络探针有效，未捕获应用的 IP 或 DNS 请求。
 
 ### 终端启动、内存与后台 CPU（构建 `20261226.153755`）
 

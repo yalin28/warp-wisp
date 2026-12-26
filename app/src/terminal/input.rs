@@ -1677,12 +1677,12 @@ pub struct Input {
 
     is_processing_attached_images: bool,
 
-    universal_developer_input_button_bar: ViewHandle<UniversalDeveloperInputButtonBar>,
+    universal_developer_input_button_bar: Option<ViewHandle<UniversalDeveloperInputButtonBar>>,
 
-    terminal_input_message_bar: ViewHandle<TerminalInputMessageBar>,
+    terminal_input_message_bar: Option<ViewHandle<TerminalInputMessageBar>>,
 
     agent_input_footer: Option<ViewHandle<AgentInputFooter>>,
-    prompt_suggestions_view: ViewHandle<PromptSuggestionsView>,
+    prompt_suggestions_view: Option<ViewHandle<PromptSuggestionsView>>,
     handoff_compose_state: ModelHandle<HandoffComposeState>,
 
     inline_slash_commands_view: ViewHandle<InlineSlashCommandView>,
@@ -2714,23 +2714,27 @@ impl Input {
         let input_render_state_model_handle: ModelHandle<InputRenderStateModel> =
             ctx.add_model(|_| InputRenderStateModel::new(false, size_info));
 
-        let universal_developer_input_button_bar = ctx.add_typed_action_view(|ctx| {
-            UniversalDeveloperInputButtonBar::new(
-                menu_positioning_provider.clone(),
-                terminal_view_id,
-                ai_input_model.clone(),
-                cli_subagent_controller.clone(),
-                ambient_agent_view_model.clone(),
-                model.clone(),
-                ctx,
-            )
+        let universal_developer_input_button_bar = (!crate::warp_lite::is_active()).then(|| {
+            let universal_developer_input_button_bar = ctx.add_typed_action_view(|ctx| {
+                UniversalDeveloperInputButtonBar::new(
+                    menu_positioning_provider.clone(),
+                    terminal_view_id,
+                    ai_input_model.clone(),
+                    cli_subagent_controller.clone(),
+                    ambient_agent_view_model.clone(),
+                    model.clone(),
+                    ctx,
+                )
+            });
+            ctx.subscribe_to_view(
+                &universal_developer_input_button_bar,
+                |me, _, event, ctx| {
+                    me.handle_universal_developer_input_button_bar_event(event, ctx);
+                },
+            );
+            universal_developer_input_button_bar
         });
-        ctx.subscribe_to_view(
-            &universal_developer_input_button_bar,
-            |me, _, event, ctx| {
-                me.handle_universal_developer_input_button_bar_event(event, ctx);
-            },
-        );
+
         let agent_input_footer = (!crate::warp_lite::is_active()).then(|| {
             let agent_input_footer = ctx.add_typed_action_view(|ctx| {
                 AgentInputFooter::new(
@@ -3179,16 +3183,18 @@ impl Input {
             None
         };
 
-        let terminal_input_message_bar = ctx.add_view(|ctx| {
-            TerminalInputMessageBar::new(
-                model.clone(),
-                ai_input_model.clone(),
-                buffer_model.clone(),
-                ai_context_model.clone(),
-                suggestions_mode_model.clone(),
-                inline_history_model,
-                ctx,
-            )
+        let terminal_input_message_bar = (!crate::warp_lite::is_active()).then(|| {
+            ctx.add_view(|ctx| {
+                TerminalInputMessageBar::new(
+                    model.clone(),
+                    ai_input_model.clone(),
+                    buffer_model.clone(),
+                    ai_context_model.clone(),
+                    suggestions_mode_model.clone(),
+                    inline_history_model,
+                    ctx,
+                )
+            })
         });
 
         let agent_shortcut_view_model = ctx.add_model(|ctx| {
@@ -3531,11 +3537,15 @@ impl Input {
             },
         );
 
-        let prompt_suggestions_view = ctx
-            .add_typed_action_view(|ctx| PromptSuggestionsView::new(ai_input_model.clone(), ctx));
-        #[cfg(any(test, feature = "server_transport"))]
-        ctx.subscribe_to_view(&prompt_suggestions_view, move |me, _, event, ctx| {
-            me.handle_prompt_suggestions_event(event, ctx);
+        let prompt_suggestions_view = (!crate::warp_lite::is_active()).then(|| {
+            let prompt_suggestions_view = ctx.add_typed_action_view(|ctx| {
+                PromptSuggestionsView::new(ai_input_model.clone(), ctx)
+            });
+            #[cfg(any(test, feature = "server_transport"))]
+            ctx.subscribe_to_view(&prompt_suggestions_view, move |me, _, event, ctx| {
+                me.handle_prompt_suggestions_event(event, ctx);
+            });
+            prompt_suggestions_view
         });
 
         let slash_command_team_context_resolver =
@@ -4676,6 +4686,9 @@ impl Input {
 
     /// Update the at button's disabled state based on whether AI context menu should render
     pub fn check_and_update_ai_context_menu_disabled_state(&mut self, ctx: &mut ViewContext<Self>) {
+        let Some(button_bar) = &self.universal_developer_input_button_bar else {
+            return;
+        };
         let disable_reason = AtContextMenuDisabledReason::get_disable_reason(
             self.active_block_metadata.as_ref(),
             self.sessions.as_ref(ctx),
@@ -4683,19 +4696,20 @@ impl Input {
             ctx,
         );
 
-        self.universal_developer_input_button_bar
-            .update(ctx, |button_bar, ctx| {
-                button_bar.set_at_button_disabled(disable_reason, ctx);
-            });
+        button_bar.update(ctx, |button_bar, ctx| {
+            button_bar.set_at_button_disabled(disable_reason, ctx);
+        });
     }
 
     fn check_slash_menu_disabled_state(&mut self, ctx: &mut ViewContext<Self>) {
+        let Some(button_bar) = &self.universal_developer_input_button_bar else {
+            return;
+        };
         let should_disable =
             !self.editor().as_ref(ctx).is_empty(ctx) || self.is_locked_in_shell_mode(ctx);
-        self.universal_developer_input_button_bar
-            .update(ctx, |button_bar, ctx| {
-                button_bar.set_slash_button_disabled(should_disable, ctx);
-            });
+        button_bar.update(ctx, |button_bar, ctx| {
+            button_bar.set_slash_button_disabled(should_disable, ctx);
+        });
     }
 
     fn handle_ai_context_menu_search(&mut self, is_navigation: bool, ctx: &mut ViewContext<Self>) {
@@ -6101,8 +6115,8 @@ impl Input {
             .store(banner_state.is_some(), Ordering::Relaxed);
         self.prompt_suggestions_banner_state = banner_state.clone();
 
-        if let Some(banner_state) = banner_state {
-            self.prompt_suggestions_view.update(ctx, |view, ctx| {
+        if let (Some(view), Some(banner_state)) = (&self.prompt_suggestions_view, banner_state) {
+            view.update(ctx, |view, ctx| {
                 view.set_banner_state(banner_state);
                 ctx.notify();
             });
@@ -6352,11 +6366,12 @@ impl Input {
             me.set_zero_state_hint_text(ctx);
 
             // Update the universal developer input button bar blurred state when focus changes
-            if me.should_show_universal_developer_input(ctx) {
-                me.universal_developer_input_button_bar
-                    .update(ctx, |button_bar, ctx| {
-                        button_bar.set_is_in_active_terminal(is_focused, ctx);
-                    });
+            if let Some(button_bar) = &me.universal_developer_input_button_bar
+                && me.should_show_universal_developer_input(ctx)
+            {
+                button_bar.update(ctx, |button_bar, ctx| {
+                    button_bar.set_is_in_active_terminal(is_focused, ctx);
+                });
             }
         });
     }
@@ -14489,10 +14504,11 @@ impl Input {
             }
 
             // Update the segmented control disabled state based on the new state.
-            self.universal_developer_input_button_bar
-                .update(ctx, |button_bar, ctx| {
+            if let Some(button_bar) = &self.universal_developer_input_button_bar {
+                button_bar.update(ctx, |button_bar, ctx| {
                     button_bar.update_segmented_control_disabled_state(ctx);
                 });
+            }
 
             // Generate autosuggestion if the input is not empty (user had type-ahead).
             self.maybe_generate_autosuggestion(ctx);
@@ -14942,7 +14958,8 @@ impl Input {
                 return None;
             }
 
-            let prompt_suggestions_banner = ChildView::new(&self.prompt_suggestions_view).finish();
+            let prompt_suggestions_banner =
+                ChildView::new(self.prompt_suggestions_view.as_ref()?).finish();
 
             Some(self.apply_input_banner_padding(
                 prompt_suggestions_banner,
@@ -15242,8 +15259,8 @@ impl Input {
     /// Returns a reference to the universal developer input button bar, if it exists
     pub fn universal_developer_input_button_bar(
         &self,
-    ) -> &ViewHandle<UniversalDeveloperInputButtonBar> {
-        &self.universal_developer_input_button_bar
+    ) -> Option<&ViewHandle<UniversalDeveloperInputButtonBar>> {
+        self.universal_developer_input_button_bar.as_ref()
     }
 
     pub fn should_show_universal_developer_input(&self, app: &AppContext) -> bool {
@@ -15392,10 +15409,11 @@ impl TypedActionView for Input {
                 self.clear_and_reset_ai_context_menu_query(ctx);
             }
             InputAction::SetUDIHovered(is_hovered) => {
-                self.universal_developer_input_button_bar
-                    .update(ctx, |button_bar, ctx| {
+                if let Some(button_bar) = &self.universal_developer_input_button_bar {
+                    button_bar.update(ctx, |button_bar, ctx| {
                         button_bar.set_udi_hovered(*is_hovered, ctx);
                     });
+                }
             }
             InputAction::UpdateCompletionsMenuWidth(width) => {
                 InputSettings::handle(ctx).update(ctx, |settings, ctx| {
@@ -15555,11 +15573,13 @@ impl View for Input {
             ctx.set.insert("WorkflowInfoBox");
         }
 
-        let is_profile_model_selector_open = self.should_show_universal_developer_input(app)
-            && self
-                .universal_developer_input_button_bar
-                .as_ref(app)
-                .is_profile_model_selector_open(app);
+        let is_profile_model_selector_open = self
+            .universal_developer_input_button_bar
+            .as_ref()
+            .is_some_and(|bar| {
+                self.should_show_universal_developer_input(app)
+                    && bar.as_ref(app).is_profile_model_selector_open(app)
+            });
         let is_agent_footer_model_selector_open = self
             .agent_input_footer
             .as_ref()

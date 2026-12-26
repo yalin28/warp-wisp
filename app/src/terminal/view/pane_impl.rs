@@ -501,6 +501,21 @@ impl TerminalView {
         }
     }
 
+    pub(super) fn lite_header_label(&self, ctx: &AppContext) -> String {
+        if let Some(program) = &self.running_program {
+            return program.clone();
+        }
+        if let Some(shell) = self.active_session_shell_type(ctx) {
+            return shell.name().to_owned();
+        }
+
+        let model = self.model.lock();
+        match model.shell_launch_state().display_name() {
+            "" => "Terminal".to_owned(),
+            name => name.to_owned(),
+        }
+    }
+
     fn render_lite_header(
         &self,
         header_ctx: &view::HeaderRenderContext,
@@ -508,11 +523,7 @@ impl TerminalView {
     ) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
-        let shell = self
-            .active_session_shell_type(app)
-            .map_or("Terminal", |shell| shell.name());
         let pane = self.split_pane_state(app);
-        let label = self.running_program.as_deref().unwrap_or(shell);
         let directory = pane
             .is_in_split_pane()
             .then(|| self.display_working_directory(app))
@@ -531,7 +542,7 @@ impl TerminalView {
             .with_child(
                 ConstrainedBox::new(
                     Text::new_inline(
-                        label.to_owned(),
+                        self.lite_header_label(app),
                         appearance.ui_font_family(),
                         appearance.ui_font_size(),
                     )

@@ -441,6 +441,23 @@ miniz_oxide.opt-level = 3
 inherits = "release"
 lto = "thin"
 
+[profile.release-lite]
+inherits = "release-lto"
+opt-level = "z"
+
+# Keep the terminal parser, editor and frame loop optimized for throughput.
+[profile.release-lite.package.warp_terminal]
+opt-level = 3
+
+[profile.release-lite.package.warp_editor]
+opt-level = 3
+
+[profile.release-lite.package.warpui_core]
+opt-level = 3
+
+[profile.release-lite.package.warpui]
+opt-level = 3
+
 # A shorthand profile for `release-lto`.
 # Windows enforces that any path is a maximum of 255 characters and
 # the length of this profile is sufficiently long that it can cause

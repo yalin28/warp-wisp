@@ -48,6 +48,11 @@ fn main() -> Result<()> {
             .compile("warp_objc");
 
         if env::var_os("CARGO_FEATURE_WARP_LITE").is_some() {
+            if env::var_os("CARGO_FEATURE_RELEASE_BUNDLE").is_some() {
+                // The GUI has no Rust plugin ABI. Keep Rust v0 symbols in the dSYM without
+                // shipping their mangled names in Mach-O's dynamic exports.
+                println!("cargo:rustc-link-arg-bin=warp-oss=-Wl,-unexported_symbol,__R*");
+            }
             println!("cargo:rerun-if-changed=src/platform/mac/objc/lite_check.m");
             cc::Build::new()
                 .file("src/platform/mac/objc/lite_check.m")

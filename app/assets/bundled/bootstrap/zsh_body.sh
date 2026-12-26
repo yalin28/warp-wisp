@@ -16,33 +16,33 @@ if [[ -z $WARP_BOOTSTRAPPED ]]; then
 
   # Byte sequence used to signal the start of a DCS. ([0x1b, 0x50, 0x24] which
   # maps to <ESC>, P, $ in ASCII.)
-  DCS_START="$(printf '\eP$')"
+  DCS_START=$'\eP$'
 
   # Appended to $DCS_START to signal that the following message is JSON-encoded.
   DCS_JSON_MARKER="d"
 
   # Byte sequence used to signal the end of a DCS (7-bit ST: ESC \).
-  DCS_END="$(printf '\x1b\x5c')"
+  DCS_END=$'\x1b\x5c'
 
   # OSC used to mark the start of in-band command output.
   #
   # Printable characters received this OSC and OSC_END_GENERATOR_OUTPUT are parsed and handled as
   # output for an in-band command.
-  OSC_START_GENERATOR_OUTPUT="$(printf '\e]9277;A\a')"
+  OSC_START_GENERATOR_OUTPUT=$'\e]9277;A\a'
 
   # OSC used to mark the end of in-band command output.
   #
   # Printable characters received between OSC_START_GENERATOR_OUTPUT and this are parsed and
   # handled as output for an in-band command.
-  OSC_END_GENERATOR_OUTPUT="$(printf '\e]9277;B\a')"
+  OSC_END_GENERATOR_OUTPUT=$'\e]9277;B\a'
 
-  OSC_START="$(printf '\e]9278;')"
+  OSC_START=$'\e]9278;'
 
-  OSC_END="$(printf '\a')"
+  OSC_END=$'\a'
 
   OSC_PARAM_SEPARATOR=";"
 
-  OSC_RESET_GRID="$(printf '\e]9279\a')"
+  OSC_RESET_GRID=$'\e]9279\a'
 
   # Attempt to cd to the desired initial working directory, swallowing any
   # errors.  If this fails, the user will end up in their home directory.
@@ -82,7 +82,21 @@ if [[ -z $WARP_BOOTSTRAPPED ]]; then
       # Note that because the JSON string may contain characters that we don't control (including
       # unicode), we encode it as hexadecimal string to avoid prematurely calling unhook if
       # one of the bytes in JSON is 9c (ST) or other (CAN, SUB, ESC).
-      local msg=$(warp_hex_encode_string "$1")
+      local msg=""
+      if [[ ${_WARP_USE_BUILTIN_HEX:-} == 1 ]]; then
+        emulate -L zsh
+        local LC_ALL=C quote="'"
+        # Quoted printf arguments give the numeric value of each byte. Avoid building
+        # an argument per byte for large payloads such as the full set of aliases.
+        if (( ${#1} > 0 && ${#1} <= 4096 )); then
+          local -a bytes
+          bytes=("${(@s::)1}")
+          builtin printf -v msg '%02x' "${(@)bytes/#/$quote}" || msg=""
+        fi
+      fi
+      if [[ -z $msg ]]; then
+        msg=$(warp_hex_encode_string "$1")
+      fi
       # We send the InitShell hook via OSCs when on WSL and via DCSs otherwise.
       if [ "$WARP_USING_WINDOWS_CON_PTY" = true ]; then
         printf $OSC_START$DCS_JSON_MARKER$OSC_PARAM_SEPARATOR$msg$OSC_END

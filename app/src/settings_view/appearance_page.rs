@@ -2111,7 +2111,6 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
 
     fn update_font_dropdown(&mut self, ctx: &mut ViewContext<Self>) {
         let monospace_font_family = Appearance::as_ref(ctx).monospace_font_family();
-        let ai_font_family = Appearance::as_ref(ctx).ai_font_family();
 
         self.font_family_dropdown.update(ctx, |dropdown, ctx| {
             // Get the family name of the current monospace font.
@@ -2181,6 +2180,12 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             }
         });
 
+        if crate::warp_lite::is_active() {
+            ctx.notify();
+            return;
+        }
+
+        let ai_font_family = Appearance::as_ref(ctx).ai_font_family();
         self.ai_font_family_dropdown.update(ctx, |dropdown, ctx| {
             // Get the family name of the current agent mode font.
             // We check the font_cache for the current agent mode family.
