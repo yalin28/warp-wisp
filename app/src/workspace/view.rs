@@ -16691,10 +16691,15 @@ impl Workspace {
             icon_color,
         );
         if crate::warp_lite::is_active() {
-            button = button.with_style(
-                UiComponentStyles::default()
-                    .set_border_radius(CornerRadius::with_all(Radius::Percentage(50.))),
-            );
+            let mut style = UiComponentStyles::default()
+                .set_border_radius(CornerRadius::with_all(Radius::Percentage(50.)));
+            if matches!(icon_type, icons::Icon::Command | icons::Icon::Gear) {
+                style = style
+                    .set_width(30.)
+                    .set_height(30.)
+                    .set_padding(Coords::uniform(7.));
+            }
+            button = button.with_style(style);
         }
         if disable {
             // A disabled Hoverable ignores cursor updates. Keep hover and omit the click action.

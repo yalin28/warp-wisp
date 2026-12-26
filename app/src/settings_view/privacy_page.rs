@@ -36,7 +36,7 @@ use super::settings_file_footer::render_open_settings_file_button;
 use super::settings_page::{
     Category, HEADER_PADDING, LocalOnlyIconState, MatchData, PageTitle, PageType, SettingsPageMeta,
     SettingsPageViewHandle, SettingsWidget, TOGGLE_BUTTON_RIGHT_PADDING, ToggleState,
-    render_body_item, render_sub_header, render_sub_header_with_description,
+    render_body_item, render_sub_header,
 };
 use super::{SettingsAction, SettingsSection, ToggleSettingActionPair, flags};
 use crate::appearance::Appearance;
@@ -1260,10 +1260,14 @@ impl SettingsWidget for LocalHistoryWidget {
         appearance: &Appearance,
         _app: &AppContext,
     ) -> Box<dyn Element> {
-        render_sub_header_with_description(
+        render_body_item::<PrivacyPageAction>(
+            "Local command history".into(),
+            None,
+            LocalOnlyIconState::Hidden,
+            ToggleState::Enabled,
             appearance,
-            "Local command history",
-            "History search includes commands stored on this device and in your shell history. Hiding secrets in terminal output does not erase existing history.",
+            Empty::new().finish(),
+            Some("History search includes commands stored on this device and in your shell history. Hiding secrets in terminal output does not erase existing history.".into()),
         )
     }
 }
@@ -1294,8 +1298,32 @@ impl SettingsWidget for SecretRedactionWidget {
             app,
         );
 
-        let secret_redaction_title_row = Container::new(
-            Flex::row()
+        let control = if is_enterprise_enabled {
+            self.render_info("Enabled by your organization.".to_string(), appearance)
+        } else {
+            ui_builder
+                .switch(self.switch_state.clone())
+                .check(*safe_mode_settings.safe_mode_enabled.value())
+                .build()
+                .on_click(move |ctx, _, _| {
+                    ctx.dispatch_typed_action(PrivacyPageAction::ToggleSafeMode)
+                })
+                .finish()
+        };
+
+        let mut column = Flex::column();
+        if crate::warp_lite::is_active() {
+            column.add_child(render_body_item::<PrivacyPageAction>(
+                SAFE_MODE_TITLE.into(),
+                None,
+                local_only_icon_state,
+                ToggleState::Enabled,
+                appearance,
+                control,
+                Some("Detect sensitive information in terminal blocks. Add regular expressions to match your own patterns.".into()),
+            ));
+        } else {
+            let title_row = Flex::row()
                 .with_child(
                     Shrinkable::new(
                         1.0,
@@ -1304,39 +1332,20 @@ impl SettingsWidget for SecretRedactionWidget {
                     .finish(),
                 )
                 .with_child(
-                    Container::new({
-                        if is_enterprise_enabled {
-                            self.render_info(
-                                "Enabled by your organization.".to_string(),
-                                appearance,
-                            )
-                        } else {
-                            ui_builder
-                                .switch(self.switch_state.clone())
-                                .check(*safe_mode_settings.safe_mode_enabled.value())
-                                .build()
-                                .on_click(move |ctx, _, _| {
-                                    ctx.dispatch_typed_action(PrivacyPageAction::ToggleSafeMode)
-                                })
-                                .finish()
-                        }
-                    })
-                    .with_padding_right(TOGGLE_BUTTON_RIGHT_PADDING)
-                    .finish(),
+                    Container::new(control)
+                        .with_padding_right(TOGGLE_BUTTON_RIGHT_PADDING)
+                        .finish(),
                 )
                 .with_cross_axis_alignment(CrossAxisAlignment::Start)
-                .finish(),
-        )
-        .with_padding_bottom(HEADER_PADDING)
-        .finish();
-
-        let mut column = Flex::column()
-            .with_child(secret_redaction_title_row)
-            .with_child(
+                .finish();
+            column.add_child(
+                Container::new(title_row)
+                    .with_padding_bottom(HEADER_PADDING)
+                    .finish(),
+            );
+            column.add_child(
                 ui_builder
-                    .paragraph(if crate::warp_lite::is_active() {
-                    crate::localization::text_owned("Detect sensitive information in terminal blocks. Add regular expressions to match your own patterns.")
-                } else { (*SAFE_MODE_DESCRIPTION).to_owned() })
+                    .paragraph((*SAFE_MODE_DESCRIPTION).to_owned())
                     .with_style(UiComponentStyles {
                         font_color: Some(description_text_color),
                         font_size: Some(FONT_SIZE + 1.), // One size up from current 12px to 13px
@@ -1350,6 +1359,7 @@ impl SettingsWidget for SecretRedactionWidget {
                     .build()
                     .finish(),
             );
+        }
 
         if *safe_mode_settings.safe_mode_enabled {
             // Add the secret display mode dropdown
