@@ -798,6 +798,19 @@ impl PaneNode {
         }
     }
 
+    fn extent_on_axis(&self, axis: SplitDirection, measure: &mut impl FnMut(PaneId) -> f32) -> f32 {
+        match self {
+            PaneNode::Leaf(id) => measure(*id),
+            PaneNode::Branch(branch) if branch.axis == axis => branch
+                .nodes
+                .iter()
+                .map(|(_, child)| child.extent_on_axis(axis, measure))
+                .sum(),
+            // All siblings across a perpendicular split share the same extent along the drag axis.
+            PaneNode::Branch(branch) => branch.nodes[0].1.extent_on_axis(axis, measure),
+        }
+    }
+
     pub fn adjust_pane_size(
         &mut self,
         border_id: EntityId,
@@ -1180,13 +1193,17 @@ impl PaneBranch {
             .iter()
             .position(|divider| divider.id == border_id)
         {
-            let pane_size_1 = self.nodes[idx].1.pane_size(ctx);
-            let pane_size_2 = self.nodes[idx + 1].1.pane_size(ctx);
-
-            let total_size = match self.axis {
-                SplitDirection::Horizontal => pane_size_1.x() + pane_size_2.x(),
-                SplitDirection::Vertical => pane_size_1.y() + pane_size_2.y(),
+            let mut measure = |pane: PaneId| {
+                ctx.element_position_by_id(pane.position_id())
+                    .map_or(0., |rect| match self.axis {
+                        SplitDirection::Horizontal => rect.size().x(),
+                        SplitDirection::Vertical => rect.size().y(),
+                    })
             };
+            let total_size = self.nodes[idx].1.extent_on_axis(self.axis, &mut measure)
+                + self.nodes[idx + 1]
+                    .1
+                    .extent_on_axis(self.axis, &mut measure);
             let Some((left, right)) = resized_pane_flex(
                 self.nodes[idx].0.0,
                 self.nodes[idx + 1].0.0,

@@ -26,6 +26,35 @@ fn divider_stops_at_minimum_and_reverses_without_a_dead_zone() {
 }
 
 #[test]
+fn dragging_measures_only_the_required_axis_of_nested_splits() {
+    let [a, b, c, d] = std::array::from_fn(|_| PaneId::dummy_pane_id());
+    let mut panes = PaneData::new(a);
+    panes.split(a, b, Direction::Right);
+    panes.split(a, c, Direction::Down);
+    panes.split(b, d, Direction::Down);
+
+    let mut measured = Vec::new();
+    let width = panes
+        .root
+        .extent_on_axis(SplitDirection::Horizontal, &mut |pane| {
+            measured.push(pane);
+            if pane == a { 320. } else { 640. }
+        });
+    assert_eq!(width, 960.);
+    assert_eq!(measured, vec![a, b]);
+
+    measured.clear();
+    let height = panes
+        .root
+        .extent_on_axis(SplitDirection::Vertical, &mut |pane| {
+            measured.push(pane);
+            240.
+        });
+    assert_eq!(height, 480.);
+    assert_eq!(measured, vec![a, c]);
+}
+
+#[test]
 fn test_split_pane_layout() {
     let panes = [
         PaneId::dummy_pane_id(),
