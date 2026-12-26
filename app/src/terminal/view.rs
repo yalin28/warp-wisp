@@ -4680,6 +4680,7 @@ impl TerminalView {
         });
     }
 
+    #[cfg(any(test, feature = "session_transport"))]
     pub(crate) fn has_queued_command_in_flight(&self, ctx: &AppContext) -> bool {
         if crate::warp_lite::is_active() {
             return false;
@@ -5340,6 +5341,7 @@ impl TerminalView {
 
     /// Drains one queued prompt when the cloud setup phase completes for a promptless handoff run
     /// (a prompt will not be auto-sent by the worker so there's no normal event to initiate a queued prompt sending).
+    #[cfg(any(test, feature = "session_transport"))]
     pub(crate) fn maybe_drain_queue_after_promptless_setup(&mut self, ctx: &mut ViewContext<Self>) {
         let is_promptless_run = self
             .ambient_agent_view_model()
@@ -7418,6 +7420,7 @@ impl TerminalView {
     /// ambient setup command group. Owns both pieces of state so callers
     /// (the shared-session viewer arm, legacy fallbacks) don't have to
     /// orchestrate two unrelated mutations. Idempotent across both.
+    #[cfg(any(test, feature = "session_transport"))]
     pub(crate) fn tear_down_cloud_mode_setup_phase(&mut self, ctx: &mut ViewContext<Self>) {
         self.model
             .lock()

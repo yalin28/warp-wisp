@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use warp_core::channel::IapConfig;
 use warpui_core::r#async::{BoxFuture, FutureExt as _, Timer};
 use warpui_core::{AppContext, Entity, ModelContext, SingletonEntity};
+#[cfg(feature = "websocket")]
 #[cfg(not(target_family = "wasm"))]
 use websocket::connect_error_http_response;
 
@@ -480,6 +481,7 @@ impl IapManager {
     /// Inspects a websocket *handshake* connect error for an IAP challenge.
     /// If detected, triggers a refresh so the caller's retry loop can pick up
     /// a fresh token on the next attempt.
+    #[cfg(feature = "websocket")]
     #[cfg(not(target_family = "wasm"))]
     pub fn check_ws_connect_error(&mut self, err: &anyhow::Error, ctx: &mut ModelContext<Self>) {
         if ws_connect_is_iap_challenge(err) {
@@ -488,10 +490,12 @@ impl IapManager {
         }
     }
 
+    #[cfg(feature = "websocket")]
     #[cfg(target_family = "wasm")]
     pub fn check_ws_connect_error(&mut self, _err: &anyhow::Error, _ctx: &mut ModelContext<Self>) {}
 }
 
+#[cfg(feature = "websocket")]
 #[cfg(not(target_family = "wasm"))]
 pub fn ws_connect_is_iap_challenge(err: &anyhow::Error) -> bool {
     connect_error_http_response(err).is_some_and(|response| {

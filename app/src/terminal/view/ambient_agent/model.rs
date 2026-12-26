@@ -326,6 +326,7 @@ impl AmbientAgentViewModel {
     /// `CloudModeSetupPhaseEnded` shared-session marker. Idempotent: the inner
     /// `finish_setup_command_group` no-ops when the group is not running, and
     /// `set_setup_command_group_visibility(false)` no-ops when already collapsed.
+    #[cfg(any(test, feature = "session_transport"))]
     pub(crate) fn tear_down_active_setup_command_group(&mut self, ctx: &mut ModelContext<Self>) {
         let group_id = self.setup_commands_state.current_group_id();
         self.finish_setup_command_group(group_id, ctx);

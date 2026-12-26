@@ -19,7 +19,7 @@ use warpui::{
     WeakViewHandle, WindowId,
 };
 
-use super::event_loop::SharedSessionInitialLoadMode;
+use super::SharedSessionInitialLoadMode;
 use super::network::{
     FailedToJoinReason, Network, NetworkEvent, agent_prompt_failure_reason_string,
     command_execution_failure_reason_string, control_action_failure_reason_string,
@@ -1650,6 +1650,7 @@ impl TerminalManager {
                 }
             }
             TerminalViewEvent::RejoinCurrentSession => {
+                #[cfg(any(test, feature = "session_transport"))]
                 Self::update_current_network(&current_network, ctx, |network, ctx| {
                     network.reauthenticate_viewer(ctx);
                 });

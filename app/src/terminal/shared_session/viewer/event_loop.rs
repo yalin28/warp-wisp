@@ -8,6 +8,7 @@ use session_sharing_protocol::common::{
 };
 use warpui::{Entity, ModelContext, SingletonEntity, WeakViewHandle};
 
+use super::SharedSessionInitialLoadMode;
 use crate::ai::agent::AIAgentActionId;
 use crate::ai::blocklist::block::cli_controller::LongRunningCommandControlState;
 use crate::ai::blocklist::history_model::BlocklistAIHistoryModel;
@@ -25,16 +26,6 @@ use crate::terminal::{TerminalModel, TerminalView};
 /// this is an indication that we're too far ahead and
 /// could indicate an issue.
 const TOO_MANY_BUFFERED_EVENTS: usize = 50;
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SharedSessionInitialLoadMode {
-    /// Replace the viewer's placeholder block list with the scrollback snapshot from the session
-    /// being joined.
-    ReplaceFromSessionScrollback,
-    /// Add only the new blocks from a follow-up session while preserving the existing shared
-    /// ambient-agent transcript.
-    AppendFollowupScrollback,
-}
 
 /// The event loop is used to process a stream of events
 /// originating from the sender.

@@ -2,54 +2,58 @@
 //! connect to and communicate with the shared session.
 //! Adheres to the [`session-sharing-protocol`].
 
-use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::bail;
 use async_channel::Receiver;
 use futures_util::stream::AbortHandle;
-use futures_util::{SinkExt, StreamExt};
 use instant::Instant;
 use parking_lot::FairMutex;
 use session_sharing_protocol::common::{
     ActivePrompt, ActivePromptUpdate, AddGuestsResponse, AgentAttachment, AgentPromptFailureReason,
     AgentPromptRequest, AgentPromptRequestId, CommandExecutionFailureReason, ControlAction,
-    ControlActionFailureReason, FeatureSupport, InputOperationId, InputOperationSeqNo, InputUpdate,
+    ControlActionFailureReason, InputOperationId, InputOperationSeqNo, InputUpdate,
     LinkAccessLevelUpdateResponse, ParticipantId, ParticipantList, ParticipantPresenceUpdate,
     RemoveGuestResponse, Role, RoleRequestId, RoleRequestResponse, Selection, SelectionUpdate,
     ServerConversationToken, SessionId, TeamAccessLevelUpdateResponse, TeamAclData,
-    TelemetryContext, UniversalDeveloperInputContext, UniversalDeveloperInputContextUpdate,
-    UpdatePendingUserRoleResponse, UserID, WindowSize, WriteToPtyFailureReason,
-    WriteToPtyRequestId, WriteToPtySeqNo,
+    UniversalDeveloperInputContext, UniversalDeveloperInputContextUpdate,
+    UpdatePendingUserRoleResponse, WindowSize, WriteToPtyFailureReason, WriteToPtyRequestId,
+    WriteToPtySeqNo,
 };
 use session_sharing_protocol::viewer::{
-    DownstreamMessage, InitPayload, RoleUpdatedReason, SessionEndedReason, UpstreamMessage,
-    ViewerRemovedReason,
+    RoleUpdatedReason, SessionEndedReason, UpstreamMessage, ViewerRemovedReason,
 };
-use warp_core::features::FeatureFlag;
-use warp_errors::report_error;
-use warp_server_client::iap::IapManager;
 use warpui::r#async::{SpawnedFutureHandle, Timer};
-use warpui::{
-    Entity, ModelContext, ModelHandle, RequestState, RetryOption, SingletonEntity, WeakViewHandle,
+use warpui::{Entity, ModelContext, WeakViewHandle};
+#[cfg(any(test, feature = "session_transport"))]
+use {
+    crate::auth::AuthStateProvider,
+    crate::auth::auth_state::AuthState,
+    crate::server::server_api::ServerApiProvider,
+    crate::server::server_api::auth::AuthClient,
+    crate::server::telemetry::telemetry_context,
+    crate::terminal::shared_session::connect_endpoint,
+    crate::terminal::shared_session::viewer::event_loop::EventLoop,
+    anyhow::bail,
+    futures_util::{SinkExt, StreamExt},
+    session_sharing_protocol::common::{FeatureSupport, TelemetryContext, UserID},
+    session_sharing_protocol::viewer::{DownstreamMessage, InitPayload},
+    std::pin::pin,
+    warp_core::features::FeatureFlag,
+    warp_errors::report_error,
+    warp_server_client::iap::IapManager,
+    warpui::{ModelHandle, RequestState, RetryOption, SingletonEntity},
+    websocket::{Message, Sink, Stream, WebsocketMessage as _},
 };
-use websocket::{Message, Sink, Stream, WebsocketMessage as _};
 
-use crate::auth::auth_state::AuthState;
-use crate::auth::{AuthStateProvider, UserUid};
+use super::SharedSessionInitialLoadMode;
+use crate::auth::UserUid;
 use crate::editor::{CrdtOperation, ReplicaId};
-use crate::server::server_api::ServerApiProvider;
-use crate::server::server_api::auth::AuthClient;
-use crate::server::telemetry::telemetry_context;
 use crate::terminal::event_listener::ChannelEventListener;
 use crate::terminal::model::block::BlockId;
 use crate::terminal::shared_session::shared_handlers::RemoteUpdateGuard;
-use crate::terminal::shared_session::viewer::event_loop::{
-    EventLoop, SharedSessionInitialLoadMode,
-};
 use crate::terminal::shared_session::{
-    EventNumber, SELECTION_THROTTLE_PERIOD, SharedSessionSource, connect_endpoint,
+    EventNumber, SELECTION_THROTTLE_PERIOD, SharedSessionSource,
 };
 use crate::terminal::{TerminalModel, TerminalView};
 use crate::throttle::throttle;
@@ -63,6 +67,7 @@ const PTY_WRITES_BATCH_THRESHOLD: Duration = if cfg!(test) {
 /// Exponential backoff when retrying reconnection. This configuration has us retry for ~128 seconds before giving up,
 /// where the last interval between retries is 26s.
 /// The viewer can always close the window and rejoin using the same link, so we don't need to be super generous with the retries allowed.
+#[cfg(any(test, feature = "session_transport"))]
 const RECONNECT_RETRY_STRATEGY: RetryOption = RetryOption::exponential(
     Duration::from_millis(1000), /* interval */
     1.2,                         /* exponential factor */
@@ -71,6 +76,7 @@ const RECONNECT_RETRY_STRATEGY: RetryOption = RetryOption::exponential(
 .with_jitter(0.2);
 
 #[derive(Debug)]
+#[cfg_attr(not(any(test, feature = "session_transport")), allow(dead_code))]
 enum Stage {
     BeforeJoined,
     JoinedSuccessfully,
@@ -107,9 +113,11 @@ struct CachedLatestState {
 
 /// The network interface to allow communication to and from the
 /// cloud-backed shared session.
+#[cfg_attr(not(any(test, feature = "session_transport")), allow(dead_code))]
 pub struct Network {
     session_id: SessionId,
     /// [`None`] until the viewer receives the successful join ack.
+    #[cfg(any(test, feature = "session_transport"))]
     event_loop: Option<ModelHandle<EventLoop>>,
 
     terminal_view: WeakViewHandle<TerminalView>,
@@ -166,6 +174,7 @@ impl Network {
         let selection_throttled_rx = throttle(SELECTION_THROTTLE_PERIOD, selection_rx);
         let model = Network {
             session_id,
+            #[cfg(any(test, feature = "session_transport"))]
             event_loop: None,
             ws_proxy_tx,
             #[cfg(test)]
@@ -192,7 +201,15 @@ impl Network {
         };
 
         model.start_write_to_pty_events_listener(write_to_pty_events_rx, ctx);
+        #[cfg(any(test, feature = "session_transport"))]
         model.start_websocket(session_id, ws_proxy_rx, ctx);
+        #[cfg(not(any(test, feature = "session_transport")))]
+        {
+            drop(ws_proxy_rx);
+            ctx.emit(NetworkEvent::FailedToJoin {
+                reason: FailedToJoinReason::FailedToConnectToServer,
+            });
+        }
         ctx.spawn_stream_local(
             selection_throttled_rx,
             |network, selection, _ctx| {
@@ -277,7 +294,10 @@ impl Network {
         );
         model
     }
+}
 
+#[cfg(any(test, feature = "session_transport"))]
+impl Network {
     async fn get_user_id(
         auth_client: Arc<dyn AuthClient>,
         auth_state: &AuthState,
@@ -769,7 +789,9 @@ impl Network {
             DownstreamMessage::Pong { .. } => {}
         }
     }
+}
 
+impl Network {
     /// Start a process to listen for and batch pty write events.
     fn start_write_to_pty_events_listener(
         &self,
@@ -1005,6 +1027,7 @@ impl Network {
     }
 
     /// Sends all input updates buffered during disconnection to the server, then clears the buffer.
+    #[cfg(any(test, feature = "session_transport"))]
     fn flush_pending_input_updates_to_server(&mut self) {
         for update in self.pending_input_updates.drain(..) {
             if let Err(e) = self
@@ -1021,6 +1044,7 @@ impl Network {
 
     /// Send everything in `self.cached_latest_state` to the server.
     /// This is needed when we reconnect to the server, since all values were dropped before we were connected.
+    #[cfg(any(test, feature = "session_transport"))]
     fn send_latest_state_to_server(&mut self) {
         self.send_presence_selection(self.cached_latest_state.selection.clone())
     }
@@ -1181,6 +1205,7 @@ pub fn control_action_failure_reason_string(reason: &ControlActionFailureReason)
     }
 }
 
+#[cfg_attr(not(any(test, feature = "session_transport")), allow(dead_code))]
 pub enum NetworkEvent {
     JoinedSuccessfully {
         active_prompt: ActivePrompt,

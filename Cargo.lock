@@ -15193,7 +15193,6 @@ dependencies = [
  "warp_util",
  "warpui_core",
  "warpui_extras",
- "websocket",
 ]
 
 [[package]]

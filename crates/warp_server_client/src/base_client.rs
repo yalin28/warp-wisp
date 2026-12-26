@@ -416,6 +416,7 @@ impl BaseClient {
     }
 
     /// Inspects a WebSocket handshake error for an IAP challenge and notifies the application.
+    #[cfg(feature = "websocket")]
     #[cfg(not(target_family = "wasm"))]
     pub fn report_ws_iap_challenge(&self, error: &anyhow::Error) {
         if self.iap_token_provider.is_none() || !crate::iap::ws_connect_is_iap_challenge(error) {
@@ -427,6 +428,7 @@ impl BaseClient {
         }
     }
 
+    #[cfg(feature = "websocket")]
     #[cfg(target_family = "wasm")]
     pub fn report_ws_iap_challenge(&self, _error: &anyhow::Error) {}
 

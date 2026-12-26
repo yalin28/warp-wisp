@@ -2,60 +2,80 @@
 //!
 //! Currently there is no way to share a session from wasm.
 #![cfg_attr(
-    any(test, feature = "integration_tests", target_family = "wasm"),
+    any(
+        test,
+        feature = "integration_tests",
+        target_family = "wasm",
+        not(feature = "session_transport")
+    ),
     allow(dead_code)
 )]
 
 use std::collections::HashMap;
-use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_channel::Receiver;
 use byte_unit::{Byte, UnitType};
 use futures_util::stream::AbortHandle;
-use futures_util::{SinkExt, StreamExt};
 use instant::Instant;
 use parking_lot::FairMutex;
 use session_sharing_protocol::common::{
     ActivePrompt, ActivePromptUpdate, AgentPromptFailureReason, AgentPromptRequest,
     AgentPromptRequestId, CommandExecutionFailureReason, CommandExecutionRequestId, ControlAction,
-    ControlActionFailureReason, ControlActionRequestId, FeatureSupport, InputOperationId,
-    InputOperationSeqNo, InputUpdate, OrderedTerminalEvent, OrderedTerminalEventType,
-    ParticipantId, ParticipantList, ParticipantPresenceUpdate, Role, RoleRequestId,
-    RoleRequestResponse, Scrollback, Selection, SelectionUpdate, SessionId,
-    UniversalDeveloperInputContext, UniversalDeveloperInputContextUpdate, UserID, WindowSize,
-    WriteToPtyFailureReason, WriteToPtyRequestId,
+    ControlActionFailureReason, ControlActionRequestId, InputOperationId, InputOperationSeqNo,
+    InputUpdate, OrderedTerminalEvent, OrderedTerminalEventType, ParticipantId, ParticipantList,
+    ParticipantPresenceUpdate, Role, RoleRequestId, RoleRequestResponse, Scrollback, Selection,
+    SelectionUpdate, SessionId, UniversalDeveloperInputContext,
+    UniversalDeveloperInputContextUpdate, WindowSize, WriteToPtyFailureReason, WriteToPtyRequestId,
 };
-#[cfg(not(any(test, feature = "integration_tests")))]
+#[cfg(all(
+    feature = "session_transport",
+    not(any(test, feature = "integration_tests"))
+))]
 use session_sharing_protocol::common::{SelectedAgentModel, TelemetryContext};
-#[cfg(not(any(test, feature = "integration_tests")))]
+#[cfg(all(
+    feature = "session_transport",
+    not(any(test, feature = "integration_tests"))
+))]
 use session_sharing_protocol::sharer::InitPayload;
 use session_sharing_protocol::sharer::{
-    AddGuestsResponse, DownstreamMessage, FailedToAddGuestsReason, FailedToInitializeSessionReason,
-    Lifetime, LinkAccessLevelUpdateResponse, ReconnectPayload, ReconnectToken, RemoveGuestResponse,
-    RoleUpdateReason, SessionEndedReason, SessionRetentionReason, SessionSourceType,
-    SessionTerminatedReason, TeamAccessLevelUpdateResponse, UpdatePendingUserRoleResponse,
-    UpstreamMessage,
+    AddGuestsResponse, FailedToAddGuestsReason, FailedToInitializeSessionReason, Lifetime,
+    LinkAccessLevelUpdateResponse, ReconnectToken, RemoveGuestResponse, RoleUpdateReason,
+    SessionEndedReason, SessionRetentionReason, SessionSourceType, SessionTerminatedReason,
+    TeamAccessLevelUpdateResponse, UpdatePendingUserRoleResponse, UpstreamMessage,
 };
-use warp_core::features::FeatureFlag;
-use warp_errors::report_error;
-use warp_server_client::iap::IapManager;
 use warpui::r#async::Timer;
-use warpui::{Entity, ModelContext, RequestState, RetryOption, SingletonEntity};
-use websocket::{Message, Sink, Stream, WebSocket, WebsocketMessage as _};
+use warpui::{Entity, ModelContext, SingletonEntity};
+#[cfg(any(test, feature = "session_transport"))]
+use {
+    crate::auth::AuthStateProvider,
+    crate::server::server_api::ServerApiProvider,
+    crate::terminal::shared_session::connect_endpoint,
+    futures_util::{SinkExt, StreamExt},
+    session_sharing_protocol::common::{FeatureSupport, UserID},
+    session_sharing_protocol::sharer::{DownstreamMessage, ReconnectPayload},
+    std::pin::pin,
+    warp_core::features::FeatureFlag,
+    warp_errors::report_error,
+    warp_server_client::iap::IapManager,
+    warpui::{RequestState, RetryOption},
+    websocket::{Message, Sink, Stream, WebSocket, WebsocketMessage as _},
+};
 
-use crate::auth::{AuthStateProvider, UserUid};
+use crate::auth::UserUid;
 use crate::editor::{CrdtOperation, ReplicaId};
-use crate::server::server_api::ServerApiProvider;
-#[cfg(not(any(test, feature = "integration_tests")))]
+#[cfg(all(
+    feature = "session_transport",
+    not(any(test, feature = "integration_tests"))
+))]
 use crate::server::telemetry::telemetry_context;
 use crate::terminal::TerminalModel;
 use crate::terminal::model::block::BlockId;
 #[cfg(not(any(test, feature = "integration_tests")))]
 use crate::terminal::shared_session::SharedSessionScrollbackType;
 use crate::terminal::shared_session::{
-    EventNumber, SELECTION_THROTTLE_PERIOD, SharedSessionSource, connect_endpoint,
+    EventNumber, SELECTION_THROTTLE_PERIOD, SharedSessionSource,
 };
 use crate::throttle::throttle;
 
@@ -69,6 +89,7 @@ const PTY_READS_BATCH_THRESHOLD: Duration = Duration::from_millis(50);
 #[cfg(any(test, feature = "integration_tests"))]
 const PTY_READS_BATCH_THRESHOLD: Duration = Duration::from_millis(250);
 #[cfg_attr(any(test, feature = "integration_tests"), allow(dead_code))]
+#[cfg(any(test, feature = "session_transport"))]
 const CREATE_SESSION_ATTEMPT_TIMEOUT: Duration = Duration::from_secs(5);
 #[cfg_attr(any(test, feature = "integration_tests"), allow(dead_code))]
 const AMBIENT_CREATE_SESSION_MAX_ATTEMPTS: usize = 3;
@@ -76,6 +97,7 @@ const AMBIENT_CREATE_SESSION_MAX_ATTEMPTS: usize = 3;
 /// where the last interval between retries is 26s.
 /// We should be somewhat generous with the amount of retries allowed when a sharer wants to recover their session,
 /// since they have the choice of giving up early by closing the window/stopping sharing.
+#[cfg(any(test, feature = "session_transport"))]
 const RECONNECT_RETRY_STRATEGY: RetryOption = RetryOption::exponential(
     Duration::from_millis(1000), /* interval */
     1.2,                         /* exponential factor */
@@ -107,6 +129,7 @@ macro_rules! sharer_warn {
     }};
 }
 
+#[cfg(any(test, feature = "session_transport"))]
 macro_rules! sharer_error {
     ($network:expr_2021, $($arg:tt)+) => {{
         let (session_id, source_task_id) = $network.log_context();
@@ -191,6 +214,7 @@ impl StartupRetryState {
 
 #[derive(Debug)]
 #[cfg_attr(any(test, feature = "integration_tests"), allow(dead_code))]
+#[cfg(any(test, feature = "session_transport"))]
 enum StartupFailure {
     Transport,
     InitializeSend,
@@ -200,6 +224,7 @@ enum StartupFailure {
     ServerRejected(FailedToInitializeSessionReason),
 }
 
+#[cfg(any(test, feature = "session_transport"))]
 impl StartupFailure {
     fn is_retryable(&self) -> bool {
         match self {
@@ -459,7 +484,17 @@ impl Network {
             });
         } else {
             network.start_ordered_terminal_events_listener(ordered_events_rx, ctx);
+            #[cfg(any(test, feature = "session_transport"))]
             network.start_create_session_attempt(ctx);
+            #[cfg(not(feature = "session_transport"))]
+            {
+                network.close_without_reconnection();
+                ctx.emit(NetworkEvent::FailedToCreateSharedSession {
+                    reason: FailedToInitializeSessionReason::internal_server_error_without_details(
+                    ),
+                    cause: None,
+                });
+            }
         }
         ctx.spawn_stream_local(
             selection_throttled_rx,
@@ -761,7 +796,10 @@ impl Network {
         self.cached_latest_state.universal_developer_input_context =
             Some(update.merge_into(current));
     }
+}
 
+#[cfg(any(test, feature = "session_transport"))]
+impl Network {
     #[cfg(not(any(test, feature = "integration_tests")))]
     fn start_create_session_attempt(&mut self, ctx: &mut ModelContext<Self>) {
         if !matches!(self.stage, Stage::BeforeStarted { .. }) {
@@ -1527,7 +1565,9 @@ impl Network {
             DownstreamMessage::Pong { .. } => {}
         }
     }
+}
 
+impl Network {
     fn start_ordered_terminal_events_listener(
         &self,
         events_rx: Receiver<OrderedTerminalEventType>,
@@ -1751,6 +1791,7 @@ impl Network {
 
 const NO_QUOTA_REMAINING_MESSAGE: &str =
     "Session sharing usage exceeded for the day. Please try again later.";
+#[cfg(any(test, feature = "session_transport"))]
 fn session_terminated_reason_diagnostic_label(reason: &SessionTerminatedReason) -> &'static str {
     match reason {
         SessionTerminatedReason::NoUserQuotaRemaining {} => "no_user_quota_remaining",

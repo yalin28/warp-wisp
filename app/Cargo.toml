@@ -230,7 +230,7 @@ warpui_extras = { workspace = true, features = ["default", "user_preferences-tom
 syntax_tree.workspace = true
 languages.workspace = true
 warp_terminal.workspace = true
-websocket.workspace = true
+websocket = { workspace = true, optional = true }
 wgpu = { workspace = true, optional = true }
 aho-corasick = "1.1.3"
 strum.workspace = true
@@ -305,7 +305,7 @@ tokio.workspace = true
 tokio-util.workspace = true
 tracing-opentelemetry = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true, optional = true }
-warp_errors = { workspace = true, features = ["tokio-errors", "websocket-errors"] }
+warp_errors = { workspace = true, features = ["tokio-errors"] }
 
 # AWS SDK (loading credentials for BYO LLM)
 aws-config = { optional = true, version = "1.8.16", features = ["credentials-login"] }
@@ -388,6 +388,7 @@ windows-result = { workspace = true }
 winreg.workspace = true
 
 [dev-dependencies]
+websocket.workspace = true
 warp_managed_secrets.workspace = true
 warp_graphql = { workspace = true, features = ["cloud_sync"] }
 agent_history = { workspace = true, features = ["test-util", "skill_loading"] }
@@ -438,7 +439,7 @@ embed-resource = "3.0"
 [features]
 agent_skills = ["agent_history/skill_loading"]
 agent_edits = ["agent_history/diff_matching"]
-cloud_sync = ["dep:cloud_object_client", "cloud_object_client/updates", "warp_graphql/cloud_sync"]
+cloud_sync = ["session_transport", "dep:cloud_object_client", "cloud_object_client/updates", "warp_graphql/cloud_sync"]
 tui = [
     "codebase_indexing",
     "agent_edits",
@@ -878,7 +879,7 @@ notebook_parameter = []
 oz_changelog_updates = []
 personal_cloud_objects = []
 # Remote-backed tty that connects to a PTY-like interface via a server.
-remote_tty = ["warp_terminal/remote_tty"]
+remote_tty = ["session_transport", "warp_terminal/remote_tty"]
 # Fix for cursor reflow bug during window resize, from Alacritty resizing logic.
 resize_fix = []
 pluggable_notifications = []
@@ -910,8 +911,9 @@ runtime_feature_flags = []
 selectable_prompt = []
 settings_file = []
 sequential_storage = []
-session_sharing = []
-session_sharing_acls = []
+session_sharing = ["session_transport"]
+session_transport = ["dep:websocket", "warp_server_client/websocket", "warp_errors/websocket-errors"]
+session_sharing_acls = ["session_transport"]
 skip_login = ["warp_server_client/skip_login"]
 # This feature should only be enabled when building a self-contained binary with the bundle script.
 standalone = ["warp_assets/standalone", "warp_core/standalone"]
@@ -950,7 +952,7 @@ integration_tests = [
     "warp_server_client/integration_tests",
 ]
 traces = []
-viewing_shared_sessions = []
+viewing_shared_sessions = ["session_transport"]
 workflow_aliases = []
 rect_selection = []
 alacritty_settings_import = []
@@ -1063,6 +1065,7 @@ team_api_keys = []
 named_agents = []
 classic_completions = []
 cloud_mode = [
+    "session_transport",
     "warp_managed_secrets",
     "http_client/trace-link",
     "dep:opentelemetry",
