@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -6,6 +7,8 @@ use warpui::keymap::{BindingId, DescriptionContext};
 use warpui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 
 use crate::localization;
+use crate::pane_group::TOGGLE_MAXIMIZE_PANE_BINDING_NAME;
+use crate::search::QueryFilter;
 use crate::search::action::search_item::MatchedBinding;
 use crate::search::binding_source::BindingSource;
 use crate::search::command_palette::mixer::CommandPaletteItemAction;
@@ -13,6 +16,7 @@ use crate::search::data_source::{DataSourceSearchError, Query, QueryResult};
 use crate::search::mixer::{DataSourceRunErrorWrapper, SyncDataSource};
 use crate::terminal::general_settings::GeneralSettings;
 use crate::util::bindings::CommandBinding;
+use crate::workspace::view::{NEW_TAB_BINDING_NAME, TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME};
 
 /// Data source for [`CommandBinding`]s. Produces a list of in-app actions a user can currently
 /// perform.
@@ -95,6 +99,44 @@ impl CommandBindingDataSource {
         ctx.emit(Event::IndexUpdated);
     }
 
+    fn shortcuts(&self) -> Vec<QueryResult<CommandPaletteItemAction>> {
+        const COMMON_ACTIONS: &[&str] = &[
+            NEW_TAB_BINDING_NAME,
+            TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME,
+            "pane_group:add_right",
+            "pane_group:add_down",
+            TOGGLE_MAXIMIZE_PANE_BINDING_NAME,
+            "workspace:activate_prev_tab",
+            "workspace:activate_next_tab",
+            "workspace:close_active_tab",
+            "terminal:find",
+            "terminal:copy",
+            "terminal:paste",
+            "terminal:clear_blocks",
+            "workspace:show_settings",
+        ];
+        let mut bindings = self
+            .searcher
+            .bindings()
+            .values()
+            .filter(|binding| binding.trigger.is_some() && !is_excluded_binding(binding))
+            .collect::<Vec<_>>();
+        // The mixer displays equal-scored results in reverse source order.
+        bindings.sort_unstable_by_key(|binding| {
+            let rank = COMMON_ACTIONS
+                .iter()
+                .position(|name| *name == binding.name)
+                .unwrap_or(COMMON_ACTIONS.len());
+            Reverse((rank, binding.id.0))
+        });
+        bindings
+            .into_iter()
+            .map(|binding| {
+                MatchedBinding::new(FuzzyMatchResult::no_match(), binding.clone()).into()
+            })
+            .collect()
+    }
+
     fn on_language_changed(
         &mut self,
         _: ModelHandle<GeneralSettings>,
@@ -114,6 +156,12 @@ impl SyncDataSource for CommandBindingDataSource {
         query: &Query,
         _app: &AppContext,
     ) -> Result<Vec<QueryResult<Self::Action>>, DataSourceRunErrorWrapper> {
+        if crate::warp_lite::is_active()
+            && query.text.is_empty()
+            && query.filters.contains(&QueryFilter::Actions)
+        {
+            return Ok(self.shortcuts());
+        }
         self.searcher
             .search(&query.text.trim().to_lowercase())
             .map_err(|err| {
@@ -178,9 +226,16 @@ impl ActionSearcher for FuzzyActionSearcher {
                         &search_term,
                     )
                 };
-                localized_match
-                    .or(raw_match)
-                    .map(|result| (result, binding))
+                localized_match.or(raw_match).map(|mut result| {
+                    if !search_term.is_empty()
+                        && crate::warp_lite::is_active()
+                        && (localized_description.eq_ignore_ascii_case(&search_term)
+                            || description.eq_ignore_ascii_case(&search_term))
+                    {
+                        result.score += 1;
+                    }
+                    (result, binding)
+                })
             })
             .map(|(match_result, binding)| {
                 MatchedBinding::new(match_result, binding.clone()).into()

@@ -11,7 +11,6 @@ pub(crate) mod free_ai_removal_modal;
 pub mod global_search;
 pub(crate) mod launch_modal;
 pub(crate) mod left_panel;
-mod local_sessions;
 pub(crate) mod openwarp_launch_modal;
 pub(crate) mod orchestration_launch_modal;
 pub(crate) mod right_panel;
@@ -71,9 +70,9 @@ use warp_core::context_flag::ContextFlag;
 use warp_core::features::FeatureFlag;
 use warp_core::semantic_selection::SemanticSelection;
 use warp_core::ui::Icon;
+use warp_core::ui::color::blend::Blend;
 use warp_core::ui::color::coloru_with_opacity;
 use warp_core::ui::theme::color::internal_colors;
-use warp_core::ui::theme::phenomenon::PhenomenonStyle;
 use warp_core::ui::theme::{AnsiColors, Fill};
 use warp_editor::editor::NavigationKey;
 use warp_errors::{report_error, report_if_error};
@@ -105,6 +104,7 @@ use warpui::platform::{
     Cursor, FilePickerConfiguration, FullscreenState, SystemTheme, TerminationMode,
 };
 use warpui::text_layout::ClipConfig;
+#[cfg(not(feature = "warp_lite"))]
 use warpui::ui_components::button::Button;
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::windowing::state::ApplicationStage;
@@ -214,6 +214,7 @@ use crate::cloud_object::{
     CloudObject, GenericStringObjectFormat, JsonObjectType, ObjectType, Owner,
 };
 use crate::code::buffer_location::LocalOrRemotePath;
+#[cfg(not(feature = "warp_lite"))]
 use crate::code::editor::{add_color, remove_color};
 #[cfg(feature = "local_fs")]
 use crate::code_review::CodeReviewTelemetryEvent;
@@ -379,7 +380,9 @@ use crate::tips::{TipsEvent, TipsView};
 use crate::ui_components::avatar::{Avatar, AvatarContent};
 #[cfg(target_family = "wasm")]
 use crate::ui_components::blended_colors;
-use crate::ui_components::buttons::{combo_inner_button, icon_button_with_color};
+#[cfg(not(feature = "warp_lite"))]
+use crate::ui_components::buttons::combo_inner_button;
+use crate::ui_components::buttons::icon_button_with_color;
 use crate::ui_components::icons;
 use crate::ui_components::window_focus_dimming::WindowFocusDimming;
 use crate::undo_close::UndoCloseStack;
@@ -407,9 +410,6 @@ use crate::util::traffic_lights::{TrafficLightMouseStates, TrafficLightSide, tra
 use crate::util::truncation::truncate_from_end;
 #[cfg(target_family = "wasm")]
 use crate::view_components::action_button::ActionButton;
-use crate::view_components::callout_bubble::{
-    CalloutArrowDirection, CalloutArrowPosition, CalloutBubbleConfig, render_callout_bubble,
-};
 use crate::view_components::{AgentToastStack, DismissibleToast, DismissibleToastStack, ToastLink};
 #[cfg(target_family = "wasm")]
 use crate::wasm_nux_dialog::WasmNUXDialog;
@@ -538,7 +538,7 @@ const WELCOME_TIPS_POSITION_ID: &str = "welcome_tips_pill";
 /// Shared position ID for the new-session sidecar overlay. Used for both the
 /// `SavePosition` wrapper and the safe-zone rect lookup.
 const NEW_SESSION_SIDECAR_POSITION_ID: &str = "new_session_sidecar";
-const NEW_SESSION_MENU_WIDTH: f32 = 300.;
+const NEW_SESSION_MENU_WIDTH: f32 = 268.;
 const NEW_SESSION_MENU_WINDOW_MARGIN: f32 = 8.;
 const NEW_SESSION_MENU_FALLBACK_MAX_HEIGHT: f32 = 480.;
 const NEW_SESSION_MENU_MIN_HEIGHT: f32 = 120.;
@@ -558,8 +558,6 @@ const NEW_SESSION_SIDECAR_SEARCH_BOX_HORIZONTAL_PADDING: f32 = 12.;
 const NEW_SESSION_SIDECAR_SEARCH_BOX_VERTICAL_PADDING: f32 = 6.;
 const NEW_SESSION_SIDECAR_FOOTER_HORIZONTAL_PADDING: f32 = 16.;
 const NEW_SESSION_SIDECAR_FOOTER_VERTICAL_PADDING: f32 = 8.;
-const SESSION_CONFIG_TAB_CONFIG_CHIP_TEXT: &str = "Access your tab configs here.";
-const SESSION_CONFIG_TAB_CONFIG_CHIP_WIDTH: f32 = 206.;
 const SHOW_SETTINGS_KEYBINDING_NAME: &str = "workspace:show_settings";
 pub const TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME: &str = "workspace:toggle_command_palette";
 
@@ -907,7 +905,6 @@ pub struct Workspace {
     server_api: Arc<ServerApi>,
     auth_state: Arc<AuthState>,
     server_time: Option<Arc<ServerTime>>,
-    local_sessions: Option<local_sessions::LocalSessions>,
     #[cfg(feature = "integration_tests")]
     pub last_external_editor_request: Option<PathBuf>,
     tab_right_click_menu: ViewHandle<Menu<WorkspaceAction>>,
@@ -923,9 +920,7 @@ pub struct Workspace {
     // menu in the "new_session_dropdown_menu"
     // Same applies to "show_new_session_dropdown_menu"
     new_session_dropdown_menu: ViewHandle<Menu<WorkspaceAction>>,
-    /// Anchor used to position the new-session dropdown when it's open. The
-    /// variant determines whether the menu sits below the `+` add-tab button
-    /// or floats at the pointer position (right-click on the panel chrome).
+    /// Anchor for the new-session menu, including when opened by a keyboard shortcut.
     show_new_session_dropdown_menu: Option<NewSessionMenuAnchor>,
     palette: ViewHandle<CommandPalette>,
     ctrl_tab_palette: ViewHandle<CommandPalette>,
@@ -944,8 +939,6 @@ pub struct Workspace {
     tab_config_params_modal: ModalViewState<Modal<TabConfigParamsModal>>,
     session_config_modal: ModalViewState<Modal<SessionConfigModal>>,
     pending_session_config_replacement: Option<PendingSessionConfigReplacement>,
-    pending_session_config_tab_config_chip: bool,
-    show_session_config_tab_config_chip: bool,
     new_worktree_modal: ModalViewState<Modal<NewWorktreeModal>>,
     close_session_confirmation_dialog: ViewHandle<CloseSessionConfirmationDialog>,
     rewind_confirmation_dialog: ViewHandle<RewindConfirmationDialog>,
@@ -956,8 +949,8 @@ pub struct Workspace {
     workflow_modal: Option<ViewHandle<WorkflowModal>>,
     prompt_editor_modal: ViewHandle<PromptEditorModal>,
     agent_toolbar_editor_modal: ViewHandle<AgentToolbarEditorModal>,
-    header_toolbar_editor_modal: ViewHandle<HeaderToolbarEditorModal>,
-    header_toolbar_context_menu: ViewHandle<Menu<WorkspaceAction>>,
+    header_toolbar_editor_modal: Option<ViewHandle<HeaderToolbarEditorModal>>,
+    header_toolbar_context_menu: Option<ViewHandle<Menu<WorkspaceAction>>>,
     show_header_toolbar_context_menu: Option<Vector2F>,
     theme_creator_modal: ViewHandle<ThemeCreatorModal>,
     theme_deletion_modal: ViewHandle<ThemeDeletionModal>,
@@ -1010,7 +1003,7 @@ pub struct Workspace {
     vertical_tabs_panel: VerticalTabsPanelState,
     left_panel_view: ViewHandle<LeftPanelView>,
     left_panel_views: Vec<ToolPanelView>,
-    right_panel_view: ViewHandle<RightPanelView>,
+    right_panel_view: Option<ViewHandle<RightPanelView>>,
     working_directories_model: ModelHandle<pane_group::WorkingDirectoriesModel>,
     lightbox_view: Option<ViewHandle<LightboxView>>,
     /// When true, this workspace was created to receive a transferred PaneGroup.
@@ -1684,6 +1677,7 @@ impl Workspace {
                     .prevent_interaction_with_other_elements()
             } else {
                 Menu::new()
+                    .with_width(NEW_SESSION_MENU_WIDTH)
                     .with_menu_variant(MenuVariant::scrollable())
                     .with_safe_triangle()
                     .with_ignore_hover_when_covered()
@@ -1906,15 +1900,8 @@ impl Workspace {
                 );
                 self.close_session_config_modal(ctx);
                 self.handle_session_config_completed(selection, ctx);
-
-                // Show the chip only when no params modal followed.
-                if !self.current_workspace_state.is_tab_config_params_modal_open {
-                    self.promote_session_config_tab_config_chip(ctx);
-                }
             }
             SessionConfigModalEvent::Dismissed => {
-                // No tab config was created, so don't show the chip.
-                self.pending_session_config_tab_config_chip = false;
                 self.close_session_config_modal(ctx);
             }
         }
@@ -1986,8 +1973,6 @@ impl Workspace {
 
         self.session_config_modal.open();
         self.current_workspace_state.is_session_config_modal_open = true;
-        self.pending_session_config_tab_config_chip = false;
-        self.show_session_config_tab_config_chip = false;
         ctx.focus(&self.session_config_modal.view);
         send_telemetry_from_ctx!(TabConfigsTelemetryEvent::GuidedModalOpened, ctx);
         ctx.notify();
@@ -1996,111 +1981,10 @@ impl Workspace {
     fn close_session_config_modal(&mut self, ctx: &mut ViewContext<Self>) {
         self.session_config_modal.close();
         self.current_workspace_state.is_session_config_modal_open = false;
-        // Don't promote pending → show here. The caller is responsible for
-        // calling `promote_session_config_tab_config_chip` once all
-        // intermediate modals (e.g. params modal) have closed.
         self.focus_active_tab(ctx);
         ctx.notify();
     }
 
-    /// Promotes the pending tab-config chip to visible. This must be called
-    /// only after **all** intermediate modals (session config modal, params
-    /// modal) are closed. The chip is non-blocking: the user can still
-    /// interact with the terminal and must click the chip's close button or
-    /// press Escape/Enter to dismiss it.
-    fn promote_session_config_tab_config_chip(&mut self, ctx: &mut ViewContext<Self>) {
-        if self.pending_session_config_tab_config_chip {
-            self.show_session_config_tab_config_chip = true;
-            self.pending_session_config_tab_config_chip = false;
-            ctx.notify();
-        }
-    }
-
-    fn should_show_session_config_tab_config_chip(&self) -> bool {
-        self.show_session_config_tab_config_chip
-            && !self.current_workspace_state.is_session_config_modal_open
-            && !self.current_workspace_state.is_tab_config_params_modal_open
-    }
-
-    fn dismiss_session_config_tab_config_chip(&mut self, ctx: &mut ViewContext<Self>) {
-        self.pending_session_config_tab_config_chip = false;
-        self.show_session_config_tab_config_chip = false;
-        ctx.notify();
-    }
-
-    fn render_session_config_tab_config_chip(
-        &self,
-        use_vertical: bool,
-        appearance: &Appearance,
-    ) -> Box<dyn Element> {
-        let close_button = Hoverable::new(
-            self.mouse_states
-                .session_config_tab_config_chip_close
-                .clone(),
-            |hover_state| {
-                let icon = ConstrainedBox::new(
-                    icons::Icon::X
-                        .to_warpui_icon(Fill::Solid(PhenomenonStyle::modal_close_button_text()))
-                        .finish(),
-                )
-                .with_width(16.)
-                .with_height(16.)
-                .finish();
-
-                let mut button = Container::new(icon)
-                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
-                if hover_state.is_hovered() {
-                    button =
-                        button.with_background_color(PhenomenonStyle::modal_close_button_hover());
-                }
-                button.finish()
-            },
-        )
-        .with_cursor(Cursor::PointingHand)
-        .on_click(|ctx, _, _| {
-            ctx.dispatch_typed_action(WorkspaceAction::DismissSessionConfigTabConfigChip);
-        })
-        .finish();
-
-        let text = Text::new_inline(
-            SESSION_CONFIG_TAB_CONFIG_CHIP_TEXT.to_string(),
-            appearance.ui_font_family(),
-            12.,
-        )
-        .with_color(PhenomenonStyle::body_text())
-        .with_selectable(false)
-        .finish();
-
-        let content = Flex::row()
-            .with_main_axis_size(MainAxisSize::Min)
-            .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            .with_spacing(4.)
-            .with_child(text)
-            .with_child(close_button)
-            .finish();
-        let chip_content = Container::new(content)
-            .with_padding_left(16.)
-            .with_padding_right(12.)
-            .with_padding_top(12.)
-            .with_padding_bottom(12.)
-            .finish();
-
-        let (arrow_direction, arrow_position) = if use_vertical {
-            (CalloutArrowDirection::Left, CalloutArrowPosition::Center)
-        } else {
-            (CalloutArrowDirection::Up, CalloutArrowPosition::Center)
-        };
-
-        render_callout_bubble(
-            chip_content,
-            &CalloutBubbleConfig {
-                width: SESSION_CONFIG_TAB_CONFIG_CHIP_WIDTH,
-                arrow_direction,
-                arrow_position,
-            },
-            appearance,
-        )
-    }
     fn build_enable_auto_reload_modal(
         ctx: &mut ViewContext<Self>,
     ) -> ViewHandle<EnableAutoReloadModal> {
@@ -2494,7 +2378,8 @@ impl Workspace {
             me.handle_left_panel_event(event, ctx);
         });
 
-        let right_panel_view = ctx.add_typed_action_view(RightPanelView::new);
+        let right_panel_view = (!crate::warp_lite::is_active())
+            .then(|| ctx.add_typed_action_view(RightPanelView::new));
 
         ctx.observe(&tips_completed, Workspace::on_tips_model_changed);
 
@@ -2700,7 +2585,6 @@ impl Workspace {
             server_time,
             #[cfg(feature = "integration_tests")]
             last_external_editor_request: None,
-            local_sessions: crate::warp_lite::is_active().then(|| Self::build_local_sessions(ctx)),
             tab_right_click_menu,
             show_tab_right_click_menu: None,
             show_tab_group_right_click_menu: None,
@@ -2722,8 +2606,6 @@ impl Workspace {
             tab_config_params_modal,
             session_config_modal,
             pending_session_config_replacement: None,
-            pending_session_config_tab_config_chip: false,
-            show_session_config_tab_config_chip: false,
             new_worktree_modal,
             close_session_confirmation_dialog,
             rewind_confirmation_dialog,
@@ -2743,8 +2625,8 @@ impl Workspace {
             cached_keybindings,
             prompt_editor_modal,
             agent_toolbar_editor_modal,
-            header_toolbar_editor_modal: Self::build_header_toolbar_editor_modal(ctx),
-            header_toolbar_context_menu: Self::build_header_toolbar_context_menu(ctx),
+            header_toolbar_editor_modal: None,
+            header_toolbar_context_menu: None,
             show_header_toolbar_context_menu: None,
             is_user_menu_open: false,
             tab_bar_pinned_by_popup: false,
@@ -3340,6 +3222,9 @@ impl Workspace {
         left_panel_snapshot: &LeftPanelSnapshot,
         ctx: &mut ViewContext<Self>,
     ) {
+        if Self::tools_panel_unavailable(pane_group.as_ref(ctx)) {
+            return;
+        }
         let active_view = match left_panel_snapshot.left_panel_displayed_tab {
             LeftPanelDisplayedTab::FileTree => ToolPanelView::ProjectExplorer,
             LeftPanelDisplayedTab::GlobalSearch => ToolPanelView::GlobalSearch {
@@ -3375,6 +3260,9 @@ impl Workspace {
         right_panel_snapshot: &RightPanelSnapshot,
         ctx: &mut ViewContext<Self>,
     ) {
+        if self.right_panel_view.is_none() {
+            return;
+        }
         pane_group.update(ctx, |pg, _| {
             pg.right_panel_open = true;
             pg.is_right_panel_maximized = right_panel_snapshot.is_maximized;
@@ -3751,7 +3639,11 @@ impl Workspace {
         if self.left_panel_view.is_self_or_child_focused(app) {
             return FocusRegion::LeftPanel;
         }
-        if self.right_panel_view.is_self_or_child_focused(app) {
+        if self
+            .right_panel_view
+            .as_ref()
+            .is_some_and(|view| view.is_self_or_child_focused(app))
+        {
             return FocusRegion::RightPanel;
         }
 
@@ -3797,8 +3689,10 @@ impl Workspace {
 
     fn focus_right_region_entry(&mut self, ctx: &mut ViewContext<Self>) {
         let group = self.active_tab_pane_group().as_ref(ctx);
-        if group.right_panel_open {
-            ctx.focus(&self.right_panel_view);
+        if group.right_panel_open
+            && let Some(view) = &self.right_panel_view
+        {
+            ctx.focus(view);
         }
     }
 
@@ -4220,7 +4114,6 @@ impl Workspace {
             index
         };
 
-        self.dismiss_local_sessions(false, ctx);
         self.active_tab_index = index;
 
         // The range selection's anchor is the active tab, so any change to
@@ -4859,10 +4752,12 @@ impl Workspace {
                 .with_on_select_action(WorkspaceAction::OpenHeaderToolbarEditor)
                 .into_item(),
         ];
-        self.header_toolbar_context_menu
-            .update(ctx, |menu, ctx| menu.set_items(items, ctx));
+        let menu = self
+            .header_toolbar_context_menu
+            .get_or_insert_with(|| Self::build_header_toolbar_context_menu(ctx));
+        menu.update(ctx, |menu, ctx| menu.set_items(items, ctx));
         self.show_header_toolbar_context_menu = Some(position);
-        ctx.focus(&self.header_toolbar_context_menu);
+        ctx.focus(menu);
         ctx.notify();
     }
 
@@ -4870,11 +4765,13 @@ impl Workspace {
         if !FeatureFlag::ConfigurableToolbar.is_enabled() {
             return;
         }
-        self.header_toolbar_editor_modal
-            .update(ctx, |modal, ctx| modal.open(ctx));
         self.close_all_overlays(ctx);
+        let editor = self
+            .header_toolbar_editor_modal
+            .get_or_insert_with(|| Self::build_header_toolbar_editor_modal(ctx));
+        editor.update(ctx, |modal, ctx| modal.open(ctx));
         self.current_workspace_state.is_header_toolbar_editor_open = true;
-        ctx.focus(&self.header_toolbar_editor_modal);
+        ctx.focus(editor);
     }
 
     #[cfg(feature = "local_fs")]
@@ -5271,8 +5168,6 @@ impl Workspace {
         let menu_items = self.unified_new_session_menu_items(ctx);
         let menu_height = self.new_session_menu_max_height(anchor, ctx);
         ctx.update_view(&self.new_session_dropdown_menu, |context_menu, view_ctx| {
-            // Match the Figma mock width (OptionMenuItem component is 268px).
-            context_menu.set_width(268.);
             context_menu.set_height(menu_height);
             context_menu.set_items(menu_items, view_ctx);
             match open_source {
@@ -5359,15 +5254,23 @@ impl Workspace {
             return;
         }
 
-        let position = ctx
-            .element_position_by_id_at_last_frame(self.window_id, NEW_TAB_BUTTON_POSITION_ID)
-            .map(|position| position.lower_left())
-            .unwrap_or_else(Vector2F::zero);
-        self.open_tab_configs_menu(
-            NewSessionMenuAnchor::AddTabButton(position),
-            TabConfigsMenuOpenSource::KeyboardShortcut,
-            ctx,
-        );
+        let anchor = if crate::warp_lite::is_active() {
+            let position = ctx
+                .element_position_by_id_at_last_frame(
+                    self.window_id,
+                    TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME,
+                )
+                .map(|button| button.lower_right() - vec2f(NEW_SESSION_MENU_WIDTH, 0.))
+                .unwrap_or_else(|| vec2f(NEW_SESSION_MENU_WINDOW_MARGIN, total_tab_bar_height()));
+            NewSessionMenuAnchor::Pointer(position)
+        } else {
+            let position = ctx
+                .element_position_by_id_at_last_frame(self.window_id, NEW_TAB_BUTTON_POSITION_ID)
+                .map(|position| position.lower_left())
+                .unwrap_or_else(Vector2F::zero);
+            NewSessionMenuAnchor::AddTabButton(position)
+        };
+        self.open_tab_configs_menu(anchor, TabConfigsMenuOpenSource::KeyboardShortcut, ctx);
     }
 
     pub fn toggle_new_session_dropdown_menu(
@@ -6862,6 +6765,9 @@ impl Workspace {
         let new_state = !was_open;
 
         if new_state {
+            if Self::tools_panel_unavailable(active_pane_group.as_ref(ctx)) {
+                return;
+            }
             self.open_left_panel(ctx);
         } else {
             self.close_left_panel(ctx);
@@ -6919,6 +6825,9 @@ impl Workspace {
         pane_group: ViewHandle<PaneGroup>,
         ctx: &mut ViewContext<Self>,
     ) {
+        if self.right_panel_view.is_none() {
+            return;
+        }
         // Skip the full panel setup when the panel is already open for the target repo.
         let panel_already_showing_repo =
             pane_group.as_ref(ctx).right_panel_open && panel_context.repo_path.is_some();
@@ -7028,6 +6937,9 @@ impl Workspace {
         pane_group_handle: &ViewHandle<PaneGroup>,
         ctx: &mut ViewContext<Self>,
     ) {
+        if self.right_panel_view.is_none() {
+            return;
+        }
         let target_open_state =
             pane_group_handle.read(ctx, |pane_group, _| !pane_group.right_panel_open);
 
@@ -7953,7 +7865,6 @@ impl Workspace {
     /// creating a tab config. Used when the modal is dismissed or cancelled.
     fn cancel_tab_config_params_modal(&mut self, ctx: &mut ViewContext<Self>) {
         self.pending_session_config_replacement = None;
-        self.pending_session_config_tab_config_chip = false;
         self.close_tab_config_params_modal(ctx);
     }
 
@@ -7984,9 +7895,6 @@ impl Workspace {
                 }
                 self.close_tab_config_params_modal(ctx);
                 self.complete_pending_session_config_replacement(ctx);
-
-                // Params modal is now closed; show the chip if it was pending.
-                self.promote_session_config_tab_config_chip(ctx);
             }
             TabConfigParamsModalEvent::Close => {
                 self.cancel_tab_config_params_modal(ctx);
@@ -11001,10 +10909,6 @@ impl Workspace {
             return ShowTabBar::Stacked;
         }
 
-        if self.should_show_session_config_tab_config_chip() {
-            return ShowTabBar::Stacked;
-        }
-
         if !FeatureFlag::FullScreenZenMode.is_enabled() {
             return ShowTabBar::default();
         }
@@ -11428,7 +11332,16 @@ impl Workspace {
             self.current_workspace_state.is_palette_open = true;
         }
         match mode {
-            PaletteMode::Command => self.open_command_palette(ctx),
+            PaletteMode::Command => {
+                self.open_command_palette(ctx);
+                if crate::warp_lite::is_active()
+                    && matches!(source, PaletteSource::TitleBarSearchBar)
+                {
+                    self.palette.update(ctx, |view, ctx| {
+                        view.set_active_query_filter(QueryFilter::Actions, ctx);
+                    });
+                }
+            }
             PaletteMode::Navigation => match source {
                 PaletteSource::CtrlTab {
                     shift_pressed_initially,
@@ -12297,7 +12210,6 @@ impl Workspace {
             }
             pane_group::Event::PaneTitleUpdated => {
                 self.update_window_title(ctx);
-                self.refresh_local_sessions(ctx);
                 ctx.notify();
             }
             pane_group::Event::ShowCommandSearch(options) => {
@@ -12379,7 +12291,6 @@ impl Workspace {
             }
             pane_group::Event::TerminalViewStateChanged => {
                 self.update_active_session(ctx);
-                self.refresh_local_sessions(ctx);
                 ctx.notify();
             }
             pane_group::Event::OnboardingTutorialCompleted => {}
@@ -15557,20 +15468,7 @@ impl Workspace {
                     "workspace:toggle_vertical_tabs_panel",
                 )
             } else {
-                let tooltip = if self.left_panel_views.len() <= 1 {
-                    match self
-                        .left_panel_views
-                        .first()
-                        .copied()
-                        .unwrap_or(ToolPanelView::ProjectExplorer)
-                    {
-                        ToolPanelView::ProjectExplorer => "Project explorer",
-                        ToolPanelView::GlobalSearch { .. } => "Global search",
-                        ToolPanelView::ConversationListView => "Agent conversations",
-                    }
-                } else {
-                    "Tools panel"
-                };
+                let tooltip = self.left_panel_tooltip(ctx);
                 (
                     self.active_tab_pane_group().as_ref(ctx).left_panel_open,
                     tooltip,
@@ -15588,10 +15486,13 @@ impl Workspace {
                         icons::Icon::Menu,
                         &self.mouse_states.left_panel_icon,
                         action,
-                        tooltip_text.to_string(),
+                        crate::localization::text_owned(tooltip_text),
                         keybinding_name_to_display_string(keybinding_name, ctx),
                         is_active,
-                        false,
+                        !vertical_tabs_active
+                            && Self::tools_panel_unavailable(
+                                self.active_tab_pane_group().as_ref(ctx),
+                            ),
                     )
                     .finish(),
                 )
@@ -15610,20 +15511,7 @@ impl Workspace {
     ) -> Box<dyn Element> {
         let is_active = self.active_tab_pane_group().as_ref(ctx).left_panel_open;
 
-        let tooltip_text = if self.left_panel_views.len() <= 1 {
-            match self
-                .left_panel_views
-                .first()
-                .copied()
-                .unwrap_or(ToolPanelView::ProjectExplorer)
-            {
-                ToolPanelView::ProjectExplorer => "Project explorer",
-                ToolPanelView::GlobalSearch { .. } => "Global search",
-                ToolPanelView::ConversationListView => "Agent conversations",
-            }
-        } else {
-            "Tools panel"
-        };
+        let tooltip_text = self.left_panel_tooltip(ctx);
 
         SavePosition::new(
             Container::new(
@@ -15633,10 +15521,10 @@ impl Workspace {
                         icons::Icon::Tool2,
                         &self.mouse_states.tools_panel_icon,
                         WorkspaceAction::ToggleLeftPanel,
-                        tooltip_text.to_string(),
+                        crate::localization::text_owned(tooltip_text),
                         keybinding_name_to_display_string("workspace:toggle_left_panel", ctx),
                         is_active,
-                        false,
+                        Self::tools_panel_unavailable(self.active_tab_pane_group().as_ref(ctx)),
                     )
                     .finish(),
                 )
@@ -15646,6 +15534,36 @@ impl Workspace {
             "workspace:toggle_left_panel",
         )
         .finish()
+    }
+
+    fn left_panel_tooltip(&self, ctx: &AppContext) -> &'static str {
+        if crate::warp_lite::is_active() {
+            let group = self.active_tab_pane_group().as_ref(ctx);
+            if Self::tools_panel_unavailable(group) {
+                return "Switch to a terminal tab to open the directory";
+            }
+            return match (
+                self.left_panel_view.as_ref(ctx).active_view(),
+                group.left_panel_open,
+            ) {
+                (ToolPanelView::GlobalSearch { .. }, false) => "Open global search",
+                (ToolPanelView::GlobalSearch { .. }, true) => "Hide global search",
+                (ToolPanelView::ProjectExplorer, false) => "Open directory",
+                (ToolPanelView::ProjectExplorer, true) => "Hide directory",
+                (ToolPanelView::ConversationListView, _) => "Agent conversations",
+            };
+        }
+        match self.left_panel_views.as_slice() {
+            [] | [ToolPanelView::ProjectExplorer] => "Project explorer",
+            [ToolPanelView::GlobalSearch { .. }] => "Global search",
+            [ToolPanelView::ConversationListView] => "Agent conversations",
+            [_, _, ..] => "Tools panel",
+        }
+    }
+
+    fn tools_panel_unavailable(pane_group: &PaneGroup) -> bool {
+        crate::warp_lite::is_active()
+            && !Self::should_enable_file_tree_and_global_search_for_pane_group(pane_group)
     }
 
     fn should_enable_file_tree_and_global_search_for_pane_group(pane_group: &PaneGroup) -> bool {
@@ -15660,6 +15578,7 @@ impl Workspace {
             })
     }
 
+    #[cfg(not(feature = "warp_lite"))]
     fn render_right_panel_button(
         &self,
         appearance: &Appearance,
@@ -15857,58 +15776,49 @@ impl Workspace {
         let theme = appearance.theme();
         let text_color = theme.sub_text_color(theme.background());
 
-        Hoverable::new(
-            self.mouse_states.title_bar_search_bar.clone(),
-            |mouse_state| {
-                let row = Flex::row()
-                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                    .with_spacing(10.)
-                    .with_child(
-                        ConstrainedBox::new(
-                            icons::Icon::Search.to_warpui_icon(text_color).finish(),
-                        )
+        Hoverable::new(self.mouse_states.command_palette.clone(), |mouse_state| {
+            let row = Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(10.)
+                .with_child(
+                    ConstrainedBox::new(icons::Icon::Search.to_warpui_icon(text_color).finish())
                         .with_width(16.)
                         .with_height(16.)
                         .finish(),
-                    )
-                    .with_child(
-                        Shrinkable::new(
-                            1.,
-                            Text::new_inline(
-                                if crate::warp_lite::is_active() {
-                                    crate::localization::text_owned("Command Palette")
-                                } else {
-                                    "Search sessions, agents, files...".to_owned()
-                                },
-                                appearance.ui_font_family(),
-                                14.,
-                            )
-                            .with_color(text_color.into())
-                            .with_clip(ClipConfig::ellipsis())
-                            .finish(),
-                        )
-                        .finish(),
-                    )
-                    .finish();
-
-                ConstrainedBox::new(
-                    Container::new(row)
-                        .with_background(if mouse_state.is_hovered() {
-                            internal_colors::fg_overlay_2(theme)
-                        } else {
-                            internal_colors::fg_overlay_1(theme)
-                        })
-                        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
-                        .with_padding_left(16.)
-                        .with_padding_right(16.)
-                        .with_padding_top(4.)
-                        .with_padding_bottom(4.)
-                        .finish(),
                 )
-                .with_width(TITLE_BAR_SEARCH_BAR_MAX_WIDTH)
-                .finish()
-            },
-        )
+                .with_child(
+                    Shrinkable::new(
+                        1.,
+                        Text::new_inline(
+                            "Search sessions, agents, files...".to_owned(),
+                            appearance.ui_font_family(),
+                            14.,
+                        )
+                        .with_color(text_color.into())
+                        .with_clip(ClipConfig::ellipsis())
+                        .finish(),
+                    )
+                    .finish(),
+                )
+                .finish();
+
+            ConstrainedBox::new(
+                Container::new(row)
+                    .with_background(if mouse_state.is_hovered() {
+                        internal_colors::fg_overlay_2(theme)
+                    } else {
+                        internal_colors::fg_overlay_1(theme)
+                    })
+                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+                    .with_padding_left(16.)
+                    .with_padding_right(16.)
+                    .with_padding_top(4.)
+                    .with_padding_bottom(4.)
+                    .finish(),
+            )
+            .with_width(TITLE_BAR_SEARCH_BAR_MAX_WIDTH)
+            .finish()
+        })
         .with_cursor(Cursor::PointingHand)
         .on_click(|ctx, _, _| {
             ctx.dispatch_typed_action(WorkspaceAction::OpenPalette {
@@ -16020,10 +15930,6 @@ impl Workspace {
             }
         }
 
-        if let Some(picker) = &self.local_sessions {
-            tab_bar.add_child(self.local_session_button(picker, appearance, ctx));
-        }
-
         if vertical_tabs_active {
             let mut right_controls = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -16040,8 +15946,8 @@ impl Workspace {
 
             // The title bar search bar can be hidden via a user setting; when hidden,
             // an empty flexible slot keeps the right-side controls aligned to the right.
-            let hide_search_bar =
-                *TabSettings::as_ref(ctx).hide_title_bar_search_bar_in_vertical_tabs;
+            let hide_search_bar = crate::warp_lite::is_active()
+                || *TabSettings::as_ref(ctx).hide_title_bar_search_bar_in_vertical_tabs;
             let search_bar_slot = if hide_search_bar {
                 Expanded::new(1., Empty::new().finish()).finish()
             } else {
@@ -16244,7 +16150,10 @@ impl Workspace {
                     self.render_left_toggle_button(appearance, ctx)
                 }
             }
+            #[cfg(not(feature = "warp_lite"))]
             HeaderToolbarItemKind::CodeReview => self.render_right_panel_button(appearance, ctx),
+            #[cfg(feature = "warp_lite")]
+            HeaderToolbarItemKind::CodeReview => return None,
         };
         Some(
             Container::new(
@@ -16272,26 +16181,24 @@ impl Workspace {
         ctx: &AppContext,
     ) {
         let lite = crate::warp_lite::is_active();
-        if lite
-            && !(FeatureFlag::VerticalTabs.is_enabled()
-                && *TabSettings::as_ref(ctx).use_vertical_tabs)
-        {
+        if lite {
+            let button = self.render_tab_bar_icon_button(
+                appearance,
+                icons::Icon::Command,
+                &self.mouse_states.command_palette,
+                WorkspaceAction::TogglePalette {
+                    mode: PaletteMode::Command,
+                    source: PaletteSource::TitleBarSearchBar,
+                },
+                crate::localization::text_owned("Command Palette"),
+                self.cached_keybindings[TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME].clone(),
+                self.current_workspace_state.is_palette_open,
+                false,
+            );
             target.add_child(
-                self.render_tab_bar_icon_button(
-                    appearance,
-                    icons::Icon::Search,
-                    &self.mouse_states.title_bar_search_bar,
-                    WorkspaceAction::OpenPalette {
-                        mode: PaletteMode::Command,
-                        source: PaletteSource::TitleBarSearchBar,
-                        query: None,
-                    },
-                    crate::localization::text_owned("Command Palette"),
-                    None,
-                    false,
-                    false,
-                )
-                .finish(),
+                SavePosition::new(button.finish(), TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME)
+                    .for_single_frame()
+                    .finish(),
             );
         }
         if !lite && !NetworkStatus::as_ref(ctx).is_online() {
@@ -16316,9 +16223,16 @@ impl Workspace {
             );
         } else {
             target.add_child(
-                Container::new(self.render_settings_button(appearance))
-                    .with_margin_left(TAB_BAR_PADDING_LEFT)
+                Container::new(
+                    SavePosition::new(
+                        self.render_settings_button(appearance),
+                        SHOW_SETTINGS_KEYBINDING_NAME,
+                    )
+                    .for_single_frame()
                     .finish(),
+                )
+                .with_margin_left(TAB_BAR_PADDING_LEFT)
+                .finish(),
             );
         }
 
@@ -16378,7 +16292,10 @@ impl Workspace {
         .finish();
 
         let bar_color = if crate::warp_lite::uses_capsule_tab_bar() {
-            appearance.theme().surface_1()
+            let theme = appearance.theme();
+            theme
+                .background()
+                .blend(&theme.foreground().with_opacity(3))
         } else {
             appearance.theme().outline()
         };
@@ -16448,6 +16365,44 @@ impl Workspace {
     }
 
     fn render_new_session_button(&self, ctx: &AppContext) -> Box<dyn Element> {
+        #[cfg(not(feature = "warp_lite"))]
+        if !crate::warp_lite::is_active() && FeatureFlag::ShellSelector.is_enabled() {
+            return self.render_new_session_combo(ctx);
+        }
+
+        let button = self.render_tab_bar_icon_button(
+            Appearance::as_ref(ctx),
+            icons::Icon::Plus,
+            &self.mouse_states.new_tab_button,
+            WorkspaceAction::AddDefaultTab,
+            crate::localization::text_owned("New Tab"),
+            keybinding_name_to_display_string(NEW_TAB_BINDING_NAME, ctx),
+            false,
+            false,
+        );
+        let button = if crate::warp_lite::is_active() {
+            button
+        } else {
+            button.on_right_click(|ctx, _, position| {
+                ctx.dispatch_typed_action(WorkspaceAction::ToggleNewSessionMenu {
+                    anchor: NewSessionMenuAnchor::AddTabButton(position),
+                });
+            })
+        };
+        Container::new(
+            SavePosition::new(
+                Align::new(button.finish()).finish(),
+                NEW_TAB_BUTTON_POSITION_ID,
+            )
+            .for_single_frame()
+            .finish(),
+        )
+        .with_margin_left(4.)
+        .finish()
+    }
+
+    #[cfg(not(feature = "warp_lite"))]
+    fn render_new_session_combo(&self, ctx: &AppContext) -> Box<dyn Element> {
         const CORNER_RADIUS: Radius = Radius::Pixels(4.);
         const BUTTON_HEIGHT: f32 = 24.;
         const SIDE_MENU_WIDTH: f32 = 16.;
@@ -16461,36 +16416,6 @@ impl Workspace {
         let tab_configs_tool_tip_sublabel_text =
             keybinding_name_to_display_string(TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME, ctx);
         let appearance = Appearance::as_ref(ctx);
-
-        if !FeatureFlag::ShellSelector.is_enabled() {
-            // Legacy new tab button, which shows the menu on right click.
-            let new_tab_button = self
-                .render_tab_bar_icon_button(
-                    appearance,
-                    icons::Icon::Plus,
-                    &self.mouse_states.new_tab_button.clone(),
-                    WorkspaceAction::AddDefaultTab,
-                    new_tab_tool_tip_label_text,
-                    new_tab_tool_tip_sublabel_text,
-                    false,
-                    false,
-                )
-                .on_right_click(move |ctx, _, position| {
-                    ctx.dispatch_typed_action(WorkspaceAction::ToggleNewSessionMenu {
-                        anchor: NewSessionMenuAnchor::AddTabButton(position),
-                    });
-                })
-                .finish();
-            return Container::new(
-                SavePosition::new(
-                    Align::new(new_tab_button).finish(),
-                    NEW_TAB_BUTTON_POSITION_ID,
-                )
-                .finish(),
-            )
-            .with_margin_left(BUTTON_LEFT_MARGIN)
-            .finish();
-        }
 
         let theme = appearance.theme();
 
@@ -16765,6 +16690,29 @@ impl Workspace {
             mouse_state_handle.clone(),
             icon_color,
         );
+        if crate::warp_lite::is_active() {
+            button = button.with_style(
+                UiComponentStyles::default()
+                    .set_border_radius(CornerRadius::with_all(Radius::Percentage(50.))),
+            );
+        }
+        if disable {
+            // A disabled Hoverable ignores cursor updates. Keep hover and omit the click action.
+            return button
+                .with_style(
+                    UiComponentStyles::default()
+                        .set_font_color(theme.disabled_text_color(theme.background()).into()),
+                )
+                .with_hovered_styles(UiComponentStyles::default())
+                .with_clicked_styles(UiComponentStyles::default())
+                .with_tooltip(self.render_tab_bar_icon_button_tooltip(
+                    appearance,
+                    tool_tip_label_text,
+                    None,
+                ))
+                .build()
+                .with_cursor(Cursor::NotAllowed);
+        }
         button = button
             .with_hovered_styles(UiComponentStyles {
                 font_color: Some(icon_color.into()),
@@ -16784,22 +16732,14 @@ impl Workspace {
             });
         }
 
-        if disable {
-            button = button.with_style(UiComponentStyles {
-                font_color: Some(theme.disabled_text_color(theme.background()).into()),
-                ..UiComponentStyles::default()
-            });
-            button.build().disable()
-        } else {
-            button
-                .with_tooltip(self.render_tab_bar_icon_button_tooltip(
-                    appearance,
-                    tool_tip_label_text,
-                    tool_tip_sublabel_text,
-                ))
-                .build()
-                .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
-        }
+        button
+            .with_tooltip(self.render_tab_bar_icon_button_tooltip(
+                appearance,
+                tool_tip_label_text,
+                tool_tip_sublabel_text,
+            ))
+            .build()
+            .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
     }
 
     fn render_banner_and_active_tab(
@@ -17738,12 +17678,6 @@ impl Workspace {
         if *tab_settings.show_indicators.value() {
             context.set.insert(flags::TAB_INDICATORS_FLAG);
         }
-        if *tab_settings.show_code_review_button.value() {
-            context.set.insert(flags::SHOW_CODE_REVIEW_BUTTON_FLAG);
-        }
-        if *tab_settings.show_code_review_diff_stats.value() {
-            context.set.insert(flags::SHOW_CODE_REVIEW_DIFF_STATS_FLAG);
-        }
         if *general_settings
             .auto_open_code_review_pane_on_first_agent_change
             .value()
@@ -17772,11 +17706,6 @@ impl Workspace {
             context
                 .set
                 .insert(flags::USE_LATEST_USER_PROMPT_AS_CONVERSATION_TITLE_IN_TAB_NAMES_FLAG);
-        }
-        if self.should_show_session_config_tab_config_chip() {
-            context
-                .set
-                .insert(flags::SESSION_CONFIG_TAB_CONFIG_CHIP_OPEN);
         }
         if self.is_feature_intro_visible_on_active_tab(app) {
             context.set.insert(flags::FEATURE_INTRO_MODAL_OPEN);
@@ -18474,7 +18403,6 @@ impl TypedActionView for Workspace {
                 target,
                 position,
             } => self.toggle_vertical_tabs_pane_context_menu(*tab_index, *target, *position, ctx),
-            ToggleLocalSessions => self.toggle_local_sessions(ctx),
             ToggleBlockSnackbar => self.toggle_block_snackbar(ctx),
             ToggleWelcomeTips => self.toggle_welcome_tips_visiblity(ctx),
             CloseTab(index) => self.close_tab(*index, false, true, ctx),
@@ -18570,9 +18498,6 @@ impl TypedActionView for Workspace {
             OpenNewSessionMenu { anchor } => self.open_new_session_dropdown_menu(*anchor, ctx),
             ToggleTabConfigsMenu => self.toggle_tab_configs_menu(ctx),
             ShowSessionConfigModal => self.show_session_config_modal(ctx),
-            DismissSessionConfigTabConfigChip => {
-                self.dismiss_session_config_tab_config_chip(ctx);
-            }
             DismissFeatureIntroModal => {
                 OneTimeModalModel::handle(ctx).update(ctx, |model, ctx| {
                     model.mark_feature_intro_dismissed(ctx);
@@ -19031,6 +18956,9 @@ impl TypedActionView for Workspace {
             }
             #[cfg(feature = "local_fs")]
             OpenCodeReviewPanel(locator) => {
+                if self.right_panel_view.is_none() {
+                    return;
+                }
                 let pane_group_handle = self
                     .tabs
                     .iter()
@@ -19214,7 +19142,11 @@ impl TypedActionView for Workspace {
             ClosePanel => {
                 if self.left_panel_view.is_self_or_child_focused(ctx) {
                     self.close_left_panel(ctx);
-                } else if self.right_panel_view.is_self_or_child_focused(ctx) {
+                } else if self
+                    .right_panel_view
+                    .as_ref()
+                    .is_some_and(|view| view.is_self_or_child_focused(ctx))
+                {
                     let pane_group_handle = self.active_tab_pane_group().clone();
                     self.close_right_panel(&pane_group_handle, ctx);
                 }
@@ -20783,9 +20715,11 @@ impl View for Workspace {
             );
         }
 
-        if let Some(position) = self.show_header_toolbar_context_menu {
+        if let Some(position) = self.show_header_toolbar_context_menu
+            && let Some(menu) = &self.header_toolbar_context_menu
+        {
             stack.add_positioned_overlay_child(
-                ChildView::new(&self.header_toolbar_context_menu).finish(),
+                ChildView::new(menu).finish(),
                 OffsetPositioning::offset_from_parent(
                     position,
                     ParentOffsetBounds::WindowByPosition,
@@ -20821,28 +20755,6 @@ impl View for Workspace {
         // Conditionally render tab bar menus. These must be added after the tab bar itself
         // (whether stacked inside panels or as an overlay) so that tab bar button save
         // positions are committed to the position cache before these menus read them.
-        if let Some(picker) = &self.local_sessions
-            && picker.open
-        {
-            let position = if tab_bar_mode.has_tab_bar() {
-                OffsetPositioning::offset_from_save_position_element(
-                    local_sessions::BUTTON_ID,
-                    vec2f(0., 5.),
-                    PositionedElementOffsetBounds::WindowByPosition,
-                    PositionedElementAnchor::BottomLeft,
-                    ChildAnchor::TopLeft,
-                )
-            } else {
-                OffsetPositioning::offset_from_parent(
-                    vec2f(0., 12.),
-                    ParentOffsetBounds::WindowByPosition,
-                    ParentAnchor::TopMiddle,
-                    ChildAnchor::TopMiddle,
-                )
-            };
-            stack.add_positioned_overlay_child(ChildView::new(&picker.menu).finish(), position);
-        }
-
         if let Some((tab_idx, right_click_menu_anchor)) = self.show_tab_right_click_menu {
             let is_vertical = FeatureFlag::VerticalTabs.is_enabled()
                 && *TabSettings::as_ref(app).use_vertical_tabs
@@ -21233,42 +21145,6 @@ impl View for Workspace {
             stack.add_child(self.session_config_modal.render());
         }
 
-        if self.should_show_session_config_tab_config_chip() {
-            let use_vertical = FeatureFlag::VerticalTabs.is_enabled()
-                && *TabSettings::as_ref(app).use_vertical_tabs
-                && self.vertical_tabs_panel_open;
-            let chip =
-                self.render_session_config_tab_config_chip(use_vertical, Appearance::as_ref(app));
-            if use_vertical {
-                stack.add_positioned_overlay_child(
-                    chip,
-                    OffsetPositioning::offset_from_save_position_element(
-                        vertical_tabs::VERTICAL_TABS_ADD_TAB_POSITION_ID,
-                        vec2f(8., -20.),
-                        PositionedElementOffsetBounds::WindowByPosition,
-                        PositionedElementAnchor::MiddleRight,
-                        ChildAnchor::TopLeft,
-                    ),
-                );
-            } else {
-                let anchor_id = if FeatureFlag::ShellSelector.is_enabled() {
-                    NEW_SESSION_MENU_BUTTON_POSITION_ID
-                } else {
-                    NEW_TAB_BUTTON_POSITION_ID
-                };
-                stack.add_positioned_overlay_child(
-                    chip,
-                    OffsetPositioning::offset_from_save_position_element(
-                        anchor_id,
-                        vec2f(0., 8.),
-                        PositionedElementOffsetBounds::WindowByPosition,
-                        PositionedElementAnchor::BottomMiddle,
-                        ChildAnchor::TopMiddle,
-                    ),
-                );
-            }
-        }
-
         if self.new_worktree_modal.is_open() {
             stack.add_child(self.new_worktree_modal.render());
         }
@@ -21289,8 +21165,10 @@ impl View for Workspace {
             stack.add_child(ChildView::new(&self.agent_toolbar_editor_modal).finish());
         }
 
-        if self.current_workspace_state.is_header_toolbar_editor_open {
-            stack.add_child(ChildView::new(&self.header_toolbar_editor_modal).finish());
+        if self.current_workspace_state.is_header_toolbar_editor_open
+            && let Some(editor) = &self.header_toolbar_editor_modal
+        {
+            stack.add_child(ChildView::new(editor).finish());
         }
 
         let one_time_modal_model = OneTimeModalModel::as_ref(app);

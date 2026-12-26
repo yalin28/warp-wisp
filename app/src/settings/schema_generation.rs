@@ -58,7 +58,7 @@ fn available_in_lite(entry: &SettingSchemaEntry) -> bool {
         ),
         "appearance.vertical_tabs" => !matches!(
             entry.storage_key,
-            "show_pr_link" | "use_latest_prompt_as_title"
+            "show_pr_link" | "use_latest_prompt_as_title" | "hide_title_bar_search_bar"
         ),
         "general" => entry.storage_key != "autoupdate_enabled",
         "privacy" => !matches!(

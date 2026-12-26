@@ -1,10 +1,29 @@
 use warpui::App;
-use warpui::keymap::{EditableBinding, Keystroke, Trigger};
+use warpui::keymap::{DescriptionContext, EditableBinding, Keystroke, Trigger};
 use warpui::platform::OperatingSystem;
 
 use crate::terminal;
-use crate::util::bindings::{keybinding_name_to_display_string, trigger_to_keystroke};
+use crate::util::bindings::{
+    CommandBinding, filter_bindings_including_keystroke, keybinding_name_to_display_string,
+    trigger_to_keystroke,
+};
 use crate::workspace::WorkspaceAction;
+
+#[test]
+fn settings_find_shortcuts_by_translated_and_original_names() {
+    let bindings = [
+        CommandBinding::new("split".into(), "Split pane right".into(), None),
+        CommandBinding::new("select".into(), "Select all".into(), None),
+    ];
+    let results = |query| {
+        filter_bindings_including_keystroke(bindings.iter(), query, DescriptionContext::Default)
+            .map(|(_, binding)| binding.name.as_str())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(results("向右分屏"), ["split"]);
+    assert_eq!(results("split"), ["split"]);
+    assert_eq!(results("全选"), ["select"]);
+}
 
 #[test]
 fn test_keybinding_name_to_display_string() {

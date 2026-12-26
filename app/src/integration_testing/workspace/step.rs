@@ -139,6 +139,12 @@ pub fn check_lite_native_menus() -> Vec<TestStep> {
                 assert_eq!(dock.title, localization::text_owned("New Window"));
                 check_items(&dock.menu_items);
                 for name in [
+                    "workspace:local_sessions",
+                    "workspace:toggle_right_panel",
+                    "input:insert_network_logging_workflow",
+                    "terminal:open_cli_agent_rich_input",
+                    "/add-mcp",
+                    "/manage-billing",
                     "workspace:search_drive",
                     "workspace:open_mcp_servers",
                     "workspace:toggle_warp_drive",
@@ -160,10 +166,17 @@ pub fn check_lite_native_menus() -> Vec<TestStep> {
                         "Unexpected binding {name}"
                     );
                 }
-                assert!(
-                    ctx.get_binding_by_name("workspace:toggle_left_panel")
-                        .is_some()
-                );
+                for name in [
+                    "workspace:toggle_left_panel",
+                    "workspace:toggle_command_palette",
+                    "workspace:new_tab",
+                    "workspace:toggle_tab_configs_menu",
+                ] {
+                    assert!(
+                        ctx.get_binding_by_name(name).is_some(),
+                        "Missing binding {name}"
+                    );
+                }
             });
         })
     };
@@ -374,6 +387,11 @@ type = "{mode}"
                     "workspace:import_to_personal_drive",
                     "workspace:import_to_team_drive",
                     "workspace:export_all_warp_drive_objects",
+                    "workspace:local_sessions",
+                    "input:insert_network_logging_workflow",
+                    "terminal:open_cli_agent_rich_input",
+                    "/add-mcp",
+                    "/manage-billing",
                     "workspace:search_drive",
                     "workspace:check_for_updates",
                     "workspace:update_and_relaunch",

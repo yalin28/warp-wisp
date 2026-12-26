@@ -485,7 +485,7 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_lite_workspace_baseline);
     #[cfg(target_os = "macos")]
     register_test!(test_lite_local_completions);
-    register_test!(test_lite_session_picker);
+    register_test!(test_lite_tab_switching);
     #[cfg(target_os = "macos")]
     register_test!(test_lite_drag_between_windows);
     #[cfg(target_os = "macos")]

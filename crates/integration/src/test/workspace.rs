@@ -9,7 +9,10 @@ use settings::Setting as _;
 use warp::cmd_or_ctrl_shift;
 use warp::features::FeatureFlag;
 use warp::integration_testing::clipboard::assert_clipboard_contains_string;
-use warp::integration_testing::command_palette::assert_command_palette_is_closed;
+use warp::integration_testing::command_palette::{
+    assert_command_palette_has_results, assert_command_palette_is_closed,
+    assert_command_palette_is_open, close_command_palette,
+};
 use warp::integration_testing::pane_group::assert_focused_pane_index;
 use warp::integration_testing::step::new_step_with_default_assertions;
 use warp::integration_testing::terminal::util::{
@@ -36,7 +39,9 @@ use warp::settings::PaneSettings;
 use warp::terminal::shell::ShellType;
 use warp::themes::theme::AnsiColorIdentifier;
 use warp::workspace::tab_settings::{TabSettings, VerticalTabsDisplayGranularity};
-use warp::workspace::{NEW_TAB_BUTTON_POSITION_ID, WorkspaceAction};
+use warp::workspace::{
+    NEW_SESSION_MENU_BUTTON_POSITION_ID, NEW_TAB_BUTTON_POSITION_ID, WorkspaceAction,
+};
 use warpui_core::event::{Event, ModifiersState};
 use warpui_core::integration::{AssertionCallback, AssertionOutcome, StepDataMap, TestStep};
 use warpui_core::keymap::DescriptionContext;
@@ -1516,11 +1521,19 @@ pub fn test_single_tab_handoff_continues_drag() -> Builder {
         .with_step(focus_saved_window(TARGET_WINDOW_KEY).add_assertion(assert_tab_count(1)))
 }
 
-// Manual real-display checks for the Lite tab strip and its overlay.
-pub fn test_lite_session_picker() -> Builder {
+fn open_lite_toolbar_actions() -> TestStep {
+    TestStep::new("Open commands and shortcuts from the title bar")
+        .with_click_on_saved_position("workspace:toggle_command_palette")
+        .add_assertion(assert_command_palette_is_open())
+        .add_assertion(assert_command_palette_has_results())
+        .add_assertion(assert_saved_positions_absent(&[
+            NEW_SESSION_MENU_BUTTON_POSITION_ID,
+            "workspace:right_panel_button",
+        ]))
+}
+
+pub fn test_lite_tab_switching() -> Builder {
     FeatureFlag::WarpLite.set_enabled(true);
-    let open =
-        || TestStep::new("Open local sessions").with_click_on_saved_position("lite_session_picker");
     new_builder()
         .with_real_display()
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
@@ -1530,22 +1543,41 @@ pub fn test_lite_session_picker() -> Builder {
         )
         .with_step(wait_until_bootstrapped_pane(0, 1))
         .with_step(TestStep::new("Leave a draft").with_typed_characters(&["a", "b"]))
-        .with_step(TestStep::new("New tab").with_keystrokes(&[cmd_or_ctrl_shift("t")]))
-        .with_step(wait_until_bootstrapped_single_pane_for_tab(1))
-        .with_step(execute_command_for_single_terminal_in_tab(
-            1,
-            "cd /tmp".to_owned(),
-            ExpectedExitStatus::Success,
-            (),
-        ))
         .with_step(
-            TestStep::new("Open local sessions from the keyboard").with_keystrokes(&["cmd-j"]),
+            TestStep::new("Hover command button")
+                .with_hover_over_saved_position("workspace:toggle_command_palette"),
         )
-        .with_step(TestStep::new("Capture sessions").with_take_screenshot("sessions.png"))
-        .with_step(TestStep::new("Select the previous tab").with_keystrokes(&["up"]))
+        .with_step(TestStep::new("Inspect command hover").with_take_screenshot("command-hover.png"))
         .with_step(
-            TestStep::new("Return to the split tab")
-                .with_keystrokes(&["enter"])
+            TestStep::new("Hover settings button")
+                .with_hover_over_saved_position("workspace:show_settings"),
+        )
+        .with_step(
+            TestStep::new("Inspect settings hover").with_take_screenshot("settings-hover.png"),
+        )
+        .with_step(open_lite_toolbar_actions())
+        .with_step(TestStep::new("Inspect shortcuts").with_take_screenshot("commands.png"))
+        .with_step(
+            TestStep::new("Find new tab in the actions list")
+                .with_typed_characters(&["新建标签页"])
+                .add_named_assertion("The new tab action is selected", |app, window_id| {
+                    command_palette_view(app, window_id).read(app, |palette, ctx| {
+                        let selected = palette
+                            .selected_search_result(ctx)
+                            .map(|item| item.accept_result());
+                        let Some(CommandPaletteItemAction::AcceptBinding { binding }) = selected
+                        else {
+                            return AssertionOutcome::failure("Expected a matching command".into());
+                        };
+                        async_assert_eq!(binding.name.as_str(), "workspace:new_tab")
+                    })
+                }),
+        )
+        .with_step(TestStep::new("Create a tab from the palette").with_keystrokes(&["enter"]))
+        .with_step(wait_until_bootstrapped_single_pane_for_tab(1))
+        .with_step(
+            TestStep::new("Return to the split tab by number")
+                .with_keystrokes(&["cmdorctrl-1"])
                 .add_assertion(assert_focused_tab_index(0))
                 .add_assertion(assert_focused_pane_index(0, 1)),
         )
@@ -1560,28 +1592,12 @@ pub fn test_lite_session_picker() -> Builder {
                     })
                 }),
         )
-        .with_step(open())
-        .with_step(TestStep::new("Search by directory").with_typed_characters(&["t", "m", "p"]))
         .with_step(
-            TestStep::new("Choose the match")
-                .with_keystrokes(&["enter"])
+            TestStep::new("Move to the last tab before opening the third")
+                .with_keystrokes(&["cmdorctrl-2"])
                 .add_assertion(assert_focused_tab_index(1)),
         )
-        .with_step(open())
-        .with_step(
-            TestStep::new("Cancel without sending text to shell")
-                .with_typed_characters(&["q", "q", "q"])
-                .with_keystrokes(&["enter", "escape"])
-                .add_assertion(assert_tab_count(2))
-                .add_assertion(assert_focused_editor_in_tab(1))
-                .add_assertion(assert_input_editor_contents(1, "")),
-        )
-        .with_step(open())
-        .with_step(
-            TestStep::new("Create a local session")
-                .with_keystrokes(&["down", "enter"])
-                .add_assertion(assert_tab_count(3)),
-        )
+        .with_step(TestStep::new("New tab").with_keystrokes(&[cmd_or_ctrl_shift("t")]))
         .with_step(wait_until_bootstrapped_single_pane_for_tab(2))
         .with_step(
             TestStep::new("Start a program in a session with the same directory")
@@ -1592,7 +1608,6 @@ pub fn test_lite_session_picker() -> Builder {
                     assert_long_running_block_executing_for_single_terminal_in_tab(true, 2),
                 ),
         )
-        .with_step(open())
         .with_step(
             TestStep::new("Switch with number shortcut")
                 .with_keystrokes(&["cmdorctrl-2"])
@@ -1600,14 +1615,8 @@ pub fn test_lite_session_picker() -> Builder {
                 .add_assertion(assert_focused_editor_in_tab(1)),
         )
         .with_step(
-            TestStep::new("Search by shell and running program")
-                .with_keystrokes(&["cmd-j"])
-                .with_typed_characters(&["sh sleep"]),
-        )
-        .with_step(TestStep::new("Capture program match").with_take_screenshot("program.png"))
-        .with_step(
-            TestStep::new("Switch to the running program")
-                .with_keystrokes(&["enter"])
+            TestStep::new("Switch back to the running program")
+                .with_keystrokes(&["cmdorctrl-3"])
                 .add_assertion(assert_focused_tab_index(2)),
         )
         .with_step(
@@ -1630,7 +1639,10 @@ pub fn test_lite_tab_close() -> Builder {
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0));
     for index in 1..10 {
         builder = builder
-            .with_step(TestStep::new("New tab").with_keystrokes(&[cmd_or_ctrl_shift("t")]))
+            .with_step(
+                TestStep::new("New tab from plus")
+                    .with_click_on_saved_position(NEW_TAB_BUTTON_POSITION_ID),
+            )
             .with_step(wait_until_bootstrapped_single_pane_for_tab(index));
     }
     let point = std::rc::Rc::new(std::cell::Cell::new(Vector2F::zero()));
@@ -2144,12 +2156,9 @@ fn lite_layout(size: Vector2F) -> Builder {
                 .add_assertion(assert_focused_tab_index(8)),
         )
         .with_step(move_to_terminal())
-        .with_step(TestStep::new("Open picker").with_click_on_saved_position("lite_session_picker"))
-        .with_step(move_to_terminal())
-        .with_step(capture("picker.png"))
         .with_step(
             TestStep::new("Return to the saved split")
-                .with_keystrokes(&["escape", "cmdorctrl-3"])
+                .with_keystrokes(&["cmdorctrl-3"])
                 .add_assertion(assert_focused_tab_index(2))
                 .add_assertion(assert_focused_pane_index(2, 2)),
         )
@@ -2161,11 +2170,11 @@ fn lite_layout(size: Vector2F) -> Builder {
             }),
         )
         .with_step(capture("vertical.png"))
-        .with_step(TestStep::new("Open picker above vertical tabs").with_keystrokes(&["cmd-j"]))
-        .with_step(capture("vertical-picker.png"))
+        .with_step(open_lite_toolbar_actions())
+        .with_step(close_command_palette())
         .with_step(
-            TestStep::new("Move to the previous tab from the vertical picker")
-                .with_keystrokes(&["up", "enter"])
+            TestStep::new("Switch tabs by number with vertical tabs")
+                .with_keystrokes(&["cmdorctrl-2"])
                 .add_assertion(assert_focused_tab_index(1)),
         )
 }

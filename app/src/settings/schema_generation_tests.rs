@@ -84,6 +84,10 @@ fn lite_schema_only_advertises_local_controls() {
     let full: serde_json::Value = serde_json::from_str(&full).unwrap();
     for pointer in [
         "/properties/account",
+        "/properties/appearance/properties/vertical_tabs/properties/hide_title_bar_search_bar",
+        "/properties/appearance/properties/tabs/properties/header_toolbar_chip_selection",
+        "/properties/code/properties/editor/properties/show_code_review_button",
+        "/properties/code/properties/editor/properties/show_code_review_diff_stats",
         "/properties/agents",
         "/properties/cloud_platform",
         "/properties/warp_drive",

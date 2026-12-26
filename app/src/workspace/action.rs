@@ -170,7 +170,6 @@ pub enum WorkspaceAction {
         width: f32,
     },
     TabHoverWidthEnd,
-    ToggleLocalSessions,
     ToggleWelcomeTips,
     CloseTab(usize),
     CloseActiveTab,
@@ -779,7 +778,6 @@ pub enum WorkspaceAction {
         image: lightbox::LightboxImage,
     },
     ShowSessionConfigModal,
-    DismissSessionConfigTabConfigChip,
     /// Dismiss the non-blocking feature-intro popover without requiring it to hold focus.
     DismissFeatureIntroModal,
     /// Open the "New worktree" modal for creating a reusable worktree tab config.
@@ -959,7 +957,6 @@ impl WorkspaceAction {
             | ToggleTabConfigsMenu
             | ToggleNewSessionMenu { .. }
             | SelectNewSessionMenuItem(_)
-            | ToggleLocalSessions
             | SetA11yVerbosityLevel(_)
             | ToggleNotifications
             | DispatchToSettingsTab { .. }
@@ -1087,7 +1084,6 @@ impl WorkspaceAction {
             | OpenLightbox { .. }
             | UpdateLightboxImage { .. }
             | ShowSessionConfigModal
-            | DismissSessionConfigTabConfigChip
             | DismissFeatureIntroModal
             | SaveCurrentTabAsNewConfig(_)
             | SyncTrafficLights

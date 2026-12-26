@@ -2554,7 +2554,6 @@ pub struct TerminalView {
     sessions: ModelHandle<Sessions>,
     active_block_metadata: Option<BlockMetadata>,
     pub(crate) running_program: Option<String>,
-    pub(crate) last_exit_code: Option<ExitCode>,
     /// Memoized result of `canonical_session_pwd_if_local`.
     canonical_session_pwd_cache: RefCell<Option<LocalSessionCanonicalPwdCache>>,
 
@@ -4067,7 +4066,6 @@ impl TerminalView {
             remote_server_shimmer_handle: ShimmeringTextStateHandle::new(),
             active_block_metadata: None,
             running_program: None,
-            last_exit_code: None,
             canonical_session_pwd_cache: RefCell::new(None),
             block_text_selection_start_position: None,
             #[cfg(any(test, feature = "server_transport"))]
@@ -11510,7 +11508,6 @@ impl TerminalView {
                         }
                     };
                     self.did_notify_long_running = false;
-                    self.last_exit_code = Some(serialized_block.exit_code);
                     self.set_current_state(terminal_view_state, ctx);
 
                     // Update agent view back button state when command completes

@@ -8,7 +8,7 @@ use warpui::elements::{
 };
 use warpui::fonts::{Properties, Weight};
 use warpui::keymap::{DescriptionContext, Keystroke};
-use warpui::ui_components::components::UiComponent;
+use warpui::ui_components::components::{UiComponent, UiComponentStyles};
 use warpui::{AppContext, Element, SingletonEntity};
 
 use crate::appearance::Appearance;
@@ -58,10 +58,22 @@ impl MatchedBinding {
 
         binding.add_child(Shrinkable::new(1., Align::new(label).left().finish()).finish());
 
-        if let Some(trigger) = self.binding.trigger.clone() {
-            let shortcut = appearance.ui_builder().keyboard_shortcut(&trigger).build();
+        if let Some(trigger) = &self.binding.trigger {
+            let mut shortcut = appearance.ui_builder().keyboard_shortcut(trigger);
+            if crate::warp_lite::is_active() {
+                let foreground = highlight_state.main_text_fill(appearance);
+                shortcut = shortcut.with_style(UiComponentStyles {
+                    font_color: Some(foreground.into_solid()),
+                    background: Some(
+                        foreground
+                            .with_opacity(if highlight_state.is_selected() { 18 } else { 6 })
+                            .into(),
+                    ),
+                    ..Default::default()
+                });
+            }
             binding.add_child(
-                Container::new(shortcut.finish())
+                Container::new(shortcut.build().finish())
                     .with_margin_right(styles::KEYBINDING_MARGIN_RIGHT)
                     .finish(),
             );
@@ -86,22 +98,31 @@ impl MatchedBinding {
         } else {
             Vec::new()
         };
-        Text::new_inline(
-            label,
-            appearance.ui_font_family(),
-            appearance.monospace_font_size(),
-        )
-        .with_color(item_highlight_state.sub_text_fill(appearance).into_solid())
-        .with_style(Properties::default().weight(Weight::Bold))
-        .with_single_highlight(
-            Highlight::new()
-                .with_properties(Properties::default().weight(Weight::Bold))
-                .with_foreground_color(
-                    item_highlight_state.main_text_fill(appearance).into_solid(),
-                ),
-            matched_indices,
-        )
-        .finish()
+        let (size, color, weight) = if crate::warp_lite::is_active() {
+            (
+                appearance.ui_font_size(),
+                item_highlight_state.main_text_fill(appearance),
+                Weight::Normal,
+            )
+        } else {
+            (
+                appearance.monospace_font_size(),
+                item_highlight_state.sub_text_fill(appearance),
+                Weight::Bold,
+            )
+        };
+        Text::new_inline(label, appearance.ui_font_family(), size)
+            .with_color(color.into_solid())
+            .with_style(Properties::default().weight(weight))
+            .with_single_highlight(
+                Highlight::new()
+                    .with_properties(Properties::default().weight(Weight::Bold))
+                    .with_foreground_color(
+                        item_highlight_state.main_text_fill(appearance).into_solid(),
+                    ),
+                matched_indices,
+            )
+            .finish()
     }
 }
 

@@ -937,7 +937,12 @@ impl<T: Action + Clone> View for SearchBar<T> {
         let theme = appearance.theme();
 
         let mut input_contents = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
-        if let Some(filter_atom_text) = self.state.as_ref(app).filter_atom_text {
+        let state = self.state.as_ref(app);
+        let show_shortcuts =
+            crate::warp_lite::is_active() && state.query_filter == Some(QueryFilter::Actions);
+        if let Some(filter_atom_text) = state.filter_atom_text
+            && !show_shortcuts
+        {
             let font_family = self
                 .font_family_override
                 .unwrap_or_else(|| appearance.monospace_font_family());
@@ -961,10 +966,14 @@ impl<T: Action + Clone> View for SearchBar<T> {
             );
         } else {
             let size = appearance.monospace_font_size();
-            let magnifying_glass = Container::new(
+            let icon = if show_shortcuts {
+                Icon::Command
+            } else {
+                Icon::Search
+            };
+            let leading_icon = Container::new(
                 ConstrainedBox::new(
-                    Icon::Search
-                        .to_warpui_icon(blended_colors::text_sub(theme, theme.surface_2()).into())
+                    icon.to_warpui_icon(blended_colors::text_sub(theme, theme.surface_2()).into())
                         .finish(),
                 )
                 .with_height(size)
@@ -973,7 +982,7 @@ impl<T: Action + Clone> View for SearchBar<T> {
             )
             .with_margin_right(12.)
             .finish();
-            input_contents.add_child(magnifying_glass);
+            input_contents.add_child(leading_icon);
         }
         input_contents.add_child(
             Shrinkable::new(

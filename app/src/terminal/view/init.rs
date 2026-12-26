@@ -284,6 +284,7 @@ pub fn init(app: &mut AppContext) {
             "Toggle CLI Agent Rich Input",
             TerminalAction::ToggleCLIAgentRichInput,
         )
+        .with_enabled(|| !crate::warp_lite::is_active())
         .with_key_binding("ctrl-g")
         .with_context_predicate(
             // Case 1: Open from terminal during CLI agent session
@@ -315,6 +316,7 @@ pub fn init(app: &mut AppContext) {
                 interaction_source: InteractionSource::Keybinding,
             }),
         )
+        .with_enabled(|| !crate::warp_lite::is_active())
         .with_mac_key_binding(if FeatureFlag::AgentView.is_enabled() {
             "ctrl-enter"
         } else {

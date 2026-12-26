@@ -521,6 +521,7 @@ fn apply_channel_defaults(flags: &mut HashSet<FeatureFlag>, release_bundle: bool
         flags.extend(RELEASE_FLAGS);
     }
     if flags.contains(&FeatureFlag::WarpLite) {
+        flags.remove(&FeatureFlag::ConfigurableToolbar);
         flags.remove(&FeatureFlag::GithubPrPromptChip);
         flags.remove(&FeatureFlag::SshRemoteServer);
         flags.remove(&FeatureFlag::WarpControlCli);

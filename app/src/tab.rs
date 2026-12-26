@@ -11,14 +11,15 @@ use warp_core::context_flag::ContextFlag;
 use warp_core::ui::builder::UiBuilder;
 use warp_core::ui::theme::color::internal_colors;
 use warp_core::ui::theme::{AnsiColors, WarpTheme};
+use warpui::assets::asset_cache::AssetSource;
 use warpui::r#async::{SpawnedFutureHandle, Timer};
 use warpui::elements::{
-    Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
-    CrossAxisAlignment, DragAxis, Draggable, DraggableState, DropTarget, Element, Empty, Fill,
-    Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, Padding,
-    ParentAnchor, ParentElement, ParentOffsetBounds, PositionedElementAnchor,
-    PositionedElementOffsetBounds, Radius, Rect, SavePosition, Shrinkable, SizeConstraintCondition,
-    SizeConstraintSwitch, Stack, Text,
+    Align, Border, CacheOption, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
+    CrossAxisAlignment, DragAxis, Draggable, DraggableState, DropShadow, DropTarget, Element,
+    Empty, Fill, Flex, Hoverable, Image, MainAxisAlignment, MainAxisSize, MouseStateHandle,
+    OffsetPositioning, Padding, ParentAnchor, ParentElement, ParentOffsetBounds,
+    PositionedElementAnchor, PositionedElementOffsetBounds, Radius, Rect, SavePosition, Shrinkable,
+    SizeConstraintCondition, SizeConstraintSwitch, Stack, Text,
 };
 use warpui::fonts::Weight;
 use warpui::keymap::Keystroke;
@@ -63,6 +64,10 @@ use crate::workspace::{
 
 pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
 pub(crate) const TAB_INDICATOR_HEIGHT: f32 = 14.0;
+const TERMINAL_BADGE_WIDTH: f32 = 21.;
+const TERMINAL_CARD_WIDTH: f32 = 24.;
+const TERMINAL_BADGE_OFFSET: f32 = 5.5;
+const TERMINAL_BADGE_GAP: f32 = 8.;
 const TAB_SHORTCUT_HINT_REVEAL_DELAY: Duration = Duration::from_millis(750);
 
 /// Binding names for switching to tabs 1–8 (tab index 0–7), used to surface the
@@ -1097,6 +1102,7 @@ pub struct TabComponent<'a> {
     styles: TabStyles,
     ui_builder: UiBuilder,
     indicator: Indicator,
+    terminal_layers: usize,
     close_button_position: TabCloseButtonPosition,
     appearance: &'a Appearance,
     tooltip_message: Option<String>,
@@ -1163,13 +1169,18 @@ impl TabStyles {
                 color.into(),
             ))
         });
+        let inactive_text = if crate::warp_lite::uses_capsule_tab_bar() && background.is_none() {
+            theme.active_ui_text_color().with_opacity(72)
+        } else {
+            theme.nonactive_ui_text_color()
+        };
         TabStyles {
             background,
             error_color,
             sharing_color,
             synced_input_indicator_color: ColorU::from_u32(TAB_INDICATOR_SYNCED_COLOR),
             default: UiComponentStyles::default()
-                .set_font_color(theme.nonactive_ui_text_color().into())
+                .set_font_color(inactive_text.into())
                 .set_font_family_id(appearance.ui_builder().ui_font_family())
                 .set_font_size(appearance.ui_builder().ui_font_size()),
             active: UiComponentStyles::default()
@@ -1178,6 +1189,81 @@ impl TabStyles {
                 .set_border_color(theme.accent().into()),
         }
     }
+}
+
+pub(crate) fn terminal_badge(compact: bool) -> Box<dyn Element> {
+    ConstrainedBox::new(
+        Container::new(
+            Icon::Terminal
+                .to_warpui_icon(ThemeFill::Solid(ColorU::from_u32(0xA9F0C7FF)))
+                .finish(),
+        )
+        .with_horizontal_padding(if compact { 1. } else { 3. })
+        .with_background(ThemeFill::VerticalGradient(VerticalGradient::new(
+            ColorU::from_u32(0x444951FF),
+            ColorU::from_u32(0x22252AFF),
+        )))
+        .with_border(Border::all(1.).with_border_color(ColorU::new(255, 255, 255, 110)))
+        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(if compact {
+            3.
+        } else {
+            4.
+        })))
+        .finish(),
+    )
+    .with_width(if compact {
+        TAB_INDICATOR_HEIGHT
+    } else {
+        TERMINAL_BADGE_WIDTH
+    })
+    .with_height(if compact { 12. } else { 16. })
+    .finish()
+}
+
+fn terminal_stack_width(layers: usize) -> f32 {
+    if layers > 1 {
+        TERMINAL_CARD_WIDTH + (layers - 1) as f32 * TERMINAL_BADGE_OFFSET
+    } else {
+        TERMINAL_BADGE_WIDTH
+    }
+}
+
+fn terminal_stack(layers: usize, compact: bool) -> Box<dyn Element> {
+    if layers <= 1 {
+        return terminal_badge(compact);
+    }
+    let width = terminal_stack_width(layers);
+    let scale = if compact {
+        TAB_INDICATOR_HEIGHT / width
+    } else {
+        1.
+    };
+    let mut stack = Stack::new();
+    for layer in (0..layers).rev() {
+        let depth = layer as f32;
+        let card = Image::new(
+            AssetSource::Bundled {
+                path: "bundled/svg/terminal-card.svg",
+            },
+            CacheOption::BySize,
+        );
+        let w = (TERMINAL_CARD_WIDTH - depth * 1.2) * scale;
+        let h = (20. - depth) * scale;
+        let right = (layers - layer - 1) as f32 * TERMINAL_BADGE_OFFSET * scale;
+        stack.add_child(
+            Container::new(
+                ConstrainedBox::new(card.finish())
+                    .with_width(w)
+                    .with_height(h)
+                    .finish(),
+            )
+            .with_margin_left(width * scale - w - right)
+            .with_margin_right(right)
+            .with_vertical_margin(depth * scale / 2.)
+            .finish(),
+        );
+    }
+    stack.finish()
 }
 
 impl<'a> TabComponent<'a> {
@@ -1290,6 +1376,18 @@ impl<'a> TabComponent<'a> {
             tab_index,
             styles: TabStyles::default(appearance, tab.color()),
             ui_builder: appearance.ui_builder().clone(),
+            terminal_layers: if crate::warp_lite::uses_capsule_tab_bar()
+                && pane_id.is_terminal_pane()
+                && matches!(indicator, Indicator::None)
+            {
+                group
+                    .terminal_pane_ids()
+                    .filter(|id| !group.is_pane_hidden_for_close(*id))
+                    .take(3)
+                    .count()
+            } else {
+                0
+            },
             indicator,
             close_button_position,
             appearance,
@@ -1686,7 +1784,7 @@ impl<'a> TabComponent<'a> {
         FeatureFlag::PinnedTabs.is_enabled() && self.tab.pinned && !self.grouped_member
     }
 
-    fn render_indicator(&self) -> Option<Box<dyn Element>> {
+    fn render_indicator(&self, compact: bool) -> Option<Box<dyn Element>> {
         let icon = match &self.indicator {
             Indicator::UnsavedChanges => Some(
                 Container::new(
@@ -1703,21 +1801,15 @@ impl<'a> TabComponent<'a> {
                 .with_uniform_margin(3.)
                 .finish(),
             ),
-            Indicator::None
-                if crate::warp_lite::uses_capsule_tab_bar()
-                    && self.locator.pane_id.is_terminal_pane() =>
-            {
-                let theme = self.appearance.theme();
-                Some(
-                    Container::new(
-                        Icon::Terminal
-                            .to_warpui_icon(theme.ansi_fg_green().into())
-                            .finish(),
-                    )
-                    .with_background(theme.green_overlay_1())
-                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
-                    .finish(),
-                )
+            Indicator::None if self.terminal_layers > 0 => {
+                let badge = terminal_stack(self.terminal_layers, compact);
+                return Some(if compact {
+                    badge
+                } else {
+                    Container::new(badge)
+                        .with_margin_right(TERMINAL_BADGE_GAP)
+                        .finish()
+                });
             }
             Indicator::None => None,
             Indicator::Synced => Some(
@@ -1859,11 +1951,12 @@ impl<'a> TabComponent<'a> {
         let is_active = self.is_active_tab();
         let is_in_multi_tab_selection = self.is_in_multi_tab_selection;
 
-        let (background_color, border_fill) = if crate::warp_lite::uses_capsule_tab_bar()
+        let lite = crate::warp_lite::uses_capsule_tab_bar();
+        let plain_capsule = lite
             && self.styles.background.is_none()
             && !self.grouped_member
-            && !is_in_multi_tab_selection
-        {
+            && !is_in_multi_tab_selection;
+        let (background_color, border_fill) = if plain_capsule {
             if is_active {
                 (
                     theme.background().into(),
@@ -1952,7 +2045,6 @@ impl<'a> TabComponent<'a> {
             (bg, border)
         };
 
-        let lite = crate::warp_lite::uses_capsule_tab_bar();
         let close_on_left = FeatureFlag::TabCloseButtonOnLeft.is_enabled()
             && matches!(self.close_button_position, TabCloseButtonPosition::Left);
         let build_full_content = |reserve_pin_space: bool, icon_only: bool| -> Box<dyn Element> {
@@ -1964,7 +2056,7 @@ impl<'a> TabComponent<'a> {
                     MainAxisAlignment::Center
                 })
                 .with_cross_axis_alignment(warpui::elements::CrossAxisAlignment::Center);
-            if let Some(indicator) = self.render_indicator() {
+            if let Some(indicator) = self.render_indicator(icon_only) {
                 flex_row.add_child(indicator);
             }
             if !icon_only {
@@ -2002,7 +2094,7 @@ impl<'a> TabComponent<'a> {
         };
 
         let compact_icon = {
-            match self.render_indicator() {
+            match self.render_indicator(true) {
                 Some(indicator) => indicator,
                 _ => {
                     // Fallback to terminal icon if no indicator is present
@@ -2148,6 +2240,12 @@ impl<'a> TabComponent<'a> {
             } else {
                 COMPACT_TAB_WIDTH_THRESHOLD
             };
+            let title_threshold = if self.terminal_layers > 0 {
+                let width = terminal_stack_width(self.terminal_layers);
+                TAB_PIN_VANISH_THRESHOLD.max(10. + width + TERMINAL_BADGE_GAP + 28.)
+            } else {
+                TAB_PIN_VANISH_THRESHOLD
+            };
             SizeConstraintSwitch::new(
                 build_full_stack(false),
                 vec![
@@ -2156,7 +2254,7 @@ impl<'a> TabComponent<'a> {
                         compact_stack,
                     ),
                     (
-                        SizeConstraintCondition::WidthLessThan(TAB_PIN_VANISH_THRESHOLD),
+                        SizeConstraintCondition::WidthLessThan(title_threshold),
                         build_full_stack(true),
                     ),
                 ],
@@ -2206,7 +2304,15 @@ impl<'a> TabComponent<'a> {
                 .with_horizontal_margin(2.)
                 .with_vertical_margin(2.)
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(15.)))
-                .with_border(Border::all(1.).with_border_fill(border_fill));
+                .with_border(Border::all(0.5).with_border_fill(border_fill));
+            if plain_capsule && is_active {
+                tab = tab.with_drop_shadow(DropShadow {
+                    offset: vec2f(0., 1.),
+                    blur_radius: 3.,
+                    spread_radius: 0.,
+                    color: theme.foreground().with_opacity(9).into_solid(),
+                });
+            }
             let first = self.tab_index == 0;
             let last = self.tab_index + 1 == self.tab_bar.tab_count;
             let radius = Radius::Pixels(17.);
@@ -2219,7 +2325,7 @@ impl<'a> TabComponent<'a> {
             tab = Container::new(tab.finish())
                 .with_vertical_margin(4.)
                 .with_corner_radius(corners)
-                .with_background(internal_colors::fg_overlay_1(theme));
+                .with_background(theme.foreground().with_opacity(4));
         } else if FeatureFlag::NewTabStyling.is_enabled() {
             let is_first_tab = self.tab_index == 0;
             tab = tab.with_border(

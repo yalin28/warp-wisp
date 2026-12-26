@@ -98,9 +98,12 @@ def check_bundle(app):
     with executable.open("rb") as binary, mmap.mmap(
         binary.fileno(), 0, access=mmap.ACCESS_READ
     ) as data:
-        for name in ("zsh_body.sh", "bash_body.sh", "fish.sh"):
-            if data.find((assets / "bundled/bootstrap" / name).read_bytes()) < 0:
-                raise SystemExit(f"Missing or outdated bootstrap: {name}")
+        for name in (
+            "bootstrap/zsh_body.sh", "bootstrap/bash_body.sh", "bootstrap/fish.sh",
+            "svg/command.svg", "svg/terminal-card.svg",
+        ):
+            if data.find((assets / "bundled" / name).read_bytes()) < 0:
+                raise SystemExit(f"Missing or outdated bundled asset: {name}")
         embedded = [path.name for path in images if data.find(path.read_bytes()) >= 0]
         if embedded:
             raise SystemExit(f"Unexpected embedded images ({len(embedded)}): {', '.join(embedded)}")

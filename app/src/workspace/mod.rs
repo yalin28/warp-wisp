@@ -93,16 +93,18 @@ pub fn init(app: &mut AppContext) {
     view::codex_modal::init(app);
     view::free_ai_removal_modal::init(app);
     view::global_search::view::GlobalSearchView::init(app);
-    header_toolbar_editor::init(app);
-    if crate::warp_lite::is_active() {
+    if !crate::warp_lite::is_active() {
+        header_toolbar_editor::init(app);
         app.register_editable_bindings([EditableBinding::new(
-            "workspace:local_sessions",
-            "Local sessions",
-            WorkspaceAction::ToggleLocalSessions,
+            TOGGLE_RIGHT_PANEL_BINDING_NAME,
+            BindingDescription::new("Toggle code review")
+                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "Toggle Code Review"),
+            WorkspaceAction::ToggleRightPanel,
         )
+        .with_enabled(|| cfg!(feature = "local_fs"))
         .with_context_predicate(id!("Workspace"))
-        .with_mac_key_binding("cmd-j")]);
-    } else {
+        .with_mac_key_binding("cmd-shift-+")
+        .with_linux_or_windows_key_binding("ctrl-shift-+")]);
         view::conversation_list::view::register_conversation_list_view_bindings(app);
         register_cloud_bindings(app);
     }
@@ -123,16 +125,6 @@ pub fn init(app: &mut AppContext) {
         id!("Workspace"),
     )]);
     app.register_fixed_bindings([
-        FixedBinding::new(
-            "escape",
-            WorkspaceAction::DismissSessionConfigTabConfigChip,
-            id!("Workspace") & id!(flags::SESSION_CONFIG_TAB_CONFIG_CHIP_OPEN),
-        ),
-        FixedBinding::new(
-            "enter",
-            WorkspaceAction::DismissSessionConfigTabConfigChip,
-            id!("Workspace") & id!(flags::SESSION_CONFIG_TAB_CONFIG_CHIP_OPEN),
-        ),
         // Feature intro never steals focus, so Escape must be handled at the workspace
         // level while the popover is open rather than on FeatureIntroModal itself.
         FixedBinding::new(
@@ -654,21 +646,15 @@ pub fn init(app: &mut AppContext) {
         .with_enabled(|| ContextFlag::CreateNewSession.is_enabled()),
         EditableBinding::new(
             "workspace:toggle_left_panel",
-            BindingDescription::new("Open Left Panel"),
+            BindingDescription::new(if crate::warp_lite::is_active() {
+                "Open directory"
+            } else {
+                "Open Left Panel"
+            }),
             WorkspaceAction::ToggleLeftPanel,
         )
         .with_context_predicate(id!("Workspace"))
         .with_custom_action(CustomAction::ToggleLeftPanel),
-        EditableBinding::new(
-            TOGGLE_RIGHT_PANEL_BINDING_NAME,
-            BindingDescription::new("Toggle code review")
-                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "Toggle Code Review"),
-            WorkspaceAction::ToggleRightPanel,
-        )
-        .with_enabled(|| cfg!(feature = "local_fs"))
-        .with_context_predicate(id!("Workspace"))
-        .with_mac_key_binding("cmd-shift-+")
-        .with_linux_or_windows_key_binding("ctrl-shift-+"),
         EditableBinding::new(
             TOGGLE_VERTICAL_TABS_PANEL_BINDING_NAME,
             BindingDescription::new("Toggle vertical tabs panel")

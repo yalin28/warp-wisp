@@ -3328,7 +3328,10 @@ fn resolve_icon_with_status_variant(
             let terminal_view = terminal_view.as_ref(app);
             match terminal_view_agent_icon_variant(terminal_view, app) {
                 Some(variant) => variant,
-                _ => {
+                None if crate::warp_lite::is_active() => IconWithStatusVariant::NeutralElement {
+                    icon_element: crate::tab::terminal_badge(true),
+                },
+                None => {
                     // Plain terminal: use foreground color per design spec
                     IconWithStatusVariant::Neutral {
                         icon: WarpIcon::Terminal,
@@ -5451,6 +5454,12 @@ fn render_terminal_diff_stats_badge(
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
+    if crate::warp_lite::is_active() {
+        return render_badge_container(
+            render_vtab_diff_stats_content(git_line_changes, appearance),
+            internal_colors::fg_overlay_1(theme),
+        );
+    }
 
     Hoverable::new(mouse_state, move |state| {
         let bg = if state.is_hovered() {
