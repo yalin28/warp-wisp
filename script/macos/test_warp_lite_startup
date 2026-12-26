@@ -326,23 +326,26 @@ def observe(executable, home, repo, env, args, launch, network):
     marker.unlink(missing_ok=True)
     input_marker = home / "input-ready"
     input_marker.unlink(missing_ok=True)
-    log = home / "Library/Logs/warp-lite.log"
-    if log.exists():
-        log.rename(home / "previous.log")
+    # A temporary HOME doesn't isolate macOS login items. Warp skips SMAppService in
+    # integration mode and sends the bootstrap log to stderr instead of the log directory.
+    log = home / f"warp-lite-{launch}.log"
     rss = []
     start_ns = time.time_ns()
     start = time.monotonic()
     ready = None
     cycle = None
     samples = 0
-    with subprocess.Popen(
-        ["sandbox-exec", "-p", rules, executable], cwd=repo, env=env
+    with log.open("wb") as output, subprocess.Popen(
+        ["sandbox-exec", "-p", rules, executable],
+        cwd=repo,
+        env={**env, "WARP_INTEGRATION": "1"},
+        stderr=output,
     ) as app:
         try:
             while app.poll() is None:
                 elapsed = time.monotonic() - start
                 if (
-                    ready is None and marker.exists() and input_marker.exists() and log.exists()
+                    ready is None and marker.exists() and input_marker.exists()
                     and b"Received Bootstrapped hook" in log.read_bytes()
                 ):
                     ready = elapsed

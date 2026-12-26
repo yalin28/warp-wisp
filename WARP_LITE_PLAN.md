@@ -74,7 +74,7 @@ done
 git diff --check
 ```
 
-[启动检查](script/macos/test_warp_lite_startup)会打开测试窗口。它复制并临时重签应用，改用随机的三段式 bundle ID 和独立偏好域，移除副本的协议注册。只改 `HOME` 无法隔离 macOS 的 `NSUserDefaults`。每次运行结束会注销测试副本的 Launch Services 记录并删除测试域和临时目录。默认限制应用及其子进程的出站 IP 和 mDNSResponder 访问，`--online` 保持系统原网络状态。原始签名、体积和嵌入资源均用[包检查](script/macos/test_warp_lite_bundle)核对原产物。
+[启动检查](script/macos/test_warp_lite_startup)会打开测试窗口。它复制并临时重签应用，改用随机的三段式 bundle ID 和独立偏好域，移除副本的协议注册。只改 `HOME` 无法隔离 macOS 的 `NSUserDefaults`。临时副本启动时传入 `WARP_INTEGRATION=1`，跳过系统登录项的注册和注销。此模式下应用日志输出至标准错误流，脚本将每次启动的日志单独保存到临时目录。每次运行结束会注销测试副本的 Launch Services 记录并删除测试域和临时目录。默认限制应用及其子进程的出站 IP 和 mDNSResponder 访问，`--online` 保持系统原网络状态。原始签名、体积和嵌入资源均用[包检查](script/macos/test_warp_lite_bundle)核对原产物。
 
 `--interaction` 仅在带有测试标记、位于临时主目录的 LiteCheck 副本中生效。每次使用新的数据和窗口，不与 `--legacy`、多次重启、联网或另一个 GUI 用例合用。只给副本自己的视图发事件，不需要向系统投递按键。
 
