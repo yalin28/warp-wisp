@@ -1,10 +1,13 @@
+use std::cell::OnceCell;
 use std::collections::HashSet;
+use std::ops::Range;
 
 use itertools::{Either, Itertools};
 use warp_editor::editor::NavigationKey;
 use warpui::accessibility::{AccessibilityContent, WarpA11yRole};
 use warpui::elements::{
-    Clipped, ConstrainedBox, Container, CrossAxisAlignment, Flex, ParentElement, Shrinkable, Text,
+    Clipped, ConstrainedBox, Container, CrossAxisAlignment, Flex, ParentElement, SavePosition,
+    Shrinkable, Text,
 };
 use warpui::fonts::{FamilyId, Properties, Style, Weight};
 use warpui::presenter::ChildView;
@@ -70,6 +73,37 @@ impl MoveDirection {
     }
 }
 
+struct SearchResults<T: Action + Clone> {
+    items: Vec<QueryResult<T>>,
+    renderers: Vec<OnceCell<Box<QueryResultRenderer<T>>>>,
+    create_renderer: CreateQueryResultRendererFn<T>,
+}
+
+impl<T: Action + Clone> SearchResults<T> {
+    fn new(items: Vec<QueryResult<T>>, create_renderer: CreateQueryResultRendererFn<T>) -> Self {
+        Self {
+            renderers: (0..items.len()).map(|_| OnceCell::new()).collect(),
+            items,
+            create_renderer,
+        }
+    }
+
+    fn renderer(&self, index: usize) -> Option<&QueryResultRenderer<T>> {
+        let slot = self.renderers.get(index)?;
+        Some(
+            slot.get_or_init(|| Box::new((self.create_renderer)(index, self.items[index].clone()))),
+        )
+    }
+
+    fn renderers_in(
+        &self,
+        range: Range<usize>,
+    ) -> impl Iterator<Item = (usize, &QueryResultRenderer<T>)> {
+        // UniformList measures 0..1 even when the result list is empty.
+        range.filter_map(|index| self.renderer(index).map(|renderer| (index, renderer)))
+    }
+}
+
 /// View state for the search bar.
 pub struct SearchBarState<T: Action + Clone> {
     selected_index: Option<usize>,
@@ -78,7 +112,7 @@ pub struct SearchBarState<T: Action + Clone> {
     /// The filter atom text to be rendered in the Search input, representing the currently applied
     /// filter.
     filter_atom_text: Option<&'static str>,
-    query_result_renderers: Option<Vec<QueryResultRenderer<T>>>,
+    results: Option<SearchResults<T>>,
     /// Ordering of how results should be displayed. Used to determine which search result should
     /// be considered selected when the user presses certain navigation keys such as up/down.
     ordering: SearchResultOrdering,
@@ -149,7 +183,7 @@ impl<T: Action + Clone> SearchBarState<T> {
             selected_index: None,
             query_filter: None,
             filter_atom_text: None,
-            query_result_renderers: None,
+            results: None,
             ordering,
             max_results: SearchResultLimit::Unbounded,
             run_query_on_buffer_empty: false,
@@ -178,18 +212,19 @@ impl<T: Action + Clone> SearchBarState<T> {
         &self,
         start_index: usize,
         direction: MoveDirection,
-        query_result_renderers: &[QueryResultRenderer<T>],
+        query_results: &[QueryResult<T>],
     ) -> Option<usize> {
-        let len = query_result_renderers.len();
+        let len = query_results.len();
+        if len == 0 {
+            return None;
+        }
 
         let mut attempts = 0;
         let mut current_index = direction.move_in_direction(start_index, len);
 
         // Keep searching until we find an interactable item or we've checked all items
         while attempts < len {
-            if let Some(renderer) = query_result_renderers.get(current_index)
-                && !renderer.search_result.is_static_separator()
-            {
+            if !query_results[current_index].is_static_separator() {
                 return Some(current_index);
             }
 
@@ -201,8 +236,7 @@ impl<T: Action + Clone> SearchBarState<T> {
         None
     }
 
-    /// Updates the search results view to reflect the selection of
-    /// `self.query_result_renderers[self.selected_index + offset]`.
+    /// Moves the selection past non-interactive separators.
     pub fn handle_selection_update(
         &mut self,
         selection_update: SelectionUpdate,
@@ -220,16 +254,12 @@ impl<T: Action + Clone> SearchBarState<T> {
             ctx.emit(SearchBarEvent::SelectionUpdateInZeroState { selection_update });
         }
 
-        match (
-            selection_update,
-            self.selected_index,
-            self.query_result_renderers.as_ref(),
-        ) {
-            (SelectionUpdate::Up, Some(current_index), Some(query_result_renderers)) => {
+        match (selection_update, self.selected_index, self.query_results()) {
+            (SelectionUpdate::Up, Some(current_index), Some(query_results)) => {
                 if let Some(new_index) = self.find_next_interactable_index(
                     current_index,
                     MoveDirection::Up,
-                    query_result_renderers,
+                    query_results,
                 ) {
                     self.selected_index = Some(new_index);
                     ctx.emit(SearchBarEvent::ResultSelected { index: new_index });
@@ -237,11 +267,11 @@ impl<T: Action + Clone> SearchBarState<T> {
                 }
                 // If no interactable item found, keep current selection
             }
-            (SelectionUpdate::Down, Some(current_index), Some(query_result_renderers)) => {
+            (SelectionUpdate::Down, Some(current_index), Some(query_results)) => {
                 if let Some(new_index) = self.find_next_interactable_index(
                     current_index,
                     MoveDirection::Down,
-                    query_result_renderers,
+                    query_results,
                 ) {
                     self.selected_index = Some(new_index);
                     ctx.emit(SearchBarEvent::ResultSelected { index: new_index });
@@ -249,10 +279,10 @@ impl<T: Action + Clone> SearchBarState<T> {
                 }
                 // If no interactable item found, keep current selection
             }
-            (SelectionUpdate::Bottom, _, Some(query_result_renderers)) => {
-                if !query_result_renderers.is_empty() {
+            (SelectionUpdate::Bottom, _, Some(query_results)) => {
+                if !query_results.is_empty() {
                     // Adjust the index, wrapping around if necessary.
-                    let len = query_result_renderers.len() as isize;
+                    let len = query_results.len() as isize;
                     let new_index =
                         (len - 1 + self.offset_initial_selection_by).rem_euclid(len) as usize;
                     if self.selected_index != Some(new_index) {
@@ -262,12 +292,12 @@ impl<T: Action + Clone> SearchBarState<T> {
                     }
                 }
             }
-            (SelectionUpdate::Top, _, Some(query_result_renderers)) => {
-                if !query_result_renderers.is_empty() {
+            (SelectionUpdate::Top, _, Some(query_results)) => {
+                if !query_results.is_empty() {
                     // Adjust the index, wrapping around if necessary.
                     let new_index = self
                         .offset_initial_selection_by
-                        .rem_euclid(query_result_renderers.len() as isize)
+                        .rem_euclid(query_results.len() as isize)
                         as usize;
                     if self.selected_index != Some(new_index) {
                         self.selected_index = Some(new_index);
@@ -286,22 +316,37 @@ impl<T: Action + Clone> SearchBarState<T> {
 
     /// Returns an `Option` containing the currently selected result, if there is one.
     pub fn selected_result(&self) -> Option<&QueryResult<T>> {
-        self.selected_result_renderer()
-            .map(|renderer| &renderer.search_result)
+        self.query_results()?.get(self.selected_index?)
     }
 
-    /// Returns an `Option` containing the [`QueryResultRenderer`] that owns the currently selected
-    /// result, if any.
     pub fn selected_result_renderer(&self) -> Option<&QueryResultRenderer<T>> {
-        let query_result_renderers = self.query_result_renderers.as_ref()?;
-        let selected_index = self.selected_index?;
-        query_result_renderers.get(selected_index)
+        self.results.as_ref()?.renderer(self.selected_index?)
     }
 
-    /// Returns the current set of [`QueryResultRenderer`]s based on the current search query. If
-    /// no query has been performed, `None` is returned.
-    pub fn query_result_renderers(&self) -> Option<&Vec<QueryResultRenderer<T>>> {
-        self.query_result_renderers.as_ref()
+    pub fn query_results(&self) -> Option<&[QueryResult<T>]> {
+        self.results
+            .as_ref()
+            .map(|results| results.items.as_slice())
+    }
+
+    pub fn render_results(
+        &self,
+        range: Range<usize>,
+        selected_index: Option<usize>,
+        app: &AppContext,
+    ) -> std::vec::IntoIter<Box<dyn Element>> {
+        self.results
+            .iter()
+            .flat_map(|results| results.renderers_in(range.clone()))
+            .map(|(index, renderer)| {
+                SavePosition::new(
+                    renderer.render(index, selected_index == Some(index), app),
+                    renderer.position_id.as_str(),
+                )
+                .finish()
+            })
+            .collect_vec()
+            .into_iter()
     }
 
     /// Returns the active [`QueryFilter`], if any.
@@ -659,32 +704,26 @@ impl<T: Action + Clone> SearchBar<T> {
     }
 
     fn on_mixer_results_changed(&mut self, ctx: &mut ViewContext<Self>) {
-        let results = self.mixer.read(ctx, |mixer, _ctx| mixer.results().clone());
-        let create_query_result_renderer = self.create_query_result_renderer_fn;
-
-        let (selection_start, query_results) = match self.state.as_ref(ctx).ordering {
+        let state = self.state.as_ref(ctx);
+        let results = self.mixer.as_ref(ctx).results();
+        let (selection_start, ordered) = match state.ordering {
             SearchResultOrdering::BottomUp => {
-                (SelectionUpdate::Bottom, Either::Left(results.into_iter()))
+                (SelectionUpdate::Bottom, Either::Left(results.iter()))
             }
-            SearchResultOrdering::TopDown => (
-                SelectionUpdate::Top,
-                Either::Right(results.into_iter().rev()),
-            ),
+            SearchResultOrdering::TopDown => {
+                (SelectionUpdate::Top, Either::Right(results.iter().rev()))
+            }
         };
-
-        let max_results = match self.state.as_ref(ctx).max_results {
-            SearchResultLimit::Unbounded => usize::MAX,
+        let max_results = match state.max_results {
+            SearchResultLimit::Unbounded => results.len(),
             SearchResultLimit::Bounded { max_results } => max_results,
         };
-
-        let query_result_renderers = query_results
-            .take(max_results)
-            .enumerate()
-            .map(|(index, result)| create_query_result_renderer(index, result))
-            .collect_vec();
-
+        let items = ordered.take(max_results).cloned().collect();
         self.state.update(ctx, |state, ctx| {
-            state.query_result_renderers = Some(query_result_renderers);
+            state.results = Some(SearchResults::new(
+                items,
+                self.create_query_result_renderer_fn,
+            ));
             ctx.notify();
         });
 
@@ -798,8 +837,6 @@ impl<T: Action + Clone> SearchBar<T> {
         });
     }
 
-    /// Updates the search results view to reflect the selection of
-    /// self.state.as_ref(ctx).query_result_renderers[self.state.as_ref(ctx).selected_index + offset].
     pub(crate) fn handle_selection_update(
         &mut self,
         selection_update: SelectionUpdate,
@@ -951,3 +988,7 @@ impl<T: Action + Clone> SearchBar<T> {
         self.state.as_ref(app).active_query_filter()
     }
 }
+
+#[cfg(test)]
+#[path = "search_bar_tests.rs"]
+mod tests;

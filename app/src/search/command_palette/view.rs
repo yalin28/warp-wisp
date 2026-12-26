@@ -333,11 +333,8 @@ impl View {
         &'a self,
         app: &'a AppContext,
     ) -> impl Iterator<Item = &'a QueryResult<CommandPaletteItemAction>> + 'a {
-        let query_results = self.search_bar_state.as_ref(app).query_result_renderers();
-        query_results
-            .into_iter()
-            .flat_map(|results| results.iter())
-            .map(|item| &item.search_result)
+        let query_results = self.search_bar_state.as_ref(app).query_results();
+        query_results.into_iter().flat_map(|results| results.iter())
     }
 
     #[cfg(feature = "integration_tests")]
@@ -693,22 +690,17 @@ impl View {
     }
 
     fn render_palette_list(&self, theme: &WarpTheme, app: &AppContext) -> Box<dyn Element> {
-        match self.search_bar_state.as_ref(app).query_result_renderers() {
+        let state = self.search_bar_state.as_ref(app);
+        match state.query_results() {
             None => Empty::new().finish(),
-            Some(renderers) if renderers.is_empty() => {
-                self.placeholder_query_renderer
-                    .render(0, true /* is_selected */, app)
-            }
-            Some(renderers) => {
-                let selected_index = self.search_bar_state.as_ref(app).selected_index();
+            Some([]) => self.placeholder_query_renderer.render(0, true, app),
+            Some(results) => {
                 let list = Flex::column()
-                    .with_children(renderers.iter().enumerate().map(|(index, renderer)| {
-                        SavePosition::new(
-                            renderer.render(index, Some(index) == selected_index, app),
-                            renderer.position_id.as_str(),
-                        )
-                        .finish()
-                    }))
+                    .with_children(state.render_results(
+                        0..results.len(),
+                        state.selected_index(),
+                        app,
+                    ))
                     .finish();
 
                 SavePosition::new(

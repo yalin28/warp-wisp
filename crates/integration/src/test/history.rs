@@ -1,3 +1,4 @@
+use warp::features::FeatureFlag;
 use warp::integration_testing::command_search::{
     assert_command_search_has_results, assert_command_search_is_open,
     assert_history_filter_is_active,
@@ -14,6 +15,7 @@ use warp::terminal::input::{Input, MenuPositioning};
 use warp::terminal::model::session::get_local_hostname;
 use warp::terminal::shell::ShellType;
 use warpui_core::event::Event;
+use warpui_core::integration::TestStep;
 use warpui_core::keymap::Keystroke;
 use warpui_core::{ViewHandle, async_assert};
 
@@ -191,6 +193,85 @@ pub fn test_up_arrow_history_enters_shift_tab_for_workflow() -> Builder {
                     "Second workflow parameter is substituted",
                     assert_input_editor_contents(0, "sed -i '' '/bye/d' baz"),
                 ),
+        )
+}
+
+pub fn test_lite_history_search() -> Builder {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    use std::time::{Duration, Instant};
+
+    FeatureFlag::WarpLite.set_enabled(true);
+    let search = |text: &'static str, expected: usize| {
+        let drawn = Rc::new(Cell::new(false));
+        let done = drawn.clone();
+        TestStep::new(text)
+            .with_action(move |app, window_id, _| {
+                let mixer = command_search_view(app, window_id)
+                    .read(app, |view, ctx| view.search_bar().as_ref(ctx).mixer());
+                let drawn = drawn.clone();
+                app.update(|ctx| {
+                    let start = Instant::now();
+                    ctx.subscribe_to_model(&mixer, move |mixer, _, ctx| {
+                        if drawn.get() || mixer.as_ref(ctx).results().len() != expected {
+                            return;
+                        }
+                        let drawn = drawn.clone();
+                        ctx.on_next_frame_drawn(window_id, move || {
+                            if !drawn.replace(true) {
+                                println!(
+                                    "lite-history {expected} results {} us",
+                                    start.elapsed().as_micros()
+                                );
+                            }
+                        });
+                    });
+                    let window = ctx.windows().platform_window(window_id).unwrap();
+                    for ch in text.chars() {
+                        (window.callbacks().event_callback)(
+                            Event::TypedCharacters {
+                                chars: ch.to_string(),
+                            },
+                            ctx,
+                        );
+                    }
+                });
+            })
+            .set_timeout(Duration::from_secs(10))
+            .add_assertion(move |_, _| async_assert!(done.get()))
+    };
+
+    new_builder()
+        .with_real_display()
+        .with_setup(|utils| {
+            let history = (0..50_000)
+                .map(|i| {
+                    if i < 20_000 {
+                        format!("echo other {i}")
+                    } else {
+                        format!("echo git status {i}")
+                    }
+                })
+                .collect::<Vec<_>>();
+            write_histfiles_for_test(
+                utils.test_dir(),
+                history.iter().map(String::as_str).collect(),
+                [ShellType::Zsh, ShellType::Bash],
+            );
+        })
+        .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
+        .with_step(
+            TestStep::new("Open history")
+                .with_keystrokes(&["ctrl-r"])
+                .add_assertion(assert_command_search_is_open()),
+        )
+        .with_step(search("echo", 50_000))
+        .with_step(search("gst", 30_000))
+        .with_step(search("49999", 1))
+        .with_step(
+            TestStep::new("Accept the filtered command without running it")
+                .with_keystrokes(&["enter"])
+                .add_assertion(assert_input_editor_contents(0, "echo git status 49999")),
         )
 }
 

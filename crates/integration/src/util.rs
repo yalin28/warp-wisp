@@ -148,7 +148,7 @@ where
 /// Each histfile is written in the `ShellType`'s expected format.
 pub fn write_histfiles_for_test<P>(
     home_dir: P,
-    commands: Vec<&'static str>,
+    commands: Vec<&str>,
     shell_types: impl IntoIterator<Item = ShellType>,
 ) where
     P: AsRef<Path>,

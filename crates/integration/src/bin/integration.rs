@@ -492,6 +492,7 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_lite_file_tree);
     #[cfg(target_os = "macos")]
     register_test!(test_lite_frame_timing);
+    register_test!(test_lite_history_search);
     #[cfg(target_os = "macos")]
     register_test!(test_lite_vim_session);
     register_test!(test_lite_tab_close);

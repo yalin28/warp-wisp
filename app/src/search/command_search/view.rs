@@ -4,7 +4,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_channel::Sender;
-use itertools::Itertools;
 use lazy_static::lazy_static;
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::Vector2F;
@@ -491,7 +490,7 @@ impl CommandSearchView {
 
             // Recompute the result index - the incoming index is the index in the
             // uniform list, but what we want is the "distance from first result".
-            let result_index = match self.search_bar_state.as_ref(ctx).query_result_renderers() {
+            let result_index = match self.search_bar_state.as_ref(ctx).query_results() {
                 Some(renderers) => renderers.len() - result_index - 1,
                 None => result_index,
             };
@@ -691,10 +690,10 @@ impl CommandSearchView {
 
     /// Renders the results pane.
     fn render_results(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
-        let query_result_renderers = self.search_bar_state.as_ref(app).query_result_renderers();
+        let query_results = self.search_bar_state.as_ref(app).query_results();
         let selected_index = self.search_bar_state.as_ref(app).selected_index();
-        match (&query_result_renderers, selected_index) {
-            (Some(query_result_renderers), _) if query_result_renderers.is_empty() => {
+        match (&query_results, selected_index) {
+            (Some(query_results), _) if query_results.is_empty() => {
                 // There are no results to display, so notify the user of that fact.
                 let text = appearance
                     .ui_builder()
@@ -722,47 +721,17 @@ impl CommandSearchView {
                 .with_margin_bottom(styles::TOP_PADDING)
                 .finish()
             }
-            (Some(query_result_renderers), Some(selected_index)) => {
+            (Some(query_results), Some(selected_index)) => {
                 let view_handle = self.handle.clone();
                 let build_items = move |range: Range<usize>, app: &AppContext| {
                     let command_search_view = view_handle
                         .upgrade(app)
                         .expect("View handle should upgradeable.")
                         .as_ref(app);
-                    let query_result_renderers = command_search_view
+                    command_search_view
                         .search_bar_state
                         .as_ref(app)
-                        .query_result_renderers();
-                    match query_result_renderers {
-                        Some(query_result_renderers) => {
-                            let query_result_iter = if range.end == 1 {
-                                // Despite being upper-bound exclusive, taking a slice where
-                                // the end of the range is out of bounds results in a panic.
-                                query_result_renderers[range.start..].iter()
-                            } else {
-                                query_result_renderers[range.start..range.end].iter()
-                            };
-                            query_result_iter
-                                .enumerate()
-                                .map(|(result_index, result_renderer)| {
-                                    // Convert the index from "visible item index" to index within
-                                    // the full list.
-                                    let result_index = result_index + range.start;
-                                    SavePosition::new(
-                                        result_renderer.render(
-                                            result_index,
-                                            result_index == selected_index,
-                                            app,
-                                        ),
-                                        result_renderer.position_id.as_str(),
-                                    )
-                                    .finish()
-                                })
-                                .collect_vec()
-                                .into_iter()
-                        }
-                        None => Vec::new().into_iter(),
-                    }
+                        .render_results(range, Some(selected_index), app)
                 };
 
                 let mut column = Flex::column();
@@ -784,7 +753,7 @@ impl CommandSearchView {
                     self.state.scroll_state.clone(),
                     UniformList::new(
                         self.state.list_state.clone(),
-                        query_result_renderers.len(),
+                        query_results.len(),
                         build_items,
                     )
                     .notify_visible_items(self.visible_results_range_sender.clone())
@@ -1044,7 +1013,7 @@ impl CommandSearchView {
     pub fn has_search_results(&self, app: &AppContext) -> bool {
         self.search_bar_state
             .as_ref(app)
-            .query_result_renderers()
+            .query_results()
             .is_some_and(|results| !results.is_empty())
     }
 }

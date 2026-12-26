@@ -3,7 +3,6 @@ use std::ops::Range;
 use std::time::Duration;
 
 use async_channel::Sender;
-use itertools::Itertools;
 #[cfg(not(target_family = "wasm"))]
 use repo_metadata::repositories::DetectedRepositories;
 use settings::Setting as _;
@@ -767,7 +766,7 @@ impl AIContextMenu {
         let is_empty = self
             .search_bar_state
             .as_ref(ctx)
-            .query_result_renderers()
+            .query_results()
             .map(|results| results.is_empty())
             .unwrap_or_default();
 
@@ -811,7 +810,7 @@ impl AIContextMenu {
     fn item_count(&self, ctx: &ViewContext<Self>) -> Option<usize> {
         self.search_bar_state
             .as_ref(ctx)
-            .query_result_renderers()
+            .query_results()
             .map(|results| results.len())
     }
 
@@ -1419,7 +1418,7 @@ impl AIContextMenu {
     fn render_matching_results(
         &self,
         selected_index: Option<usize>,
-        query_result_renderers: &[QueryResultRenderer<AIContextMenuSearchableAction>],
+        item_count: usize,
         app: &AppContext,
     ) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
@@ -1430,39 +1429,10 @@ impl AIContextMenu {
                 .upgrade(app)
                 .expect("View handle should be upgradeable.");
             let context_menu_ref = context_menu.as_ref(app);
-            let query_result_renderers = context_menu_ref
+            context_menu_ref
                 .search_bar_state
                 .as_ref(app)
-                .query_result_renderers();
-
-            match query_result_renderers {
-                Some(query_result_renderers) => {
-                    let query_result_iter = if range.end == 1 {
-                        // Despite being upper-bound exclusive, taking a slice where
-                        // the end of the range is out of bounds results in a panic.
-                        query_result_renderers[range.start..].iter()
-                    } else {
-                        query_result_renderers[range.start..range.end].iter()
-                    };
-                    query_result_iter
-                        .enumerate()
-                        .map(|(result_index, result_renderer)| {
-                            let result_index = result_index + range.start;
-                            SavePosition::new(
-                                result_renderer.render(
-                                    result_index,
-                                    selected_index == Some(result_index),
-                                    app,
-                                ),
-                                result_renderer.position_id.as_str(),
-                            )
-                            .finish()
-                        })
-                        .collect_vec()
-                        .into_iter()
-                }
-                None => Vec::new().into_iter(),
-            }
+                .render_results(range, selected_index, app)
         };
 
         let max_height: f32 = MAX_DISPLAYED_RESULT_COUNT as f32 * styles::ESTIMATED_RESULT_HEIGHT;
@@ -1471,7 +1441,7 @@ impl AIContextMenu {
                 self.state.scroll_state.clone(),
                 UniformList::new(
                     self.state.uniform_list_state.clone(),
-                    query_result_renderers.len(),
+                    item_count,
                     build_items,
                 )
                 .finish_scrollable(),
@@ -1550,7 +1520,7 @@ impl AIContextMenu {
 
         let state = self.search_bar_state.as_ref(app);
         let selected_index = state.selected_index();
-        let query_result_renderers = state.query_result_renderers();
+        let query_results = state.query_results();
 
         let mut column = Flex::column();
 
@@ -1579,12 +1549,12 @@ impl AIContextMenu {
             column.add_child(title);
         }
 
-        column.add_child(match query_result_renderers {
-            Some(query_result_renderers) if query_result_renderers.is_empty() => {
+        column.add_child(match query_results {
+            Some(query_results) if query_results.is_empty() => {
                 self.render_empty_state(Some(category), self.render_no_results(app), app)
             }
-            Some(query_result_renderers) => {
-                self.render_matching_results(selected_index, query_result_renderers, app)
+            Some(query_results) => {
+                self.render_matching_results(selected_index, query_results.len(), app)
             }
             None => self.render_empty_state(Some(category), Empty::new().finish(), app),
         });
@@ -1595,16 +1565,16 @@ impl AIContextMenu {
     fn render_all_categories_view(&self, app: &AppContext) -> Box<dyn Element> {
         let state = self.search_bar_state.as_ref(app);
         let selected_index = state.selected_index();
-        let query_result_renderers = state.query_result_renderers();
+        let query_results = state.query_results();
 
         let mut column = Flex::column();
 
-        column.add_child(match query_result_renderers {
-            Some(query_result_renderers) if query_result_renderers.is_empty() => {
+        column.add_child(match query_results {
+            Some(query_results) if query_results.is_empty() => {
                 self.render_empty_state(None, self.render_no_results(app), app)
             }
-            Some(query_result_renderers) => {
-                self.render_matching_results(selected_index, query_result_renderers, app)
+            Some(query_results) => {
+                self.render_matching_results(selected_index, query_results.len(), app)
             }
             None => self.render_empty_state(None, Empty::new().finish(), app),
         });

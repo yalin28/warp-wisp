@@ -1,10 +1,9 @@
 use std::marker::PhantomData;
 use std::ops::Range;
 
-use itertools::Itertools;
 use warpui::elements::{
-    ConstrainedBox, Container, Empty, Flex, ParentElement, SavePosition, ScrollStateHandle,
-    Scrollable, ScrollableElement, ScrollbarWidth, Text, UniformList, UniformListState,
+    ConstrainedBox, Container, Empty, Flex, ParentElement, ScrollStateHandle, Scrollable,
+    ScrollableElement, ScrollbarWidth, Text, UniformList, UniformListState,
 };
 use warpui::ui_components::components::{UiComponent, UiComponentStyles};
 use warpui::{
@@ -128,43 +127,16 @@ impl<T: Action + Clone> SearchResultsMenuView<T> {
                 .upgrade(app)
                 .expect("View handle should be upgradeable.");
             let search_results_menu_ref = search_results_menu.as_ref(app);
-            let query_result_renderers = search_results_menu_ref
+            search_results_menu_ref
                 .search_bar_state
                 .as_ref(app)
-                .query_result_renderers();
-
-            match query_result_renderers {
-                Some(query_result_renderers) => {
-                    let query_result_iter = if range.end == 1 {
-                        query_result_renderers[range.start..].iter()
-                    } else {
-                        query_result_renderers[range.start..range.end].iter()
-                    };
-                    query_result_iter
-                        .enumerate()
-                        .map(|(result_index, result_renderer)| {
-                            let result_index = result_index + range.start;
-                            SavePosition::new(
-                                result_renderer.render(
-                                    result_index,
-                                    selected_index == Some(result_index),
-                                    app,
-                                ),
-                                result_renderer.position_id.as_str(),
-                            )
-                            .finish()
-                        })
-                        .collect_vec()
-                        .into_iter()
-                }
-                None => Vec::new().into_iter(),
-            }
+                .render_results(range, selected_index, app)
         };
 
         let item_count = self
             .search_bar_state
             .as_ref(app)
-            .query_result_renderers()
+            .query_results()
             .map(|renderers| renderers.len())
             .unwrap_or(0);
 
@@ -257,7 +229,7 @@ impl<T: Action + Clone> SearchResultsMenuView<T> {
     pub fn has_results(&self, ctx: &AppContext) -> bool {
         self.search_bar_state
             .as_ref(ctx)
-            .query_result_renderers()
+            .query_results()
             .map(|results| !results.is_empty())
             .unwrap_or_default()
     }
@@ -281,7 +253,7 @@ impl<T: Action + Clone> SearchResultsMenuView<T> {
     pub fn render_search_results(&self, app: &AppContext) -> Box<dyn Element> {
         let state = self.search_bar_state.as_ref(app);
         let selected_index = state.selected_index();
-        let query_result_renderers = state.query_result_renderers();
+        let query_results = state.query_results();
 
         let active_filter = state.active_query_filter();
         let appearance = Appearance::as_ref(app);
@@ -313,11 +285,9 @@ impl<T: Action + Clone> SearchResultsMenuView<T> {
             );
         }
 
-        column.add_child(match query_result_renderers {
-            Some(query_result_renderers) if query_result_renderers.is_empty() => {
-                self.render_no_results(app)
-            }
-            Some(_query_result_renderers) => self.render_results(selected_index, app),
+        column.add_child(match query_results {
+            Some(query_results) if query_results.is_empty() => self.render_no_results(app),
+            Some(_query_results) => self.render_results(selected_index, app),
             None => Empty::new().finish(),
         });
 

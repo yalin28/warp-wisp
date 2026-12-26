@@ -1,12 +1,11 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use itertools::Itertools;
 use lazy_static::lazy_static;
 use warpui::elements::{
     Align, ConstrainedBox, Container, CornerRadius, Dismiss, Empty, Fill, Flex, ParentElement,
-    Radius, SavePosition, ScrollStateHandle, Scrollable, ScrollableElement, Shrinkable,
-    UniformList, UniformListState,
+    Radius, ScrollStateHandle, Scrollable, ScrollableElement, Shrinkable, UniformList,
+    UniformListState,
 };
 use warpui::presenter::ChildView;
 use warpui::ui_components::components::{UiComponent, UiComponentStyles};
@@ -208,7 +207,7 @@ impl ExternalSecretsMenu {
         &self,
         appearance: &Appearance,
         selected_index: usize,
-        query_result_renderers: &[QueryResultRenderer<ExternalSecretSearchItemAction>],
+        item_count: usize,
     ) -> Box<dyn Element> {
         let view_handle = self.handle.clone();
         let build_items = move |range: Range<usize>, app: &AppContext| {
@@ -216,48 +215,16 @@ impl ExternalSecretsMenu {
                 .upgrade(app)
                 .expect("View handle should upgradeable.")
                 .as_ref(app);
-            let query_result_renderers = secrets_view
-                .search_bar_state
-                .as_ref(app)
-                .query_result_renderers();
-            match query_result_renderers {
-                Some(query_result_renderers) => {
-                    let query_result_iter = if range.end == 1 {
-                        // Despite being upper-bound exclusive, taking a slice where
-                        // the end of the range is out of bounds results in a panic.
-                        query_result_renderers[range.start..].iter()
-                    } else {
-                        query_result_renderers[range.start..range.end].iter()
-                    };
-                    query_result_iter
-                        .enumerate()
-                        .map(|(result_index, result_renderer)| {
-                            let result_index = result_index + range.start;
-                            SavePosition::new(
-                                result_renderer.render(
-                                    result_index,
-                                    result_index == selected_index,
-                                    app,
-                                ),
-                                result_renderer.position_id.as_str(),
-                            )
-                            .finish()
-                        })
-                        .collect_vec()
-                        .into_iter()
-                }
-                None => Vec::new().into_iter(),
-            }
+            secrets_view.search_bar_state.as_ref(app).render_results(
+                range,
+                Some(selected_index),
+                app,
+            )
         };
 
         let scrollable_results = Scrollable::vertical(
             self.scroll_state.clone(),
-            UniformList::new(
-                self.list_state.clone(),
-                query_result_renderers.len(),
-                build_items,
-            )
-            .finish_scrollable(),
+            UniformList::new(self.list_state.clone(), item_count, build_items).finish_scrollable(),
             styles::SCROLLBAR_WIDTH,
             appearance.theme().nonactive_ui_detail().into(),
             appearance.theme().active_ui_detail().into(),
@@ -271,14 +238,14 @@ impl ExternalSecretsMenu {
     }
 
     fn render_results(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
-        let query_result_renderers = self.search_bar_state.as_ref(app).query_result_renderers();
+        let query_results = self.search_bar_state.as_ref(app).query_results();
         let selected_index = self.search_bar_state.as_ref(app).selected_index();
-        match (query_result_renderers, selected_index) {
-            (Some(query_result_renderers), _) if query_result_renderers.is_empty() => {
+        match (query_results, selected_index) {
+            (Some(query_results), _) if query_results.is_empty() => {
                 self.render_no_results(appearance)
             }
-            (Some(query_result_renderers), Some(selected_index)) => {
-                self.render_present_results(appearance, selected_index, query_result_renderers)
+            (Some(query_results), Some(selected_index)) => {
+                self.render_present_results(appearance, selected_index, query_results.len())
             }
             _ => Empty::new().finish(),
         }
