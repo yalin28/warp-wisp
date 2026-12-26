@@ -536,7 +536,11 @@ impl TerminalView {
                         appearance.ui_font_size(),
                     )
                     .with_clip(ClipConfig::end())
-                    .with_color(theme.main_text_color(theme.background()).into())
+                    .with_color(if pane.is_focused() {
+                        theme.active_ui_text_color().into()
+                    } else {
+                        theme.nonactive_ui_text_color().into()
+                    })
                     .finish(),
                 )
                 .with_max_width(110.)

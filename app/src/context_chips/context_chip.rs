@@ -172,7 +172,14 @@ impl ChipDisabledReason {
             Self::RequiresExecutable { command } if command == "gh" => {
                 "Requires the GitHub CLI".to_string()
             }
-            Self::RequiresExecutable { command } => format!("Requires the `{command}` command"),
+            Self::RequiresExecutable { command } => match crate::localization::current_language() {
+                crate::localization::AppLanguage::SimplifiedChinese => {
+                    format!("需要 `{command}` 命令")
+                }
+                crate::localization::AppLanguage::English => {
+                    format!("Requires the `{command}` command")
+                }
+            },
         }
     }
 }

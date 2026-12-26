@@ -1502,7 +1502,7 @@ fn create_minimalist_divider(
     let hoverable = Hoverable::new(item.mouse_state.clone(), |state| {
         let color = if crate::warp_lite::is_active() {
             if state.is_hovered() {
-                theme.accent().with_opacity(65)
+                theme.foreground().with_opacity(24)
             } else {
                 theme.surface_1()
             }

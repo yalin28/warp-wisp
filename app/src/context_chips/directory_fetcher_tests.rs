@@ -8,6 +8,19 @@ fn create_directory_item(name: &str, directory_type: DirectoryType) -> Directory
 }
 
 #[test]
+fn directory_menu_keeps_literal_names_and_parent_path() {
+    let folder = create_directory_item("Settings", DirectoryType::Directory);
+    assert_eq!(folder.name(), "Settings");
+    assert_eq!(folder.action_data(), "Settings");
+    let parent = create_directory_item("..", DirectoryType::NavigateToParent);
+    assert_eq!(
+        parent.name(),
+        crate::localization::text_owned(".. (Parent Directory)")
+    );
+    assert_eq!(parent.action_data(), "..");
+}
+
+#[test]
 fn test_sort_comparison_total_order() {
     // Test that sort_menu_items produces consistent ordering that prevents panics
     // by verifying the expected Directory < TextFile < OtherFile hierarchy

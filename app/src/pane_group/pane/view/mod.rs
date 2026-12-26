@@ -1,17 +1,13 @@
 pub mod header;
 pub mod header_content;
 
-use std::time::Duration;
-
 use header::PaneHeader;
 pub use header::PaneHeaderAction;
 pub use header::PaneHeaderAction::CustomAction as PaneHeaderCustomAction;
 pub use header_content::{
     HeaderContent, HeaderRenderContext, StandardHeader, StandardHeaderOptions,
 };
-use instant::Instant;
 use pathfinder_geometry::rect::RectF;
-use warpui::r#async::Timer;
 use warpui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, DropTarget, DropTargetData, Flex,
     MainAxisSize, ParentElement, Radius, SavePosition, Shrinkable,
@@ -39,7 +35,6 @@ use crate::util::bindings::CustomAction;
 
 #[cfg(any(test, feature = "cloud_sync"))]
 const HAS_SHARED_OBJECT_CONTEXT_KEY: &str = "PaneView_HasSharedObject";
-const FOCUS_FADE: Duration = Duration::from_millis(100);
 
 /// Max width applied to the pane header while the pane renders as a floating drag preview.
 /// During a pane drag the pane is laid out with unbounded constraints; `MainAxisSize::Min`
@@ -101,7 +96,6 @@ pub struct PaneView<P: BackingView> {
     header: ViewHandle<PaneHeader<P>>,
     is_being_dragged: bool,
     focus_handle: Option<PaneFocusHandle>,
-    focus_fade: Option<(Instant, f32)>,
 }
 
 impl<P: BackingView> PaneView<P> {
@@ -147,7 +141,6 @@ impl<P: BackingView> PaneView<P> {
             header,
             is_being_dragged: false,
             focus_handle: None,
-            focus_fade: None,
         }
     }
 
@@ -176,55 +169,13 @@ impl<P: BackingView> PaneView<P> {
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            PaneGroupFocusEvent::FocusChanged {
-                old_focused,
-                new_focused,
-            } => {
-                if crate::warp_lite::is_active()
-                    && self.pane_id.is_terminal_pane()
-                    && (self.pane_id == *old_focused || self.pane_id == *new_focused)
-                    && self
-                        .focus_handle
-                        .as_ref()
-                        .is_some_and(|h| h.is_in_split_pane(ctx))
-                {
-                    let from = self.focus_strength(self.pane_id == *old_focused);
-                    if self.focus_fade.is_none() {
-                        self.schedule_focus_frame(ctx);
-                    }
-                    self.focus_fade = Some((Instant::now(), from));
-                }
-                ctx.notify();
-            }
-            PaneGroupFocusEvent::InSplitPaneChanged
+            PaneGroupFocusEvent::FocusChanged { .. }
+            | PaneGroupFocusEvent::InSplitPaneChanged
             | PaneGroupFocusEvent::FocusedPaneMaximizedChanged => {
                 ctx.notify();
             }
             PaneGroupFocusEvent::ActiveSessionChanged { .. } => {}
         }
-    }
-
-    fn focus_strength(&self, focused: bool) -> f32 {
-        let target = if focused { 1. } else { 0. };
-        let Some((start, from)) = self.focus_fade else {
-            return target;
-        };
-        let t = (start.elapsed().as_secs_f32() / FOCUS_FADE.as_secs_f32()).min(1.);
-        from + (target - from) * t * (2. - t)
-    }
-
-    fn schedule_focus_frame(&self, ctx: &mut ViewContext<Self>) {
-        ctx.spawn(Timer::after(Duration::from_millis(16)), |me, _, ctx| {
-            if me
-                .focus_fade
-                .is_some_and(|(start, _)| start.elapsed() < FOCUS_FADE)
-            {
-                me.schedule_focus_frame(ctx);
-            } else {
-                me.focus_fade = None;
-            }
-            ctx.notify();
-        });
     }
 
     /// Returns the pane stack model.
@@ -503,29 +454,12 @@ impl<P: BackingView> View for PaneView<P> {
         if crate::warp_lite::is_active() && self.pane_id.is_terminal_pane() {
             let theme = appearance.theme();
             let split = split_pane_state.is_in_split_pane() && !split_pane_state.is_maximized();
-            let mut outline = theme.outline();
-            if split {
-                let active = theme.accent().with_opacity(52);
-                if self.focus_fade.is_some() {
-                    outline = outline
-                        .into_solid()
-                        .to_f32()
-                        .lerp(
-                            active.into_solid().to_f32(),
-                            self.focus_strength(split_pane_state.is_focused()),
-                        )
-                        .to_u8()
-                        .into();
-                } else if split_pane_state.is_focused() {
-                    outline = active;
-                }
-            }
             container = Container::new(container.finish())
                 .with_background(theme.background())
-                .with_border(Border::all(1.).with_border_fill(outline))
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(9.)))
-                .with_horizontal_padding(5.)
-                .with_padding_bottom(5.);
+                .with_border(Border::all(1.).with_border_fill(theme.outline()))
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(11.)))
+                .with_horizontal_padding(6.)
+                .with_padding_bottom(6.);
             container = if split {
                 container.with_uniform_margin(4.)
             } else {

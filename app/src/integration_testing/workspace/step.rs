@@ -117,11 +117,19 @@ pub fn check_lite_native_menus() -> Vec<TestStep> {
                 match language {
                     AppLanguage::English => assert_eq!(
                         titles,
-                        ["Warp", "File", "Edit", "View", "Tab", "Blocks", "Window"]
+                        [
+                            "Warp Lite",
+                            "File",
+                            "Edit",
+                            "View",
+                            "Tab",
+                            "Blocks",
+                            "Window"
+                        ]
                     ),
                     AppLanguage::SimplifiedChinese => assert_eq!(
                         titles,
-                        ["Warp", "文件", "编辑", "视图", "标签页", "块", "窗口"]
+                        ["Warp Lite", "文件", "编辑", "视图", "标签页", "块", "窗口"]
                     ),
                 }
                 for menu in &bar.menus {

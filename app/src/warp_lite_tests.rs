@@ -7,7 +7,8 @@ use warpui::{App, SingletonEntity};
 use crate::settings::{ThemeSettings, derived_theme_kind, respect_system_theme};
 use crate::terminal::ShowBlockDividers;
 use crate::test_util::settings::initialize_settings_for_tests;
-use crate::themes::theme::{RespectSystemTheme, ThemeKind};
+use crate::themes::default_themes::light_theme;
+use crate::themes::theme::{Fill, RespectSystemTheme, ThemeKind};
 
 #[test]
 fn block_dividers_default_off_only_in_lite_and_respect_saved_values() {
@@ -20,6 +21,19 @@ fn block_dividers_default_off_only_in_lite_and_respect_saved_values() {
             assert_eq!(*ShowBlockDividers::new(Some(saved)).value(), saved);
         }
     }
+}
+
+#[test]
+fn lite_accent_keeps_white_labels_and_preserves_terminal_colors() {
+    let standard = {
+        let _lite = FeatureFlag::WarpLite.override_enabled(false);
+        light_theme()
+    };
+    let _lite = FeatureFlag::WarpLite.override_enabled(true);
+    let lite = light_theme();
+    assert_ne!(lite.accent(), standard.accent());
+    assert_eq!(lite.font_color(lite.accent()), Fill::white());
+    assert_eq!(lite.terminal_colors(), standard.terminal_colors());
 }
 
 #[test]

@@ -308,6 +308,13 @@ fn load_default_monospace_font_family(ctx: &mut AppContext) -> anyhow::Result<Fa
 
 fn load_default_ui_font_family(ctx: &mut AppContext) -> anyhow::Result<FamilyId> {
     warpui::fonts::Cache::handle(ctx).update(ctx, |font_cache, _| {
+        #[cfg(target_os = "macos")]
+        if crate::warp_lite::is_active()
+            && let Ok(family) = font_cache.load_system_font("Helvetica Neue")
+        {
+            return Ok(family);
+        }
+
         let roboto = font_cache.load_family_from_bytes(
             "Roboto",
             vec![

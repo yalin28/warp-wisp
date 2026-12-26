@@ -42,6 +42,7 @@ use crate::context_chips::git_branch_on_click::{
 };
 use crate::context_chips::node_version_popup::{NodeVersionPopupEvent, NodeVersionPopupView};
 use crate::context_chips::spacing;
+use crate::localization::{self, AppLanguage};
 use crate::settings::{AISettings, AISettingsChangedEvent};
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};
 use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
@@ -579,7 +580,23 @@ impl GitBranchTrackingStatus {
         saw_status_token.then_some((ahead, behind, rebased))
     }
 
-    fn tooltip_text(&self) -> String {
+    fn tooltip_text(&self, language: AppLanguage) -> String {
+        if language == AppLanguage::SimplifiedChinese {
+            return match &self.upstream {
+                Some(upstream) if self.is_rebased() => format!("跟踪 {upstream} · 分支已变基"),
+                Some(upstream) if self.counts_available => format!(
+                    "跟踪 {upstream} · 领先 {} 个提交，落后 {} 个提交",
+                    self.ahead, self.behind
+                ),
+                Some(upstream) => format!("跟踪 {upstream} · 暂时无法获取提交差异"),
+                None if self.is_rebased() => "分支已变基，无法获取上游分支名称".to_string(),
+                None if self.counts_available => format!(
+                    "领先 {} 个提交，落后 {} 个提交，无法获取上游分支名称",
+                    self.ahead, self.behind
+                ),
+                None => "未设置上游分支".to_string(),
+            };
+        }
         match &self.upstream {
             Some(upstream) if self.is_rebased() => {
                 format!("Tracking {upstream} • branch was rebased")
@@ -759,6 +776,13 @@ impl CreateGitBranch {
         Self(branch_name.trim().to_string())
     }
 
+    fn label(&self, language: AppLanguage) -> String {
+        match language {
+            AppLanguage::SimplifiedChinese => format!("新建分支“{}”", self.0),
+            AppLanguage::English => format!("Create new branch \"{}\"", self.0),
+        }
+    }
+
     pub(crate) fn branch_name(&self) -> &str {
         &self.0
     }
@@ -776,7 +800,7 @@ impl GenericMenuItem for CreateGitBranch {
     }
 
     fn name(&self) -> String {
-        format!("Create new branch \"{}\"", self.0)
+        self.label(localization::current_language())
     }
 
     fn icon(&self, _app: &AppContext) -> Option<Icon> {
@@ -918,7 +942,7 @@ impl DisplayChip {
                     DisplayChipMenu::new(
                         Vec::<DirectoryItem>::new(),
                         Some(FixedFooter::new(Arc::new(DirectoryItem {
-                            name: ".. (Parent Directory)".to_string(),
+                            name: "..".to_string(),
                             directory_type: DirectoryType::NavigateToParent,
                         }))), // Show parent directory option
                         ChipMenuType::Directories,
@@ -1103,21 +1127,24 @@ impl DisplayChip {
         }
 
         // Cache the code review keybinding and subscribe to changes.
-        let code_review_keybinding =
-            keybinding_name_to_display_string(TOGGLE_RIGHT_PANEL_BINDING_NAME, ctx);
-        ctx.subscribe_to_model(
-            &KeybindingChangedNotifier::handle(ctx),
-            |me, _, event, ctx| {
-                let KeybindingChangedEvent::BindingChanged {
-                    binding_name,
-                    new_trigger,
-                } = event;
-                if binding_name == TOGGLE_RIGHT_PANEL_BINDING_NAME {
-                    me.code_review_keybinding = new_trigger.as_ref().map(|k| k.displayed());
-                    ctx.notify();
-                }
-            },
-        );
+        let code_review_keybinding = if crate::warp_lite::is_active() {
+            None
+        } else {
+            ctx.subscribe_to_model(
+                &KeybindingChangedNotifier::handle(ctx),
+                |me, _, event, ctx| {
+                    let KeybindingChangedEvent::BindingChanged {
+                        binding_name,
+                        new_trigger,
+                    } = event;
+                    if binding_name == TOGGLE_RIGHT_PANEL_BINDING_NAME {
+                        me.code_review_keybinding = new_trigger.as_ref().map(|k| k.displayed());
+                        ctx.notify();
+                    }
+                },
+            );
+            keybinding_name_to_display_string(TOGGLE_RIGHT_PANEL_BINDING_NAME, ctx)
+        };
 
         Self {
             mouse_state: Default::default(),
@@ -1357,7 +1384,7 @@ impl DisplayChip {
             if state.is_hovered() && is_interactive && !menu_open {
                 let tool_tip = appearance
                     .ui_builder()
-                    .tool_tip("Change git branch".to_string())
+                    .tool_tip(localization::text_owned("Change git branch"))
                     .build()
                     .finish();
                 stack.add_positioned_overlay_child(tool_tip, udi_tooltip_positioning());
@@ -1424,7 +1451,7 @@ impl DisplayChip {
             if state.is_hovered() {
                 let tool_tip = appearance
                     .ui_builder()
-                    .tool_tip("View pull request".to_string())
+                    .tool_tip(localization::text_owned("View pull request"))
                     .build()
                     .finish();
                 stack.add_positioned_overlay_child(tool_tip, udi_tooltip_positioning());
@@ -1473,7 +1500,7 @@ impl DisplayChip {
             .or_else(|| GitBranchTrackingStatus::from_display_text(&self.text));
         let tooltip_text = tracking_status
             .as_ref()
-            .map(GitBranchTrackingStatus::tooltip_text);
+            .map(|status| status.tooltip_text(localization::current_language()));
 
         let hover = Hoverable::new(self.mouse_state.clone(), move |state| {
             let branch = tracking_status
@@ -1640,17 +1667,18 @@ impl DisplayChip {
 
         // Code review is only supported on local sessions and
         // on remote sessions with a connected host ID.
-        let supports_code_review = self
-            .session_context
-            .as_ref()
-            .map(|ctx| match ctx.session.session_type() {
-                SessionType::Local => true,
-                SessionType::WarpifiedRemote { host_id: Some(_) } => {
-                    FeatureFlag::RemoteCodeReview.is_enabled()
-                }
-                SessionType::WarpifiedRemote { host_id: None } => false,
-            })
-            .unwrap_or(false);
+        let supports_code_review = !crate::warp_lite::is_active()
+            && self
+                .session_context
+                .as_ref()
+                .map(|ctx| match ctx.session.session_type() {
+                    SessionType::Local => true,
+                    SessionType::WarpifiedRemote { host_id: Some(_) } => {
+                        FeatureFlag::RemoteCodeReview.is_enabled()
+                    }
+                    SessionType::WarpifiedRemote { host_id: None } => false,
+                })
+                .unwrap_or(false);
 
         let diff_stats_display = if supports_code_review {
             // Get the keybinding for the tooltip
@@ -1677,7 +1705,7 @@ impl DisplayChip {
                     let tool_tip = appearance
                         .ui_builder()
                         .tool_tip_with_sublabel(
-                            "View changes".to_string(),
+                            localization::text_owned("View changes"),
                             code_review_keybinding.clone(),
                         )
                         .build()
@@ -1769,7 +1797,7 @@ impl DisplayChip {
                 if state.is_hovered() {
                     let tool_tip = appearance
                         .ui_builder()
-                        .tool_tip("Change working directory".to_string())
+                        .tool_tip(localization::text_owned("Change working directory"))
                         .build()
                         .finish();
 
@@ -1816,7 +1844,7 @@ impl DisplayChip {
                 if state.is_hovered() && !is_cli_agent_active {
                     let tool_tip = appearance
                         .ui_builder()
-                        .tool_tip("Working directory".to_string())
+                        .tool_tip(localization::text_owned("Working directory"))
                         .build()
                         .finish();
 
@@ -1829,6 +1857,9 @@ impl DisplayChip {
             .finish()
         };
 
+        #[cfg(feature = "integration_tests")]
+        let button =
+            warpui::elements::SavePosition::new(button, "prompt:working_directory").finish();
         stack.add_child(button);
 
         if menu_open {

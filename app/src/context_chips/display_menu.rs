@@ -9,8 +9,8 @@ use instant::Instant;
 use pathfinder_geometry::vector::vec2f;
 use warp_core::ui::appearance::Appearance;
 use warp_core::ui::builder::MIN_FONT_SIZE;
-use warp_core::ui::theme::Fill;
 use warp_core::ui::theme::color::internal_colors;
+use warp_core::ui::theme::{Fill, WarpTheme};
 use warp_editor::editor::NavigationKey;
 use warpui::r#async::Timer;
 use warpui::clipboard::ClipboardContent;
@@ -88,6 +88,40 @@ pub enum ChipMenuType {
     Environments,
 }
 
+impl ChipMenuType {
+    fn is_lite_picker(self) -> bool {
+        matches!(self, Self::Directories | Self::Branches) && crate::warp_lite::is_active()
+    }
+
+    fn selection_colors(self, theme: &WarpTheme) -> (ColorU, Fill) {
+        if self.is_lite_picker() {
+            let accent = theme.accent();
+            return (theme.font_color(accent).into_solid(), accent);
+        }
+        match self {
+            Self::Environments => (
+                theme.main_text_color(theme.surface_2()).into_solid(),
+                internal_colors::fg_overlay_4(theme),
+            ),
+            Self::Directories | Self::Branches | Self::CodeReview => (
+                theme.main_text_color(theme.accent()).into_solid(),
+                theme.accent(),
+            ),
+        }
+    }
+
+    fn style_row(self, row: Container, divider: Border) -> Container {
+        if self.is_lite_picker() {
+            row.with_horizontal_margin(PICKER_INSET)
+                .with_horizontal_padding(LABEL_HORIZONTAL_PADDING - PICKER_INSET)
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+        } else {
+            row.with_border(divider)
+        }
+    }
+}
+
+const PICKER_INSET: f32 = 5.;
 const LABEL_HORIZONTAL_PADDING: f32 = 14.;
 const SEARCH_INPUT_HORIZONTAL_PADDING: f32 = 8.;
 const LABEL_VERTICAL_PADDING: f32 = 5.;
@@ -323,7 +357,7 @@ impl DisplayChipMenu {
                             unreachable!("search input should not be constructed")
                         }
                     };
-                    editor.set_placeholder_text(placeholder_text, ctx);
+                    editor.bind_localized_placeholder(placeholder_text, ctx);
                     editor
                 }))
             }
@@ -959,28 +993,9 @@ impl DisplayChipMenu {
             Hoverable::new(footer_option.mouse_state.clone(), move |mouse_state| {
                 let is_active = mouse_state.is_hovered() || is_footer_selected;
 
-                let background_color = if is_active {
-                    match chip_menu_type {
-                        ChipMenuType::Environments => Some(internal_colors::fg_overlay_4(theme)),
-                        ChipMenuType::Directories
-                        | ChipMenuType::Branches
-                        | ChipMenuType::CodeReview => Some(theme.accent()),
-                    }
-                } else {
-                    None
-                };
-
+                let (selected_text, selected_background) = chip_menu_type.selection_colors(theme);
                 let text_color = if is_active {
-                    match chip_menu_type {
-                        ChipMenuType::Environments => {
-                            theme.main_text_color(theme.surface_2()).into_solid()
-                        }
-                        ChipMenuType::Directories
-                        | ChipMenuType::Branches
-                        | ChipMenuType::CodeReview => {
-                            theme.main_text_color(theme.accent()).into_solid()
-                        }
-                    }
+                    selected_text
                 } else {
                     theme.sub_text_color(theme.surface_2()).into_solid()
                 };
@@ -1026,14 +1041,13 @@ impl DisplayChipMenu {
 
                 let mut container = Container::new(updated_text.finish())
                     .with_horizontal_padding(item_horizontal_padding)
-                    .with_vertical_padding(item_vertical_padding)
-                    .with_border(Border::top(1.0));
-
-                if let Some(bg_color) = background_color {
-                    container = container.with_background(bg_color);
+                    .with_vertical_padding(item_vertical_padding);
+                if is_active {
+                    container = container.with_background(selected_background);
                 }
-
-                container.finish()
+                chip_menu_type
+                    .style_row(container, Border::top(1.))
+                    .finish()
             })
             .on_click(|ctx, _, _| {
                 ctx.dispatch_typed_action(DisplayChipMenuAction::SelectFixedFooterOption);
@@ -1089,14 +1103,23 @@ impl DisplayChipMenu {
                             theme.sub_text_color(theme.surface_2()).into_solid(),
                         ),
                     };
-                return Container::new(
-                    Text::new(label, appearance.ui_font_family(), font_size)
-                        .with_color(text_color)
-                        .finish(),
+                let empty = Container::new(
+                    Text::new(
+                        crate::localization::text_owned(label),
+                        appearance.ui_font_family(),
+                        font_size,
+                    )
+                    .with_color(text_color)
+                    .finish(),
                 )
                 .with_horizontal_padding(horizontal_padding)
                 .with_vertical_padding(vertical_padding)
                 .finish();
+                #[cfg(feature = "integration_tests")]
+                let empty = SavePosition::new(empty, "prompt:empty_results")
+                    .for_single_frame()
+                    .finish();
+                return empty;
             }
             return Empty::new().finish();
         }
@@ -1132,21 +1155,12 @@ impl DisplayChipMenu {
                         };
                         let icon_size = font_size * 0.8; // Icon slightly smaller than text
 
-                        let (main_text, selected_background) = match chip_menu_type {
-                            ChipMenuType::Environments => (
-                                theme.main_text_color(theme.surface_2()).into_solid(),
-                                is_selected.then_some(internal_colors::fg_overlay_4(theme)),
-                            ),
-                            ChipMenuType::Directories
-                            | ChipMenuType::Branches
-                            | ChipMenuType::CodeReview => {
-                                if is_selected {
-                                    let bg = theme.accent();
-                                    (theme.main_text_color(bg).into_solid(), Some(bg))
-                                } else {
-                                    (theme.main_text_color(theme.surface_2()).into_solid(), None)
-                                }
-                            }
+                        let (selected_text, selected_background) =
+                            chip_menu_type.selection_colors(theme);
+                        let main_text = if is_selected {
+                            selected_text
+                        } else {
+                            theme.main_text_color(theme.surface_2()).into_solid()
                         };
 
                         // Create main container with SpaceBetween to float right elements to far right
@@ -1251,15 +1265,17 @@ impl DisplayChipMenu {
                             .with_horizontal_padding(item_horizontal_padding)
                             .with_vertical_padding(item_vertical_padding);
 
-                        if !matches!(chip_menu_type, ChipMenuType::Environments)
+                        if is_selected {
+                            container = container.with_background(selected_background);
+                        }
+                        let divider = if !matches!(chip_menu_type, ChipMenuType::Environments)
                             && (is_selected || index < filtered_items_length - 1)
                         {
-                            container = container.with_border(Border::bottom(1.0));
-                        }
-
-                        if let Some(bg) = selected_background {
-                            container = container.with_background(bg);
-                        }
+                            Border::bottom(1.)
+                        } else {
+                            Border::default()
+                        };
+                        let container = chip_menu_type.style_row(container, divider);
 
                         SavePosition::new(
                             EventHandler::new(container.finish())
@@ -1346,7 +1362,8 @@ impl View for DisplayChipMenu {
         // Create vertical flex container for main content + search input + sticky fixed footer option
         let mut main_container = Flex::column();
 
-        let border_radius = Radius::Pixels(6.);
+        let lite_picker = self.chip_menu_type.is_lite_picker();
+        let border_radius = Radius::Pixels(if lite_picker { 10. } else { 6. });
 
         match self.chip_menu_type {
             ChipMenuType::Environments => {
@@ -1383,15 +1400,27 @@ impl View for DisplayChipMenu {
                         .build()
                         .finish();
 
-                    let search_input_container = Container::new(search_input)
-                        .with_horizontal_padding(SEARCH_INPUT_HORIZONTAL_PADDING)
-                        .with_vertical_padding(2.)
-                        .with_background(theme.surface_1())
-                        .with_border(Border::all(1.0).with_border_color(theme.surface_2().into()))
-                        .with_corner_radius(CornerRadius::with_top(border_radius))
-                        .finish();
-
-                    main_container.add_child(search_input_container);
+                    let search = Container::new(search_input).with_vertical_padding(2.);
+                    let search = if lite_picker {
+                        search
+                            .with_uniform_margin(PICKER_INSET)
+                            .with_horizontal_padding(SEARCH_INPUT_HORIZONTAL_PADDING - PICKER_INSET)
+                            .with_background(internal_colors::fg_overlay_1(theme))
+                            .with_border(
+                                Border::all(1.)
+                                    .with_border_fill(internal_colors::fg_overlay_2(theme)),
+                            )
+                            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                    } else {
+                        search
+                            .with_horizontal_padding(SEARCH_INPUT_HORIZONTAL_PADDING)
+                            .with_background(theme.surface_1())
+                            .with_border(
+                                Border::all(1.0).with_border_color(theme.surface_2().into()),
+                            )
+                            .with_corner_radius(CornerRadius::with_top(border_radius))
+                    };
+                    main_container.add_child(search.finish());
                 }
                 if let Some(ref footer_option) = self.fixed_footer {
                     main_container.add_child(self.render_fixed_footer_option(app, footer_option));
@@ -1412,6 +1441,12 @@ impl View for DisplayChipMenu {
                 .with_corner_radius(CornerRadius::with_all(border_radius));
 
             let menu_container = match self.chip_menu_type {
+                ChipMenuType::Directories | ChipMenuType::Branches if lite_picker => menu_container
+                    .with_background(theme.background())
+                    .with_border(
+                        Border::all(1.).with_border_fill(internal_colors::fg_overlay_2(theme)),
+                    )
+                    .with_drop_shadow(DropShadow::default()),
                 ChipMenuType::Environments => menu_container
                     .with_border(
                         Border::all(1.)

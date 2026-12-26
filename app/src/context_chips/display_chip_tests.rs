@@ -5,6 +5,7 @@ use crate::context_chips::display_chip::PromptChipShellCommand;
 use crate::context_chips::display_menu::GenericMenuItem;
 use crate::context_chips::git_branch_on_click::GitBranchOnClickValue;
 use crate::context_chips::{ContextChipKind, github_pr_display_text_from_url};
+use crate::localization::AppLanguage;
 use crate::ui_components::icons::Icon;
 
 #[test]
@@ -125,8 +126,12 @@ fn test_git_branch_tracking_status_tooltip_reports_fallback_counts_without_upstr
     let status = GitBranchTrackingStatus::from_display_text("feature-a • ↑2 ↓1").unwrap();
 
     assert_eq!(
-        status.tooltip_text(),
+        status.tooltip_text(AppLanguage::English),
         "Ahead 2, behind 1; upstream name is unavailable"
+    );
+    assert_eq!(
+        status.tooltip_text(AppLanguage::SimplifiedChinese),
+        "领先 2 个提交，落后 1 个提交，无法获取上游分支名称"
     );
 }
 
@@ -240,7 +245,14 @@ fn test_git_branch_menu_icon_uses_worktree_icon_for_linked_worktree() {
 #[test]
 fn test_create_git_branch_menu_name_quotes_query() {
     let item = CreateGitBranch::new("feature/xyz".to_string());
-    assert_eq!(item.name(), "Create new branch \"feature/xyz\"");
+    assert_eq!(
+        item.label(AppLanguage::SimplifiedChinese),
+        "新建分支“feature/xyz”"
+    );
+    assert_eq!(
+        item.label(AppLanguage::English),
+        "Create new branch \"feature/xyz\""
+    );
 }
 
 #[test]
@@ -260,7 +272,10 @@ fn test_create_git_branch_action_data_returns_branch_name() {
 fn test_create_git_branch_trims_whitespace_in_constructor() {
     let item = CreateGitBranch::new("  feature/xyz  ".to_string());
     assert_eq!(item.branch_name(), "feature/xyz");
-    assert_eq!(item.name(), "Create new branch \"feature/xyz\"");
+    assert_eq!(
+        item.label(AppLanguage::English),
+        "Create new branch \"feature/xyz\""
+    );
 }
 
 #[test]

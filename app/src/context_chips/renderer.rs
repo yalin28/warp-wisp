@@ -196,11 +196,13 @@ impl Renderer {
                 return container.finish();
             }
 
-            let tooltip = appearance.ui_builder().tool_tip(
-                self.tooltip_override_text
-                    .clone()
-                    .unwrap_or_else(|| crate::localization::text_owned(self.chip.title())),
-            );
+            let label = self
+                .tooltip_override_text
+                .as_deref()
+                .unwrap_or_else(|| self.chip.title());
+            let tooltip = appearance
+                .ui_builder()
+                .tool_tip(crate::localization::text_owned(label));
             let mut stack = Stack::new();
             stack.add_child(container.finish());
             stack.add_positioned_overlay_child(

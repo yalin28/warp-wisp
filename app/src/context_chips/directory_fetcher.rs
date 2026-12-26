@@ -182,7 +182,14 @@ impl GenericMenuItem for DirectoryItem {
     }
 
     fn name(&self) -> String {
-        self.name.clone()
+        match self.directory_type {
+            DirectoryType::NavigateToParent => {
+                crate::localization::text_owned(".. (Parent Directory)")
+            }
+            DirectoryType::Directory | DirectoryType::TextFile | DirectoryType::OtherFile => {
+                self.name.clone()
+            }
+        }
     }
 
     fn icon(&self, _app: &AppContext) -> Option<Icon> {

@@ -198,7 +198,14 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
         }
     }
     menu_items.push(MenuItem::Separator);
-    menu_items.push(standard_menu_item(StandardAction::Hide, "Hide Warp"));
+    menu_items.push(standard_menu_item(
+        StandardAction::Hide,
+        if crate::warp_lite::is_active() {
+            "Hide Warp Lite"
+        } else {
+            "Hide Warp"
+        },
+    ));
     menu_items.push(standard_menu_item(
         StandardAction::HideOtherApps,
         "Hide Others",
@@ -206,7 +213,11 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
     menu_items.push(standard_menu_item(StandardAction::ShowAllApps, "Show All"));
     menu_items.push(MenuItem::Separator);
     menu_items.push(MenuItem::Custom(CustomMenuItem::new(
-        &menu_text("Set Warp as Default Terminal"),
+        &menu_text(if crate::warp_lite::is_active() {
+            "Set Warp Lite as Default Terminal"
+        } else {
+            "Set Warp as Default Terminal"
+        }),
         move |ctx| {
             DefaultTerminal::handle(ctx).update(ctx, |default_terminal, ctx| {
                 default_terminal.make_warp_default(ctx)
@@ -225,8 +236,22 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
         None,
     )));
     menu_items.push(MenuItem::Separator);
-    menu_items.push(standard_menu_item(StandardAction::Quit, "Quit Warp"));
-    Menu::new(menu_text("Warp"), menu_items)
+    menu_items.push(standard_menu_item(
+        StandardAction::Quit,
+        if crate::warp_lite::is_active() {
+            "Quit Warp Lite"
+        } else {
+            "Quit Warp"
+        },
+    ));
+    Menu::new(
+        menu_text(if crate::warp_lite::is_active() {
+            "Warp Lite"
+        } else {
+            "Warp"
+        }),
+        menu_items,
+    )
 }
 
 fn make_new_file_menu(ctx: &AppContext) -> Menu {

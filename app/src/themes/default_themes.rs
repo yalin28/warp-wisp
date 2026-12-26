@@ -273,10 +273,15 @@ pub fn dark_theme() -> WarpTheme {
 }
 
 pub fn light_theme() -> WarpTheme {
+    let accent = if crate::warp_lite::is_active() {
+        0x2866D5FF
+    } else {
+        0x00C2FFFF
+    };
     WarpTheme::new(
         Fill::Solid(ColorU::white()),
         ColorU::new(17, 17, 17, OPAQUE),
-        Fill::Solid(ColorU::from_u32(0x00c2ffff)),
+        Fill::Solid(ColorU::from_u32(accent)),
         None,
         Some(Details::Lighter),
         light_mode_colors(),

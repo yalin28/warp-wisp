@@ -45,9 +45,43 @@ pub fn test_lite_file_tree() -> Builder {
         .with_setup(|utils| {
             let root = utils.test_dir();
             write_all_rc_files_for_test(&root, "cd \"$HOME\"");
+            std::fs::create_dir(root.join("Applications")).unwrap();
+            std::fs::create_dir(root.join("中文目录")).unwrap();
             std::fs::write(root.join("中文 示例.md"), "本地文件\n").unwrap();
         })
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
+        .with_step(
+            TestStep::new("Browse the current working directory")
+                .with_click_on_saved_position("prompt:working_directory")
+                .add_assertion(|app, window_id| {
+                    app.read(|ctx| {
+                        async_assert!(
+                            ctx.element_position_by_id_at_last_frame(window_id, "MenuPromptChip-0")
+                                .is_some()
+                        )
+                    })
+                }),
+        )
+        .with_step(TestStep::new("Directory picker").with_take_screenshot("directory.png"))
+        .with_step(
+            TestStep::new("Filter out every directory")
+                .with_typed_characters(&["zznomatch"])
+                .add_assertion(|app, window_id| {
+                    app.read(|ctx| {
+                        async_assert!(
+                            ctx.element_position_by_id_at_last_frame(
+                                window_id,
+                                "prompt:empty_results"
+                            )
+                            .is_some()
+                        )
+                    })
+                }),
+        )
+        .with_step(
+            TestStep::new("Empty directory results").with_take_screenshot("no-directory.png"),
+        )
+        .with_step(TestStep::new("Close the directory picker").with_keystrokes(&["escape"]))
         .with_step(TestStep::new("Start draft").with_typed_characters(&["echo "]))
         .with_step(toggle(true))
         .with_step(
