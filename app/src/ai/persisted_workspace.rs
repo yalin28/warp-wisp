@@ -1,15 +1,20 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+#[cfg(any(test, feature = "codebase_indexing"))]
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
 use anyhow::Context;
 use chrono::Utc;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::full_source_code_embedding::manager::{
     CodebaseIndexManager, CodebaseIndexManagerEvent,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::project_context::model::{ProjectContextModel, ProjectContextModelEvent};
-use codebase_context::workspace::{WorkspaceMetadata, WorkspaceMetadataEvent};
+use codebase_context::workspace::WorkspaceMetadata;
+#[cfg(any(test, feature = "codebase_indexing"))]
+use codebase_context::workspace::WorkspaceMetadataEvent;
 use itertools::Itertools;
 #[cfg(feature = "agent_mode")]
 use lsp::LanguageId;
@@ -21,26 +26,34 @@ use lsp::supported_servers::LSPServerType;
 use lsp::{LspManagerModel, LspServerConfig};
 #[cfg(feature = "local_fs")]
 use repo_metadata::RepoMetadataModel;
+#[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg(feature = "local_fs")]
 use repo_metadata::repositories::{DetectedRepositories, DetectedRepositoriesEvent};
 #[cfg(feature = "agent_mode")]
 use serde::{Deserialize, Serialize};
 #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use warp_core::channel::ChannelState;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use warp_core::features::FeatureFlag;
 use warp_errors::report_if_error;
+#[cfg(all(feature = "local_fs", any(test, feature = "codebase_indexing")))]
+use warp_util::local_or_remote_path::LocalOrRemotePath;
 #[cfg(feature = "local_fs")]
-use warp_util::{local_or_remote_path::LocalOrRemotePath, standardized_path::StandardizedPath};
+use warp_util::standardized_path::StandardizedPath;
 #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use warpui::windowing::WindowManager;
 use warpui::{AppContext, Entity, ModelContext, SingletonEntity};
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::AIRequestUsageModel;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::blocklist::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel};
+#[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg(feature = "local_fs")]
 use crate::ai::codebase_auto_indexing::{
     CodebaseAutoIndexingSurface, auto_index_candidate_roots, should_auto_index_codebase,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::metadata_project_rules::read_project_rule_contents;
 #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::code::language_server_shutdown_manager::LanguageServerShutdownManager;
@@ -51,10 +64,12 @@ use crate::persistence::ModelEvent;
 use crate::send_telemetry_from_ctx;
 #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::server::server_api::ServerApiProvider;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::settings::CodeSettings;
 use crate::terminal::TerminalView;
 #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::terminal::local_shell::LocalShellState;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::workspaces::user_workspaces::{UserWorkspaces, UserWorkspacesEvent};
 #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::{view_components::DismissibleToast, workspace::ToastStack};
@@ -252,6 +267,7 @@ impl PersistedWorkspace {
             HashMap<LSPServerType, EnablementState>,
         >,
         model_event_sender: Option<SyncSender<ModelEvent>>,
+        #[cfg_attr(not(any(test, feature = "codebase_indexing")), allow(unused_variables))]
         ctx: &mut ModelContext<Self>,
     ) -> Self {
         let metadata: HashMap<PathBuf, Workspace> = metadata
@@ -275,6 +291,7 @@ impl PersistedWorkspace {
             })
             .collect();
 
+        #[cfg(any(test, feature = "codebase_indexing"))]
         if FeatureFlag::FullSourceCodeEmbedding.is_enabled() {
             ctx.subscribe_to_model(&CodebaseIndexManager::handle(ctx), |me, _, event, ctx| {
                 match event {
@@ -351,6 +368,7 @@ impl PersistedWorkspace {
         // `index_repo` stays behind its own gates, and
         // `CodebaseIndexManager::index_directory` no-ops when indexing is
         // disabled.
+        #[cfg(any(test, feature = "codebase_indexing"))]
         #[cfg(feature = "local_fs")]
         if !cfg!(any(
             test,
@@ -629,15 +647,18 @@ impl PersistedWorkspace {
         );
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     fn on_settings_changed(&mut self, ctx: &mut ModelContext<Self>) {
         Self::maybe_enable_codebase_indexing(ctx);
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     pub fn on_user_changed(&self, ctx: &mut ModelContext<Self>) {
         Self::maybe_enable_codebase_indexing(ctx);
     }
 
     /// Enables or disables codebase indexing according to the setting.
+    #[cfg(any(test, feature = "codebase_indexing"))]
     fn maybe_enable_codebase_indexing(ctx: &mut ModelContext<Self>) {
         CodebaseIndexManager::handle(ctx).update(ctx, |manager, ctx| {
             if !manager.is_indexing_enabled() {
@@ -653,6 +674,7 @@ impl PersistedWorkspace {
         });
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     fn enable_codebase_indexing(
         manager: &mut CodebaseIndexManager,
         ctx: &mut ModelContext<CodebaseIndexManager>,
@@ -680,6 +702,7 @@ impl PersistedWorkspace {
     }
 
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
+    #[cfg(any(test, feature = "codebase_indexing"))]
     fn index_repo(&self, directory_path: PathBuf, ctx: &mut ModelContext<Self>) {
         ProjectContextModel::handle(ctx).update(ctx, |model, ctx| {
             let _ = model.index_and_store_rules(
@@ -745,6 +768,7 @@ impl PersistedWorkspace {
                 );
             }
         }
+        #[cfg(any(test, feature = "codebase_indexing"))]
         self.index_repo(path.clone(), ctx);
         ctx.emit(PersistedWorkspaceEvent::WorkspaceAdded { path });
     }
@@ -766,6 +790,7 @@ impl PersistedWorkspace {
         }
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     fn handle_index_metadata_event(&mut self, root_path: &PathBuf, event: WorkspaceMetadataEvent) {
         match event {
             WorkspaceMetadataEvent::Queried => {
@@ -827,6 +852,7 @@ impl PersistedWorkspace {
 
     /// Triggers an incremental sync for the codebase context when a new conversation starts.
     /// This ensures that the codebase index is up-to-date before the conversation begins.
+    #[cfg(any(test, feature = "codebase_indexing"))]
     fn trigger_incremental_sync_for_conversation(
         &mut self,
         terminal_view_id: warpui::EntityId,
@@ -872,6 +898,7 @@ impl PersistedWorkspace {
         }
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     fn clean_up_expired_metadata(
         &self,
         indices_to_remove: Arc<Vec<PathBuf>>,
@@ -917,6 +944,7 @@ impl PersistedWorkspace {
     }
 
     #[cfg(feature = "local_fs")]
+    #[cfg(any(test, feature = "codebase_indexing"))]
     fn clean_up_deleted_indices(&self, ctx: &mut ModelContext<Self>) {
         CodebaseIndexManager::handle(ctx).update(ctx, |codebase_manager, ctx| {
             codebase_manager.clean_up_deleted_indices(ctx);

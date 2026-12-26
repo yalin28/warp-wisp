@@ -47,6 +47,7 @@ cfg_if::cfg_if! {
 
 /// State for a shared buffer including the file ID and buffer handle.
 #[derive(Debug, Clone)]
+#[cfg_attr(not(any(test, feature = "codebase_indexing")), allow(dead_code))]
 pub struct BufferState {
     pub file_id: FileId,
     pub buffer: ModelHandle<Buffer>,

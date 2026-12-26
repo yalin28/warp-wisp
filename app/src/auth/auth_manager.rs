@@ -18,6 +18,7 @@ use super::user::User;
 use super::user_properties::UserProperties;
 use crate::ai::AIRequestUsageModel;
 use crate::ai::llms::LLMPreferences;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::persisted_workspace::PersistedWorkspace;
 use crate::persistence::ModelEvent;
 use crate::server::cloud_objects::update_manager::UpdateManager;
@@ -220,6 +221,7 @@ impl AuthManager {
                     prefs.update_feature_model_choices(Ok(llms), ctx);
                 });
 
+                #[cfg(any(test, feature = "codebase_indexing"))]
                 PersistedWorkspace::handle(ctx).update(ctx, |index_manager_updater, ctx| {
                     index_manager_updater.on_user_changed(ctx);
                 });

@@ -53,6 +53,7 @@ impl SetupClientEventReporter {
         result
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     pub(crate) fn record_value_detached<T>(
         &self,
         step: SetupStep,
@@ -125,6 +126,7 @@ pub(crate) enum SetupStep {
     EnvironmentRepoClone,
     CacheSetup,
     EnvironmentSetupCommands,
+    #[cfg(any(test, feature = "codebase_indexing"))]
     EnvironmentCodebaseIndexing,
 }
 
@@ -146,6 +148,7 @@ impl SetupStep {
             Self::EnvironmentSetupCommands => {
                 span_and_name!("setup_environment_setup_commands")
             }
+            #[cfg(any(test, feature = "codebase_indexing"))]
             Self::EnvironmentCodebaseIndexing => {
                 span_and_name!("setup_environment_codebase_indexing")
             }

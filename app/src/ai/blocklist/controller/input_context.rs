@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chrono::Local;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::full_source_code_embedding::manager::CodebaseIndexManager;
 use lazy_static::lazy_static;
 use regex::Regex;
@@ -23,6 +24,7 @@ use crate::cloud_object::model::persistence::CloudModel;
 use crate::cloud_object::{
     GenericCloudObject, GenericStringObjectFormat, JsonObjectType, ObjectType,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg(not(target_family = "wasm"))]
 use crate::remote_server::codebase_index_model::RemoteCodebaseIndexModel;
 use crate::terminal::TerminalView;
@@ -67,6 +69,7 @@ pub(super) fn input_context_for_request(
         context.push(AIAgentContext::ExecutionEnvironment(env));
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     if FeatureFlag::FullSourceCodeEmbedding.is_enabled()
         && FeatureFlag::CrossRepoContext.is_enabled()
     {
@@ -97,6 +100,7 @@ pub(super) fn input_context_for_request(
     context.into()
 }
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 fn add_local_codebase_context(context: &mut Vec<AIAgentContext>, app: &AppContext) {
     for (codebase_path, status) in
         CodebaseIndexManager::as_ref(app).get_codebase_index_statuses(app)
@@ -118,6 +122,7 @@ fn add_local_codebase_context(context: &mut Vec<AIAgentContext>, app: &AppContex
     }
 }
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg(not(target_family = "wasm"))]
 fn add_remote_codebase_context(
     context: &mut Vec<AIAgentContext>,
@@ -135,6 +140,7 @@ fn add_remote_codebase_context(
     }
 }
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg(target_family = "wasm")]
 fn add_remote_codebase_context(
     _context: &mut Vec<AIAgentContext>,

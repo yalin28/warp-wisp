@@ -35,7 +35,7 @@ path = "src/bin/stable.rs"
 [dependencies]
 agent_history.workspace = true
 ai.workspace = true
-codebase_context.workspace = true
+codebase_context = { workspace = true, features = ["indexing"] }
 anyhow.workspace = true
 async-channel.workspace = true
 async-fs.workspace = true

@@ -39,9 +39,10 @@ use warp_errors::{AnyhowErrorExt, ErrorExt, register_error, report_error};
 use warp_managed_secrets::client::ManagedSecretsClient;
 use warp_server_client::HttpStatusError;
 use warp_server_client::auth::{AuthClientImpl, AuthEvent, EXPERIMENT_ID_HEADER};
+#[cfg(any(test, feature = "codebase_indexing"))]
+use warp_server_client::base_client::TEAM_UID_HEADER;
 use warp_server_client::base_client::{
     AmbientHeaderPolicy, AuthenticatedGraphqlConfig, BaseClient, GraphqlRoutingConfig,
-    TEAM_UID_HEADER,
 };
 use warp_server_client::iap::{IapManager, IapState};
 use warp_server_client::network_logging::NetworkLogModel;
@@ -52,9 +53,11 @@ use workspace::WorkspaceClient;
 use super::experiments::{ServerExperiment, ServerExperiments};
 use crate::ChannelState;
 use crate::ai::ambient_agents::AmbientAgentTaskId;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::get_relevant_files::api::{GetRelevantFiles, GetRelevantFilesResponse};
 use crate::auth::auth_manager::AuthManager;
 use crate::auth::auth_state::AuthState;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::server::team_scope::RequestTeamScope;
 use crate::server::telemetry::TelemetryApi;
 use crate::settings::PrivacySettingsSnapshot;
@@ -885,6 +888,7 @@ impl ServerApi {
         api.flush_and_persist_events(max_event_count, settings_snapshot)
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     pub async fn get_relevant_files(
         &self,
         request: &GetRelevantFiles,

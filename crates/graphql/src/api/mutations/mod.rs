@@ -32,6 +32,7 @@ pub mod empty_trash;
 pub mod expire_api_key;
 #[cfg(feature = "api_keys")]
 pub mod generate_api_key;
+#[cfg(feature = "codebase_indexing")]
 pub mod generate_code_embeddings;
 #[cfg(feature = "cloud_sync")]
 pub mod give_up_notebook_edit_access;
@@ -44,6 +45,7 @@ pub mod leave_object;
 pub mod mint_custom_token;
 #[cfg(feature = "cloud_sync")]
 pub mod move_object;
+#[cfg(feature = "codebase_indexing")]
 pub mod populate_merkle_tree_cache;
 pub mod purchase_addon_credits;
 #[cfg(feature = "cloud_sync")]
@@ -82,6 +84,7 @@ pub mod update_folder;
 #[cfg(feature = "cloud_sync")]
 pub mod update_generic_string_object;
 pub mod update_managed_secret;
+#[cfg(feature = "codebase_indexing")]
 pub mod update_merkle_tree;
 #[cfg(feature = "cloud_sync")]
 pub mod update_notebook;

@@ -22,6 +22,7 @@ impl RequestTeamScope {
     }
 
     /// The wire uid. `None` sends no team header, leaving the server to its own default.
+    #[cfg(any(test, feature = "codebase_indexing"))]
     pub(crate) fn team_uid(self) -> Option<ServerId> {
         self.0
     }

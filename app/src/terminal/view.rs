@@ -73,6 +73,7 @@ use async_channel::{Receiver, Sender};
 use base64::Engine as _;
 use bookmarks::render_floating_block_snapshot;
 use chrono::{DateTime, Local, NaiveDateTime};
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::full_source_code_embedding::manager::{
     BuildSource, CodebaseIndexManager,
 };
@@ -260,6 +261,7 @@ use crate::ai::blocklist::{
 };
 use crate::ai::conversation_utils;
 use crate::ai::document::ai_document_model::{AIDocumentId, AIDocumentModel, AIDocumentVersion};
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::get_relevant_files::controller::GetRelevantFilesController;
 #[cfg(any(feature = "ai_providers", test))]
 use crate::ai::llms::{LLMId, LLMModelHost, LLMPreferences};
@@ -2630,6 +2632,7 @@ pub struct TerminalView {
     ai_action_model: ModelHandle<BlocklistAIActionModel>,
     ai_input_model: ModelHandle<BlocklistAIInputModel>,
     ai_context_model: ModelHandle<BlocklistAIContextModel>,
+    #[cfg(any(test, feature = "codebase_indexing"))]
     get_relevant_files_controller: ModelHandle<GetRelevantFilesController>,
 
     pending_env_var_collection: Option<CloudEnvVarCollection>,
@@ -3260,6 +3263,7 @@ impl TerminalView {
             model
         });
 
+        #[cfg(any(test, feature = "codebase_indexing"))]
         let get_relevant_files_controller = ctx.add_model(GetRelevantFilesController::new);
         let ai_action_team_context_resolver =
             UserWorkspaces::team_context_resolver(terminal_view.clone());
@@ -4085,6 +4089,7 @@ impl TerminalView {
             passive_suggestions_models,
             ai_action_model,
             ai_render_context,
+            #[cfg(any(test, feature = "codebase_indexing"))]
             get_relevant_files_controller,
             shared_session: None,
             pending_share_source: None,
@@ -5782,6 +5787,7 @@ impl TerminalView {
                             response_stream_id: response_stream_id.clone(),
                         },
                         self.ai_controller.clone(),
+                        #[cfg(any(test, feature = "codebase_indexing"))]
                         self.get_relevant_files_controller.clone(),
                         self.pwd(),
                         self.shell_launch_data_if_local(ctx),
@@ -6741,6 +6747,7 @@ impl TerminalView {
                 }
             }
             BlocklistAIActionEvent::InitProject(_) => {
+                #[cfg(any(test, feature = "codebase_indexing"))]
                 self.on_next_conversation_finished(|me, _reason, ctx| {
                     if let Some(path) = me.pwd() {
                         CodebaseIndexManager::handle(ctx).update(ctx, |manager, ctx| {
@@ -9642,6 +9649,7 @@ impl TerminalView {
                     }
 
                     // Index the codebase
+                    #[cfg(any(test, feature = "codebase_indexing"))]
                     CodebaseIndexManager::handle(ctx).update(ctx, |manager, ctx| {
                         manager.index_directory(banner_state.repo_path.clone(), ctx);
                     });
@@ -9734,6 +9742,7 @@ impl TerminalView {
         ctx.notify();
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     #[cfg(feature = "local_fs")]
     fn insert_codebase_index_speedbump_banner(
         &mut self,
@@ -9763,6 +9772,7 @@ impl TerminalView {
         ctx.notify();
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     #[cfg(feature = "local_fs")]
     fn remove_codebase_index_speedbump_banner(&mut self, ctx: &mut ViewContext<Self>) {
         if let Some(banner_state) = self
@@ -12713,6 +12723,7 @@ impl TerminalView {
         self.any_session_contains_remote_blocks |= self.active_block_is_considered_remote(ctx);
         self.update_focused_terminal_info(ctx);
 
+        #[cfg(any(test, feature = "codebase_indexing"))]
         if let Some(working_directory) = self.active_session_path_if_local(ctx) {
             CodebaseIndexManager::handle(ctx).update(ctx, |manager, _ctx| {
                 manager.handle_session_bootstrapped(&working_directory);
@@ -21148,6 +21159,7 @@ impl TerminalView {
                     response_stream_id: None,
                 },
                 self.ai_controller.clone(),
+                #[cfg(any(test, feature = "codebase_indexing"))]
                 self.get_relevant_files_controller.clone(),
                 None,
                 None,
@@ -24051,6 +24063,7 @@ impl TerminalView {
             .set_show_bootstrap_block(true);
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     fn generate_codebase_index(&mut self, ctx: &mut ViewContext<Self>) {
         let Some(active_session_path) = self.active_session_path_if_local(ctx) else {
             return;
@@ -24064,6 +24077,7 @@ impl TerminalView {
         });
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     fn write_codebase_index(&self, _ctx: &mut ViewContext<Self>) {
         #[cfg(feature = "local_fs")]
         {
@@ -25024,6 +25038,7 @@ impl TypedActionView for TerminalView {
             ClearMarkedText => self.clear_marked_text_on_terminal(ctx),
             ShowInitializationBlock => self.show_initialization_block(),
             GenerateCodebaseIndex => {
+                #[cfg(any(test, feature = "codebase_indexing"))]
                 self.generate_codebase_index(ctx);
             }
             LoadAgentModeConversation => {
@@ -25094,6 +25109,7 @@ impl TypedActionView for TerminalView {
                 });
             }
             WriteCodebaseIndex => {
+                #[cfg(any(test, feature = "codebase_indexing"))]
                 self.write_codebase_index(ctx);
             }
             ToggleAutoexecuteMode => {
@@ -25267,25 +25283,29 @@ impl TypedActionView for TerminalView {
             }
             SummarizeConversation => self.summarize_conversation(ctx),
             IndexProjectSpeedbump => {
-                let codebase_context_enabled =
-                    UserWorkspaces::as_ref(ctx).is_codebase_context_enabled(ctx);
+                #[cfg(any(test, feature = "codebase_indexing"))]
+                {
+                    let codebase_context_enabled =
+                        UserWorkspaces::as_ref(ctx).is_codebase_context_enabled(ctx);
 
-                if FeatureFlag::FullSourceCodeEmbedding.is_enabled() && codebase_context_enabled {
-                    #[cfg(feature = "local_fs")]
-                    if let Some(current_dir) = self.pwd() {
-                        let directory = PathBuf::from(&current_dir);
+                    if FeatureFlag::FullSourceCodeEmbedding.is_enabled() && codebase_context_enabled
+                    {
+                        #[cfg(feature = "local_fs")]
+                        if let Some(current_dir) = self.pwd() {
+                            let directory = PathBuf::from(&current_dir);
 
-                        if let Ok(repo_path) = directory.canonicalize() {
-                            // Start indexing the codebase
-                            CodebaseIndexManager::handle(ctx).update(ctx, |manager, ctx| {
-                                manager.index_directory(repo_path.clone(), ctx);
-                            });
+                            if let Ok(repo_path) = directory.canonicalize() {
+                                // Start indexing the codebase
+                                CodebaseIndexManager::handle(ctx).update(ctx, |manager, ctx| {
+                                    manager.index_directory(repo_path.clone(), ctx);
+                                });
 
-                            self.remove_codebase_index_speedbump_banner(ctx);
-                            self.insert_codebase_index_speedbump_banner(
-                                repo_path, true, /* show_is_indexing */
-                                ctx,
-                            );
+                                self.remove_codebase_index_speedbump_banner(ctx);
+                                self.insert_codebase_index_speedbump_banner(
+                                    repo_path, true, /* show_is_indexing */
+                                    ctx,
+                                );
+                            }
                         }
                     }
                 }

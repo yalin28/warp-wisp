@@ -1,19 +1,25 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+#[cfg(any(test, feature = "codebase_indexing"))]
+use std::collections::HashSet;
 #[cfg(not(target_family = "wasm"))]
 use std::path::Path;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use std::time::Duration;
 
 use anyhow::anyhow;
 use async_trait::async_trait;
 use base64::Engine;
 use chrono::{DateTime, Utc};
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::full_source_code_embedding::store_client::{
     IntermediateNode, StoreClient,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::full_source_code_embedding::{
     self, CodebaseContextConfig, ContentHash, EmbeddingConfig, NodeHash, RepoMetadata,
 };
 use cynic::{MutationBuilder, QueryBuilder};
+#[cfg(any(test, feature = "codebase_indexing"))]
 use itertools::Itertools;
 #[cfg(test)]
 use mockall::automock;
@@ -34,10 +40,12 @@ use warp_graphql::mutations::delete_ai_conversation::{
     DeleteAIConversation, DeleteAIConversationVariables, DeleteConversationInput,
     DeleteConversationResult,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::mutations::generate_code_embeddings::{
     GenerateCodeEmbeddings, GenerateCodeEmbeddingsInput, GenerateCodeEmbeddingsResult,
     GenerateCodeEmbeddingsVariables,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::mutations::populate_merkle_tree_cache::{
     PopulateMerkleTreeCache, PopulateMerkleTreeCacheResult, PopulateMerkleTreeCacheVariables,
 };
@@ -50,10 +58,12 @@ use warp_graphql::mutations::update_agent_task::{
     AgentTaskStatusMessageInput, UpdateAgentTask, UpdateAgentTaskInput, UpdateAgentTaskResult,
     UpdateAgentTaskVariables,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::mutations::update_merkle_tree::{
     MerkleTreeNode, UpdateMerkleTree, UpdateMerkleTreeInput, UpdateMerkleTreeResult,
     UpdateMerkleTreeVariables,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::queries::codebase_context_config::{
     CodebaseContextConfigQuery, CodebaseContextConfigResult, CodebaseContextConfigVariables,
 };
@@ -71,6 +81,7 @@ use warp_graphql::queries::get_available_harnesses::{
 use warp_graphql::queries::get_feature_model_choices::{
     GetFeatureModelChoices, GetFeatureModelChoicesVariables,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::queries::get_relevant_fragments::{
     GetRelevantFragmentsQuery, GetRelevantFragmentsResult, GetRelevantFragmentsVariables,
 };
@@ -78,9 +89,11 @@ use warp_graphql::queries::get_relevant_fragments::{
 use warp_graphql::queries::get_request_limit_info::{
     GetRequestLimitInfo, GetRequestLimitInfoVariables,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::queries::rerank_fragments::{
     RerankFragments, RerankFragmentsResult, RerankFragmentsVariables,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use warp_graphql::queries::sync_merkle_tree::{
     SyncMerkleTree, SyncMerkleTreeInput, SyncMerkleTreeResult, SyncMerkleTreeVariables,
 };
@@ -727,12 +740,14 @@ pub trait AIClient: 'static + Send + Sync {
         referrer: Option<String>,
     ) -> Result<ModelsByFeature, anyhow::Error>;
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     async fn update_merkle_tree(
         &self,
         embedding_config: EmbeddingConfig,
         nodes: Vec<IntermediateNode>,
     ) -> anyhow::Result<HashMap<NodeHash, bool>>;
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     async fn generate_code_embeddings(
         &self,
         embedding_config: EmbeddingConfig,
@@ -1161,6 +1176,7 @@ impl AIClient for ServerApi {
         }
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     async fn update_merkle_tree(
         &self,
         embedding_config: EmbeddingConfig,
@@ -1199,6 +1215,7 @@ impl AIClient for ServerApi {
         }
     }
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     async fn generate_code_embeddings(
         &self,
         embedding_config: EmbeddingConfig,
@@ -2057,6 +2074,7 @@ impl TryFrom<warp_graphql::queries::list_ai_conversations::AIConversationMetadat
     }
 }
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
 impl StoreClient for ServerApi {

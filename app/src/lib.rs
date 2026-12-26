@@ -146,10 +146,14 @@ use auth::auth_state::{AuthState, AuthStateProvider};
 use code::opened_files::OpenedFilesModel;
 use code_review::GlobalCodeReviewModel;
 use code_review::git_repo_model::GitRepoModels;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::DEFAULT_SYNC_REQUESTS_PER_MIN;
+#[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg(feature = "local_fs")]
 use codebase_context::index::full_source_code_embedding::SnapshotStorage;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::full_source_code_embedding::SyncTask;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::full_source_code_embedding::manager::{
     CodebaseIndexManager, CodebaseIndexManagerConfig,
 };
@@ -184,6 +188,7 @@ pub mod workspace;
 
 use std::borrow::Cow;
 use std::ops::Deref;
+#[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg(feature = "local_fs")]
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -202,6 +207,7 @@ pub use persistence::testing as sqlite_testing;
 pub use plugin::{PLUGIN_HOST_FLAG, run_plugin_host};
 use server::server_api::ServerApiProvider;
 use settings::{ExtraMetaKeys, PrivacySettings};
+#[cfg(any(test, feature = "codebase_indexing"))]
 #[cfg(feature = "local_fs")]
 use shellexpand::tilde;
 use terminal::input;
@@ -342,6 +348,7 @@ fn determine_agent_source(
 }
 
 #[cfg(feature = "local_fs")]
+#[cfg(any(test, feature = "codebase_indexing"))]
 fn daemon_codebase_index_snapshot_storage(launch_mode: &LaunchMode) -> Option<SnapshotStorage> {
     match launch_mode {
         LaunchMode::RemoteServerDaemon { identity_key } => {
@@ -376,12 +383,18 @@ pub(crate) enum LaunchMode {
 
     /// Remote server proxy — bridges SSH stdio to the daemon's Unix socket.
     /// This is a short-lived process that runs for the lifetime of an SSH session.
-    #[cfg_attr(target_family = "wasm", allow(dead_code))]
+    #[cfg_attr(
+        any(target_family = "wasm", not(any(test, feature = "codebase_indexing"))),
+        allow(dead_code)
+    )]
     RemoteServerProxy,
 
     /// Remote server daemon — long-lived headless process serving remote
     /// connections via a Unix domain socket.
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(
+        not(all(unix, any(test, feature = "codebase_indexing"))),
+        allow(dead_code)
+    )]
     RemoteServerDaemon {
         /// Stable identity key used to partition the daemon's socket/PID
         /// directory on the remote host.
@@ -788,6 +801,7 @@ fn run_worker_command(worker: &warp_cli::WorkerCommand) -> Result<()> {
                 }
             }
         }
+        #[cfg(any(test, feature = "codebase_indexing"))]
         #[cfg(not(target_family = "wasm"))]
         warp_cli::WorkerCommand::RemoteServerProxy(args) => {
             // Proxy is a thin byte bridge (stdin/stdout ↔ Unix socket).
@@ -803,11 +817,20 @@ fn run_worker_command(worker: &warp_cli::WorkerCommand) -> Result<()> {
             tracing_initialization.log_initialization_warning();
             crate::remote_server::run_proxy(args.identity_key.clone())
         }
+        #[cfg(any(test, feature = "codebase_indexing"))]
         #[cfg(not(target_family = "wasm"))]
         warp_cli::WorkerCommand::RemoteServerDaemon(args) => {
             // Daemon handles its own full initialization (including
             // initialize_app and crash reporting) inside run_daemon_app.
             crate::remote_server::run_daemon(args.identity_key.clone())
+        }
+        #[cfg(all(
+            not(target_family = "wasm"),
+            not(any(test, feature = "codebase_indexing"))
+        ))]
+        warp_cli::WorkerCommand::RemoteServerProxy(_)
+        | warp_cli::WorkerCommand::RemoteServerDaemon(_) => {
+            anyhow::bail!("Remote server support is disabled in this build")
         }
         #[cfg(not(target_family = "wasm"))]
         warp_cli::WorkerCommand::RipgrepSearch {
@@ -1804,6 +1827,7 @@ pub(crate) fn initialize_app(
     ctx.add_singleton_model(|_ctx| SyncedInputState::new());
 
     ctx.add_singleton_model(remote_server::manager::RemoteServerManager::new);
+    #[cfg(any(test, feature = "codebase_indexing"))]
     #[cfg(not(target_family = "wasm"))]
     if !warp_lite::is_active() {
         ctx.add_singleton_model(remote_server::codebase_index_model::RemoteCodebaseIndexModel::new);
@@ -2161,6 +2185,7 @@ pub(crate) fn initialize_app(
     } else {
         ctx.add_singleton_model(|ctx| RepoOutlines::new_with_indexing_enabled(false, ctx));
     }
+    #[cfg(any(test, feature = "codebase_indexing"))]
     if !FeatureFlag::WarpLite.is_enabled() {
         ctx.add_singleton_model(|ctx| {
             warp_core::sync_queue::SyncQueue::<SyncTask>::new_with_rate_limit(
@@ -2387,6 +2412,7 @@ pub(crate) fn initialize_app(
 
     ctx.add_singleton_model(DefaultTerminal::new);
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     ctx.add_singleton_model(|ctx| {
         let should_restore_indices = launch_mode.supports_indexing()
             && (matches!(launch_mode, LaunchMode::RemoteServerDaemon { .. })
@@ -2959,11 +2985,11 @@ fn launch(ctx: &mut warpui::AppContext, app_state: Option<AppState>, launch_mode
         // Daemon: bind the Unix socket and register the ServerModel.
         // initialize_app already set up everything else including crash
         // reporting.
-        #[cfg(unix)]
+        #[cfg(all(unix, any(test, feature = "codebase_indexing")))]
         LaunchMode::RemoteServerDaemon { identity_key } => {
             remote_server::unix::launch_daemon(&identity_key, ctx);
         }
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, any(test, feature = "codebase_indexing"))))]
         LaunchMode::RemoteServerDaemon { .. } => {
             report_error!("RemoteServerDaemon is not supported on this platform");
             std::process::exit(1);

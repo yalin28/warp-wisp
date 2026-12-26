@@ -1,5 +1,6 @@
 #[cfg(feature = "api_keys")]
 pub mod api_keys;
+#[cfg(feature = "codebase_indexing")]
 pub mod codebase_context_config;
 pub mod free_available_models;
 pub mod get_ai_credit_availability;
@@ -14,6 +15,7 @@ pub mod get_discoverable_teams;
 pub mod get_feature_model_choices;
 pub mod get_integrations_using_environment;
 pub mod get_oauth_connect_tx_status;
+#[cfg(feature = "codebase_indexing")]
 pub mod get_relevant_fragments;
 pub mod get_request_limit_info;
 pub mod get_runners;
@@ -28,8 +30,10 @@ pub mod list_harness_auth_secrets;
 pub mod list_managed_secrets;
 pub mod list_warp_dev_images;
 pub mod managed_secret_config;
+#[cfg(feature = "codebase_indexing")]
 pub mod rerank_fragments;
 pub mod suggest_cloud_environment_image;
+#[cfg(feature = "codebase_indexing")]
 pub mod sync_merkle_tree;
 pub mod task_attachments;
 pub mod task_git_credentials;

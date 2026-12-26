@@ -8,44 +8,56 @@ license.workspace = true
 [features]
 local_fs = []
 jemalloc = []
-test-util = []
+test-util = ["indexing"]
+default = ["indexing"]
+indexing = [
+    "dep:base16ct",
+    "dep:line-span",
+    "dep:priority-queue",
+    "dep:generic-array",
+    "dep:sha2",
+    "dep:bincode",
+    "dep:async-trait",
+    "dep:warp_graphql",
+    "warp_graphql/codebase_indexing",
+]
 
 [dependencies]
 ai_types.workspace = true
 async-channel.workspace = true
-async-trait.workspace = true
-bincode.workspace = true
+async-trait = { workspace = true, optional = true }
+bincode = { workspace = true, optional = true }
 cfg-if.workspace = true
 dunce.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 string-offset.workspace = true
 anyhow.workspace = true
-base16ct = "0.2.0"
+base16ct = { version = "0.2.0", optional = true }
 streaming-iterator.workspace = true
 instant.workspace = true
 itertools.workspace = true
 rayon.workspace = true
 ignore = "0.4.23"
-line-span = "0.1.5"
+line-span = { version = "0.1.5", optional = true }
 log.workspace = true
 strum.workspace = true
 strum_macros.workspace = true
 warpui_core.workspace = true
-warp_graphql.workspace = true
+warp_graphql = { workspace = true, optional = true }
 dirs.workspace = true
 lazy_static.workspace = true
-sha2 = "0.10.8"
+sha2 = { version = "0.10.8", optional = true }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 futures.workspace = true
-generic-array = "0.14.7"
+generic-array = { version = "0.14.7", optional = true }
 warp_core.workspace = true
 warp_errors.workspace = true
 warp_util.workspace = true
 chrono.workspace = true
 persistence.workspace = true
-priority-queue = "2.3.1"
+priority-queue = { version = "2.3.1", optional = true }
 repo_metadata.workspace = true
 
 [target.'cfg(unix)'.dependencies]

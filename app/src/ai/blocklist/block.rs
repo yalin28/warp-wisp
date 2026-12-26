@@ -138,6 +138,7 @@ use crate::ai::blocklist::permissions::{
 };
 use crate::ai::blocklist::{BlocklistAIContextEvent, BlocklistAIContextModel};
 use crate::ai::document::ai_document_model::{AIDocumentId, AIDocumentModel, AIDocumentVersion};
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::get_relevant_files::controller::{
     GetRelevantFilesController, GetRelevantFilesControllerEvent,
 };
@@ -1069,7 +1070,9 @@ impl AIBlock {
         terminal_model: Arc<FairMutex<TerminalModel>>,
         client_ids: ClientIdentifiers,
         controller: ModelHandle<BlocklistAIController>,
-        get_relevant_files_controller: ModelHandle<GetRelevantFilesController>,
+        #[cfg(any(test, feature = "codebase_indexing"))] get_relevant_files_controller: ModelHandle<
+            GetRelevantFilesController,
+        >,
         current_working_directory: Option<String>,
         shell_launch_data: Option<ShellLaunchData>,
         action_model: ModelHandle<BlocklistAIActionModel>,
@@ -1201,6 +1204,7 @@ impl AIBlock {
             ActiveSessionEvent::Bootstrapped => {}
         });
 
+        #[cfg(any(test, feature = "codebase_indexing"))]
         ctx.subscribe_to_model(&get_relevant_files_controller, |me, _, event, ctx| {
             if let GetRelevantFilesControllerEvent::Success { action_id, .. } = event
                 && me.requested_action_ids.contains(action_id)

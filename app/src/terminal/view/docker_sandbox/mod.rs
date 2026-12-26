@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::SyncSender;
 
 #[cfg(not(target_family = "wasm"))]
+#[cfg(any(test, feature = "codebase_indexing"))]
 use warp_cli::agent::Harness;
 #[cfg(any(feature = "local_tty", not(target_family = "wasm")))]
 use warp_errors::report_error;
@@ -297,6 +298,7 @@ impl TerminalView {
                         prepare_environment(
                             DOCKER_SANDBOX_HOME_DIR.into(),
                             true, /* is_sandbox */
+                            #[cfg(any(test, feature = "codebase_indexing"))]
                             Harness::Oz,
                             RepositoryPreparationOptions::new(
                                 source_repos,

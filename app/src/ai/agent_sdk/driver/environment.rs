@@ -1,20 +1,30 @@
-use std::collections::{HashMap, HashSet};
+#[cfg(any(test, feature = "codebase_indexing"))]
+use std::collections::HashMap;
+use std::collections::HashSet;
 use std::future::Future;
 use std::path::{Path, PathBuf};
+#[cfg(any(test, feature = "codebase_indexing"))]
 use std::sync::{Arc, Mutex};
+#[cfg(any(test, feature = "codebase_indexing"))]
 use std::time::Duration;
 
 use cloud_object_models::CodeForge;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::full_source_code_embedding::manager::{
     CodebaseIndexManager, CodebaseIndexManagerEvent,
 };
+#[cfg(any(test, feature = "codebase_indexing"))]
 use futures::channel::oneshot;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use futures::future::join_all;
 use repo_metadata::repositories::{DetectedRepositories, RepoDetectionSource};
-use warp_cli::agent::{Harness, RepositoryForge, RepositoryHeadOverride, RepositoryHeadRef};
+#[cfg(any(test, feature = "codebase_indexing"))]
+use warp_cli::agent::Harness;
+use warp_cli::agent::{RepositoryForge, RepositoryHeadOverride, RepositoryHeadRef};
 use warp_completer::completer::{CommandExitStatus, CommandOutput};
 use warp_core::command::ExitCode;
 use warp_core::{safe_info, safe_warn};
+#[cfg(any(test, feature = "codebase_indexing"))]
 use warpui::r#async::FutureExt;
 use warpui::{ModelContext, ModelSpawner, SingletonEntity};
 
@@ -27,6 +37,7 @@ use crate::ai::cloud_environments::SourceRepo;
 use crate::terminal::model::session::command_executor::shell_escape_single_quotes;
 use crate::terminal::shell::ShellType;
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 const CODEBASE_INDEX_SYNC_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Debug, thiserror::Error)]
@@ -133,7 +144,7 @@ pub(crate) fn validate_repository_head_overrides(
 pub(crate) fn prepare_environment(
     working_dir: PathBuf,
     is_sandbox: bool,
-    harness: Harness,
+    #[cfg(any(test, feature = "codebase_indexing"))] harness: Harness,
     repository_options: RepositoryPreparationOptions,
     setup_events: SetupClientEventReporter,
     ctx: &mut ModelContext<TerminalDriver>,
@@ -149,10 +160,14 @@ pub(crate) fn prepare_environment(
         validate_repository_head_overrides(&source_repos, &repository_head_overrides)?;
         // Only index the codebase for the Oz harness; third-party harnesses (e.g. Claude)
         // have their own methods for navigating a codebase.
+        #[cfg(any(test, feature = "codebase_indexing"))]
         let should_index_codebase = harness == Harness::Oz;
+        #[cfg(any(test, feature = "codebase_indexing"))]
         let should_subscribe_to_index_updates = should_index_codebase && !source_repos.is_empty();
+        #[cfg(any(test, feature = "codebase_indexing"))]
         let repo_channels = Arc::new(Mutex::new(HashMap::<PathBuf, oneshot::Sender<()>>::new()));
 
+        #[cfg(any(test, feature = "codebase_indexing"))]
         if should_subscribe_to_index_updates {
             subscribe_to_codebase_index_events(&spawner, Arc::clone(&repo_channels)).await?;
         }
@@ -165,12 +180,15 @@ pub(crate) fn prepare_environment(
             &repository_head_overrides,
             remove_repository_origins,
             setup_commands,
+            #[cfg(any(test, feature = "codebase_indexing"))]
             should_index_codebase,
+            #[cfg(any(test, feature = "codebase_indexing"))]
             Arc::clone(&repo_channels),
             setup_events,
         )
         .await;
 
+        #[cfg(any(test, feature = "codebase_indexing"))]
         if should_subscribe_to_index_updates && result.is_err() {
             let _ = spawner
                 .spawn(|_, ctx| {
@@ -192,8 +210,10 @@ async fn prepare_environment_impl(
     repository_head_overrides: &[RepositoryHeadOverride],
     remove_repository_origins: bool,
     setup_commands: Vec<String>,
-    should_index_codebase: bool,
-    repo_channels: Arc<Mutex<HashMap<PathBuf, oneshot::Sender<()>>>>,
+    #[cfg(any(test, feature = "codebase_indexing"))] should_index_codebase: bool,
+    #[cfg(any(test, feature = "codebase_indexing"))] repo_channels: Arc<
+        Mutex<HashMap<PathBuf, oneshot::Sender<()>>>,
+    >,
     setup_events: SetupClientEventReporter,
 ) -> Result<(), PrepareEnvironmentError> {
     let working_dir_string = working_dir.to_string_lossy().to_string();
@@ -208,6 +228,7 @@ async fn prepare_environment_impl(
             repo_name: working_dir_string,
         });
     }
+    #[cfg(any(test, feature = "codebase_indexing"))]
     let mut codebase_context_receivers = Vec::new();
 
     if !source_repos.is_empty() {
@@ -226,6 +247,7 @@ async fn prepare_environment_impl(
     if !source_repos.is_empty() {
         for repo in source_repos {
             register_cloned_repo(repo, working_dir, is_sandbox, spawner).await?;
+            #[cfg(any(test, feature = "codebase_indexing"))]
             if !is_sandbox && should_index_codebase {
                 let receiver = index_repo_codebase(
                     &repo.repo,
@@ -240,6 +262,7 @@ async fn prepare_environment_impl(
             }
         }
 
+        #[cfg(any(test, feature = "codebase_indexing"))]
         if should_index_codebase {
             record_codebase_indexing(
                 setup_events.clone(),
@@ -307,14 +330,15 @@ async fn prepare_environment_impl(
                 Ok::<(), PrepareEnvironmentError>(())
             })
             .await
-    } else if should_index_codebase && source_repos.is_empty() {
-        let _ = spawner
-            .spawn(|_, ctx| {
-                ctx.unsubscribe_from_model(&CodebaseIndexManager::handle(ctx));
-            })
-            .await;
-        Ok(())
     } else {
+        #[cfg(any(test, feature = "codebase_indexing"))]
+        if should_index_codebase && source_repos.is_empty() {
+            let _ = spawner
+                .spawn(|_, ctx| {
+                    ctx.unsubscribe_from_model(&CodebaseIndexManager::handle(ctx));
+                })
+                .await;
+        }
         Ok(())
     };
 
@@ -326,6 +350,7 @@ async fn prepare_environment_impl(
     setup_result?;
     remove_origins_result?;
 
+    #[cfg(any(test, feature = "codebase_indexing"))]
     if should_index_codebase && source_repos.is_empty() {
         log::info!("No repositories to index for codebase context");
     }
@@ -345,6 +370,7 @@ async fn prepare_environment_impl(
     Ok(())
 }
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 fn record_codebase_indexing(
     setup_events: SetupClientEventReporter,
     spawner: ModelSpawner<TerminalDriver>,
@@ -835,6 +861,7 @@ pub(super) async fn register_cloned_repo(
     Ok(())
 }
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 async fn subscribe_to_codebase_index_events(
     spawner: &ModelSpawner<TerminalDriver>,
     repo_channels: Arc<Mutex<HashMap<PathBuf, oneshot::Sender<()>>>>,
@@ -888,6 +915,7 @@ async fn subscribe_to_codebase_index_events(
         .map_err(|_| PrepareEnvironmentError::InvalidRuntimeState)
 }
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 #[tracing::instrument(skip_all, err, fields(tags.cloud_agent = true, repo = %repo_name))]
 async fn index_repo_codebase(
     repo_name: &str,

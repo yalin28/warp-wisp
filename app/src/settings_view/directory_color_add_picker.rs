@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 use codebase_context::index::full_source_code_embedding::manager::{
     CodebaseIndexManager, CodebaseIndexManagerEvent,
 };
@@ -76,6 +77,7 @@ pub(super) enum DirectoryColorAddPickerEvent {
 
 impl DirectoryColorAddPicker {
     pub(super) fn new(ctx: &mut ViewContext<Self>) -> Self {
+        #[cfg(any(test, feature = "codebase_indexing"))]
         ctx.subscribe_to_model(&CodebaseIndexManager::handle(ctx), |me, _, event, ctx| {
             // Refresh for any event that may change the set of indexed codebase paths or
             // persisted workspaces: new index created, sync state updated (which covers
@@ -190,10 +192,13 @@ impl DirectoryColorAddPicker {
     }
 
     fn refresh_items(&mut self, ctx: &mut ViewContext<Self>) {
+        #[cfg(any(test, feature = "codebase_indexing"))]
         let indexed_paths: HashSet<PathBuf> = CodebaseIndexManager::as_ref(ctx)
             .get_codebase_paths()
             .cloned()
             .collect();
+        #[cfg(not(any(test, feature = "codebase_indexing")))]
+        let indexed_paths = HashSet::new();
         let persisted_paths: HashSet<PathBuf> = PersistedWorkspace::as_ref(ctx)
             .workspaces()
             .map(|ws| ws.path)

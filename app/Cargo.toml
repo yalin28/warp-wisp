@@ -440,6 +440,7 @@ agent_skills = ["agent_history/skill_loading"]
 agent_edits = ["agent_history/diff_matching"]
 cloud_sync = ["dep:cloud_object_client", "cloud_object_client/updates", "warp_graphql/cloud_sync"]
 tui = [
+    "codebase_indexing",
     "agent_edits",
     "agent_skills",
     "cloud_sync",
@@ -464,6 +465,7 @@ agent_events = [
     "warp_server_client/eventsource",
 ]
 agent_mode = [
+    "codebase_indexing",
     "dep:lsp",
     "agent_edits",
     "agent_skills",
@@ -490,6 +492,7 @@ ask_user_question = []
 async_find = []
 clear_autosuggestion_on_escape = []
 cloud_object_initial_load = ["cloud_sync", "enforce_revisions_to_cloud_objects"]
+codebase_indexing = ["codebase_context/indexing", "warp_graphql/codebase_indexing"]
 codebase_index_speedbump = []
 cocoa_sentry = ["crash_reporting"]
 command_predictor = []
@@ -917,6 +920,7 @@ system_theme = []
 tab_close_button_on_left = []
 team_features_override = []
 test-util = [
+    "codebase_indexing",
     "agent_skills",
     "cloud_sync",
     "cloud_object_client/test-util",
@@ -934,6 +938,7 @@ terminal_lifecycle_recovery = []
 toggle_bootstrap_block = []
 # Feature enabled only when app is compiled for integration tests.
 integration_tests = [
+    "codebase_indexing",
     "agent_edits",
     "agent_skills",
     "cloud_sync",
@@ -972,7 +977,7 @@ validate_autosuggestions = []
 warp_packs = []
 suggested_rules = []
 command_correction_key = []
-full_source_code_embedding = []
+full_source_code_embedding = ["codebase_indexing"]
 use_tantivy_search = []
 agent_management_popup = []
 simulate_github_unauthed = []

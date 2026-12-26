@@ -35,6 +35,7 @@ use crate::ai::blocklist::{
     ClientIdentifiers,
 };
 use crate::ai::document::ai_document_model::AIDocumentModel;
+#[cfg(any(test, feature = "codebase_indexing"))]
 use crate::ai::get_relevant_files::controller::GetRelevantFilesController;
 use crate::persistence::model::AgentConversationData;
 use crate::server::server_api::ServerApiProvider;
@@ -179,6 +180,7 @@ impl ConversationRestorationInNewPaneType {
 #[derive(Debug)]
 pub struct AIBlockCreationParams {
     pub ai_controller: ModelHandle<BlocklistAIController>,
+    #[cfg(any(test, feature = "codebase_indexing"))]
     pub get_relevant_files_controller: ModelHandle<GetRelevantFilesController>,
     pub ai_action_model: ModelHandle<BlocklistAIActionModel>,
     pub ai_context_model: ModelHandle<BlocklistAIContextModel>,
@@ -518,6 +520,7 @@ impl TerminalView {
             let exchange = restored_exchange.exchange();
             let params = AIBlockCreationParams {
                 ai_controller: self.ai_controller.clone(),
+                #[cfg(any(test, feature = "codebase_indexing"))]
                 get_relevant_files_controller: self.get_relevant_files_controller.clone(),
                 ai_action_model: self.ai_action_model.clone(),
                 ai_context_model: self.ai_context_model.clone(),
@@ -647,6 +650,7 @@ impl TerminalView {
             .map(
                 |((exchange, conversation_id), command_block_index)| AIBlockCreationParams {
                     ai_controller: self.ai_controller.clone(),
+                    #[cfg(any(test, feature = "codebase_indexing"))]
                     get_relevant_files_controller: self.get_relevant_files_controller.clone(),
                     ai_action_model: self.ai_action_model.clone(),
                     ai_context_model: self.ai_context_model.clone(),
@@ -895,6 +899,7 @@ impl TerminalView {
                     response_stream_id: None,
                 },
                 params.ai_controller,
+                #[cfg(any(test, feature = "codebase_indexing"))]
                 params.get_relevant_files_controller,
                 params.working_directory,
                 shell_launch_data,

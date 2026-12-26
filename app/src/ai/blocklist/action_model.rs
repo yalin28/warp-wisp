@@ -26,16 +26,18 @@ use std::sync::Arc;
 use agent_history::document::DEFAULT_PLANNING_DOCUMENT_TITLE;
 use chrono::Local;
 pub(crate) use execute::MalformedFinalLineProxyEvent;
+#[cfg(any(test, feature = "codebase_indexing"))]
+pub use execute::ReadFileContextResult;
 #[cfg(any(test, feature = "agent_edits"))]
 pub use execute::RequestFileEditsExecutor;
 #[cfg(native_mcp)]
 pub(crate) use execute::coerce_integer_args;
 pub use execute::{
     EditAcceptAndContinueClickedEvent, EditAcceptClickedEvent, EditResolvedEvent, EditStats,
-    NewConversationDecision, PromptSuggestionExecutor, ReadFileContextResult,
-    RequestFileEditsFormatKind, RequestFileEditsTelemetryEvent, ShellCommandExecutor,
-    ShellCommandExecutorEvent, StartAgentExecutor, StartAgentExecutorEvent, StartAgentOutcome,
-    StartAgentRequest, StartAgentRequestId, read_local_file_context,
+    NewConversationDecision, PromptSuggestionExecutor, RequestFileEditsFormatKind,
+    RequestFileEditsTelemetryEvent, ShellCommandExecutor, ShellCommandExecutorEvent,
+    StartAgentExecutor, StartAgentExecutorEvent, StartAgentOutcome, StartAgentRequest,
+    StartAgentRequestId, read_local_file_context,
 };
 #[cfg(any(test, feature = "agent_edits"))]
 pub(crate) use execute::{FileReadResult, apply_edits};

@@ -122,6 +122,7 @@ impl RequestLimitInfo {
     }
 }
 
+#[cfg(any(test, feature = "codebase_indexing"))]
 pub struct CodebaseContextUsageLimit {
     pub max_files_per_repo: usize,
     pub max_indices_allowed: Option<usize>,
@@ -572,6 +573,7 @@ impl AIRequestUsageModel {
     /// Returns the number of indices the user's tier allows them to create and the number of files
     /// the user's tier allows them to index. If the user is allowed unlimited indices, then the
     /// max_indices_allowed is None.
+    #[cfg(any(test, feature = "codebase_indexing"))]
     pub fn codebase_context_limits(&self) -> CodebaseContextUsageLimit {
         CodebaseContextUsageLimit {
             max_files_per_repo: self.request_limit_info.max_files_per_repo,
