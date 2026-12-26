@@ -401,6 +401,27 @@ fn reflow_preserves_offsets_and_wrapping_across_complete_and_partial_rows() {
 }
 
 #[test]
+fn resize_reuses_complete_lines_until_a_wide_grapheme_wraps() {
+    let mut storage = FlatStorage::from_content_using_rows("abc中\n\n😀x\n", 12, None);
+    let first = storage.index.rows.front().unwrap() as *const Entry;
+    for columns in [8, 5, 10] {
+        storage.set_columns(columns);
+        assert_eq!(storage.index.columns, columns);
+        assert_eq!(storage.index.rows.front().unwrap() as *const Entry, first);
+    }
+
+    storage.set_columns(4);
+    assert!(storage.index.rows[0].ends_with_leading_wide_char_spacer);
+    assert_eq!(storage.index.len(), 4);
+    storage.set_columns(5);
+    assert!(!storage.index.rows[0].ends_with_leading_wide_char_spacer);
+    assert_eq!(storage.index.len(), 3);
+    storage.set_columns(3);
+    assert!(!storage.index.rows[0].has_trailing_newline);
+    assert_eq!(storage.index.len(), 4);
+}
+
+#[test]
 fn reflow_keeps_truncated_byte_offsets() {
     let mut storage =
         FlatStorage::from_content_using_rows("remove\n中文\nascii\n123456789\n", 10, None);

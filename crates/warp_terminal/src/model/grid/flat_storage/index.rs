@@ -40,6 +40,9 @@ pub struct Index {
     rows: VecDeque<Entry>,
     /// The number of columns in the grid.
     columns: usize,
+    /// Upper bound in cells for complete lines. Truncation can leave an overestimate, and
+    /// any soft wrap requires reflow even when growing the pane.
+    unwrapped_width: Option<usize>,
     /// The total length of the underlying content.
     content_len: usize,
     /// Holds grapheme sizing information for runs with non-uniform sizing.
@@ -91,13 +94,31 @@ impl Index {
         Self {
             rows: VecDeque::with_capacity(initial_capacity.unwrap_or_default()),
             columns,
+            unwrapped_width: Some(0),
             content_len: 0,
             grapheme_sizing: Default::default(),
         }
     }
 
+    fn push_entry(&mut self, entry: Entry, width: usize) {
+        if !entry.has_trailing_newline || entry.ends_with_leading_wide_char_spacer {
+            self.unwrapped_width = None;
+        } else if let Some(max) = &mut self.unwrapped_width {
+            *max = (*max).max(width);
+        }
+        self.rows.push_back(entry);
+    }
+
+    pub(super) fn set_columns(&mut self, columns: usize) {
+        if self.unwrapped_width.is_some_and(|width| width <= columns) {
+            self.columns = columns;
+        } else {
+            *self = Self::rebuild(self, columns);
+        }
+    }
+
     /// Rebuilds an [`Index`] to wrap lines at a different number of columns.
-    pub fn rebuild(old_index: &Index, columns: usize) -> Self {
+    fn rebuild(old_index: &Index, columns: usize) -> Self {
         let mut index = Self::new(columns, Some(old_index.len()));
         // Update the content length to be the start offset of the first row,
         // or preserve the old content offset if no rows remain, to ensure we
@@ -120,7 +141,7 @@ impl Index {
                 && run.cols() <= columns
             {
                 debug_assert_eq!(index.content_len, entry.content_offset.as_usize());
-                index.rows.push_back(*entry);
+                index.push_entry(*entry, run.cols());
                 index.content_len +=
                     usize::from(run.count.get()) * usize::from(run.info.utf8_bytes.get()) + 1;
                 continue;
@@ -535,8 +556,6 @@ impl EntryBuilder {
             debug_assert_eq!(self.incr_content_offset, ByteOffset::zero());
         }
 
-        self.num_cells += info.cell_width as usize;
-
         self.process_grapheme_info_unchecked(info);
     }
 
@@ -551,6 +570,7 @@ impl EntryBuilder {
     pub fn process_grapheme_info_unchecked(&mut self, info: GraphemeInfo) {
         let grapheme_len = info.utf8_bytes.get() as usize;
 
+        self.num_cells += info.cell_width as usize;
         self.incr_content_offset += grapheme_len;
 
         // Store information about this grapheme's cell width and UTF-8 length.
@@ -622,12 +642,15 @@ impl EntryBuilder {
         };
 
         index.content_len += self.incr_content_offset.as_usize();
-        index.rows.push_back(Entry {
-            content_offset,
-            grapheme_sizing,
-            has_trailing_newline: self.has_trailing_newline,
-            ends_with_leading_wide_char_spacer: self.ends_with_leading_wide_char_spacer,
-        });
+        index.push_entry(
+            Entry {
+                content_offset,
+                grapheme_sizing,
+                has_trailing_newline: self.has_trailing_newline,
+                ends_with_leading_wide_char_spacer: self.ends_with_leading_wide_char_spacer,
+            },
+            self.num_cells,
+        );
     }
 
     fn is_empty(&self) -> bool {

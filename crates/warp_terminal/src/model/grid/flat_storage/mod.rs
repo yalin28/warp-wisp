@@ -301,8 +301,7 @@ impl FlatStorage {
         }
 
         self.columns = new_columns;
-        // Rebuild the index to account for the updated width.
-        self.index = Index::rebuild(&self.index, new_columns);
+        self.index.set_columns(new_columns);
     }
 
     /// Returns the total number of rows in the grid.
