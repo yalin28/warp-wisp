@@ -1956,12 +1956,13 @@ fn lite_layout(size: Vector2F) -> Builder {
             },
         );
     let directory = "工作空间/终端布局与交互验收/含 空格的中文目录/本地会话与多窗格测试";
-    // Repaint on SIGWINCH when the PTY switches from block layout to the full grid.
+    // A WINCH handler that also draws can interleave escape sequences with the first paint.
     let corners = concat!(
-        r#"sh -c 'draw() { set -- $(stty size); "#,
-        r#"printf "\033[2J\033[HA %sx%s\033[1;%sHB\033[%s;1HC\033[%s;%sHD\033[H" "#,
-        r#""$1" "$2" "$2" "$1" "$1" "$2"; }; trap draw WINCH; "#,
-        r#"printf "\033[?1049h"; draw; read -r line; printf "\033[?1049l"'"#,
+        r#"/usr/bin/perl -MIO::Select -e '$|=1; my $input = IO::Select->new(\*STDIN); "#,
+        r#"my $dirty = 1; $SIG{WINCH} = sub { $dirty = 1 }; print "\e[?1049h"; "#,
+        r#"while (1) { if ($dirty) { $dirty = 0; my ($r, $c) = split " ", qx(stty size); "#,
+        r#"printf "\e[2J\e[HA %dx%d\e[1;%dHB\e[%d;1HC\e[%d;%dHD\e[H", $r,$c,$c,$r,$r,$c; } "#,
+        r#"last if $input->can_read(0.05); } <STDIN>; print "\e[?1049l"'"#,
     );
     let check_corners = TestStep::new("Check all four terminal corners")
         .set_timeout(Duration::from_secs(5))
