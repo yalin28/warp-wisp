@@ -624,7 +624,7 @@ fn category_header_with_trailing_element_and_no_subtitle_does_not_panic_flex_lay
 }
 
 #[test]
-fn local_general_search_filters_rows_and_restores_them() {
+fn local_about_and_privacy_search_filters_rows_and_restores_them() {
     let _file = FeatureFlag::SettingsFile.override_enabled(true);
     App::test((), |mut app| async move {
         app.update(|ctx| {

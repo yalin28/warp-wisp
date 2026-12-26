@@ -7,8 +7,8 @@ use pathfinder_geometry::vector::Vector2F;
 use privacy_page::{PrivacyPageView, PrivacyPageViewEvent};
 use settings_file_footer::{SettingsFooterKind, SettingsFooterMouseStates, render_footer};
 use settings_page::{
-    HEADER_PADDING, MatchData, SettingsPage, SettingsPageEvent, SettingsPageMeta,
-    SettingsPageViewHandle,
+    HEADER_PADDING, LITE_NAV_GAP, LITE_NAV_HEIGHT, LITE_NAV_ICON_SIZE, LITE_NAV_PADDING, MatchData,
+    SettingsPage, SettingsPageEvent, SettingsPageMeta, SettingsPageViewHandle,
 };
 use warp_core::channel::ChannelState;
 use warp_core::context_flag::ContextFlag;
@@ -1468,18 +1468,28 @@ impl SettingsView {
         } else {
             theme.active_ui_text_color()
         };
+        const SEARCH_ICON_SIZE: f32 = 16.;
+        let icon_margin = if lite {
+            (LITE_NAV_ICON_SIZE - SEARCH_ICON_SIZE) / 2.
+        } else {
+            4.
+        };
         let field = Container::new(
             Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_child(
                     Container::new(
                         ConstrainedBox::new(icons::Icon::SearchSmall.to_warpui_icon(tint).finish())
-                            .with_width(16.)
-                            .with_height(16.)
+                            .with_width(SEARCH_ICON_SIZE)
+                            .with_height(SEARCH_ICON_SIZE)
                             .finish(),
                     )
-                    .with_uniform_margin(if lite { 0. } else { 4. })
-                    .with_margin_right(if lite { 7. } else { 12. })
+                    .with_uniform_margin(icon_margin)
+                    .with_margin_right(if lite {
+                        icon_margin + LITE_NAV_GAP
+                    } else {
+                        12.
+                    })
                     .finish(),
                 )
                 .with_child(
@@ -1497,19 +1507,25 @@ impl SettingsView {
             } else {
                 theme.foreground().with_opacity(0)
             };
-            field
-                .with_horizontal_padding(9.)
-                .with_vertical_padding(5.)
+            let field = field
+                .with_horizontal_padding(LITE_NAV_PADDING - 1.)
+                .with_vertical_padding(6.5)
                 .with_border(Border::all(1.).with_border_fill(focus_ring))
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(16.)))
-                .with_background(theme.foreground().with_opacity(7))
-                .with_margin_bottom(16.)
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(LITE_NAV_HEIGHT / 2.)))
+                .with_background(theme.foreground().with_opacity(7));
+            ConstrainedBox::new(field.finish())
+                .with_height(LITE_NAV_HEIGHT)
+                .finish()
         } else {
-            field.with_horizontal_margin(16.).with_margin_bottom(8.)
+            field.with_horizontal_margin(16.).finish()
         };
-        SavePosition::new(field.finish(), SEARCH_EDITOR_POSITION_ID)
-            .for_single_frame()
-            .finish()
+        Container::new(
+            SavePosition::new(field, SEARCH_EDITOR_POSITION_ID)
+                .for_single_frame()
+                .finish(),
+        )
+        .with_margin_bottom(if lite { 16. } else { 8. })
+        .finish()
     }
 
     fn render_search_zero_state(&self, appearance: &Appearance) -> Box<dyn Element> {

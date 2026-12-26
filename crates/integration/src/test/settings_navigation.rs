@@ -86,7 +86,7 @@ pub fn test_lite_settings_search() -> Builder {
                 .with_click_on_saved_position("settings_pane"),
         )
         .with_step(assert_settings_search_focused(false))
-        .with_step(TestStep::new("General settings").with_take_screenshot("privacy.png"))
+        .with_step(TestStep::new("About and privacy").with_take_screenshot("privacy.png"))
         .with_step(hover_disabled_directory())
         .with_step(
             TestStep::new("Click the disabled directory button in Settings")
@@ -100,7 +100,7 @@ pub fn test_lite_settings_search() -> Builder {
         .with_step(TestStep::new("Inspect the settings tab").with_take_screenshot("sidebar.png"))
         .with_step(assert_settings_section(SettingsSection::Privacy))
         .with_step(
-            TestStep::new("Open the local settings file from General")
+            TestStep::new("Open the local settings file from About and privacy")
                 .with_click_on_saved_position("open_settings_file")
                 .add_named_assertion(
                     "The editor receives the active TOML file",

@@ -194,6 +194,9 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Development build" => "开发版",
         "Unable to open settings file" => "无法打开设置文件",
         "Appearance" => "外观",
+        "Style & layout" => "外观与布局",
+        "Terminal features" => "终端功能",
+        "About & privacy" => "关于和隐私",
         "Features" => "功能",
         "Keyboard shortcuts" => "键盘快捷键",
         "Privacy" => "隐私",
@@ -431,7 +434,7 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         }
         "Default (no color)" => "默认（无颜色）",
 
-        "General" => "通用",
+        "General" => "常规",
         "Session" => "会话",
         "Keys" => "按键",
         "Text Editing" => "文本编辑",

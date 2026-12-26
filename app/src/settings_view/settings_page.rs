@@ -55,6 +55,10 @@ const INFO_TOOLTIP_MAX_WIDTH: f32 = 320.;
 
 /// Left margin for top-level sidebar nav items (pages and umbrella labels).
 pub(super) const NAV_ITEM_LEFT_MARGIN: f32 = 12.;
+pub(super) const LITE_NAV_HEIGHT: f32 = 32.;
+pub(super) const LITE_NAV_PADDING: f32 = 12.;
+pub(super) const LITE_NAV_ICON_SIZE: f32 = 18.;
+pub(super) const LITE_NAV_GAP: f32 = 10.;
 
 pub struct SettingsPage {
     pub section: SettingsSection,
@@ -123,17 +127,18 @@ impl SettingsPage {
     fn render_lite_button(
         &self,
         appearance: &Appearance,
-        label: String,
+        match_data: MatchData,
         selected: bool,
     ) -> Hoverable {
         let theme = appearance.theme();
-        let icon = match self.section {
-            SettingsSection::Appearance => Icon::PaintBrush,
-            SettingsSection::Features => Icon::Sliders,
-            SettingsSection::Keybindings => Icon::Command,
-            SettingsSection::Privacy => Icon::Gear,
-            SettingsSection::About => Icon::Info,
+        let (icon, title) = match self.section {
+            SettingsSection::Appearance => (Icon::PaintBrush, "Style & layout"),
+            SettingsSection::Features => (Icon::Sliders, "Terminal features"),
+            SettingsSection::Keybindings => (Icon::Command, "Keyboard shortcuts"),
+            SettingsSection::Privacy | SettingsSection::About => (Icon::Gear, "About & privacy"),
         };
+        let mut label = localization::text_owned(title);
+        label.push_str(&match_data.to_string());
         Hoverable::new(self.button_state_handle.clone(), |state| {
             let tint = if selected || state.is_hovered() {
                 theme.active_ui_text_color()
@@ -141,8 +146,8 @@ impl SettingsPage {
                 theme.nonactive_ui_text_color()
             };
             let glyph = ConstrainedBox::new(icon.to_warpui_icon(tint).finish())
-                .with_width(18.)
-                .with_height(18.)
+                .with_width(LITE_NAV_ICON_SIZE)
+                .with_height(LITE_NAV_ICON_SIZE)
                 .finish();
             let weight = if selected {
                 Weight::Semibold
@@ -157,12 +162,11 @@ impl SettingsPage {
             let row = Flex::row()
                 .with_main_axis_size(MainAxisSize::Max)
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_spacing(10.)
+                .with_spacing(LITE_NAV_GAP)
                 .with_child(glyph)
                 .with_child(Expanded::new(1., title).finish());
             let mut item = Container::new(row.finish())
-                .with_horizontal_padding(10.)
-                .with_vertical_padding(6.)
+                .with_horizontal_padding(LITE_NAV_PADDING)
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)));
             if state.is_clicked() {
                 item = item.with_background(internal_colors::fg_overlay_2(theme));
@@ -171,7 +175,9 @@ impl SettingsPage {
             } else if state.is_hovered() {
                 item = item.with_background(theme.foreground().with_opacity(3));
             }
-            item.finish()
+            ConstrainedBox::new(item.finish())
+                .with_height(LITE_NAV_HEIGHT)
+                .finish()
         })
         .with_cursor(Cursor::PointingHand)
     }
@@ -182,16 +188,11 @@ impl SettingsPage {
         match_data: MatchData,
         clicked: bool,
     ) -> Hoverable {
-        let mut label = if crate::warp_lite::is_active() && self.section == SettingsSection::Privacy
-        {
-            localization::text_owned("General")
-        } else {
-            localization::text_owned(&self.section.to_string())
-        };
-        label.push_str(&match_data.to_string());
         if crate::warp_lite::is_active() {
-            return self.render_lite_button(appearance, label, clicked);
+            return self.render_lite_button(appearance, match_data, clicked);
         }
+        let mut label = localization::text_owned(&self.section.to_string());
+        label.push_str(&match_data.to_string());
         let style = UiComponentStyles::default()
             .set_border_width(0.)
             .set_margin(Coords::default().left(NAV_ITEM_LEFT_MARGIN))
