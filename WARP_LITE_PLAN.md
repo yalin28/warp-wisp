@@ -6,7 +6,7 @@
 
 已有免登录启动、本地工作区、双语设置、[数据清单](docs/warp-lite/p4-1.md)、[备份回退](docs/warp-lite/p4-3.md)和[旧库双启动](docs/warp-lite/p4-4.md)记录。历史截图见[初始界面](docs/warp-lite/baseline/)、[双尺寸工作区](docs/warp-lite/p2-4/)及[中文设置](docs/warp-lite/p3-5/)。下面只跟踪本轮工作，代码验证与正式包实测分别记账。
 
-**下一步**　按用户确认暂缓整机睡眠和网络切换，P0.4 保留部分通过。P1.5 待实机拼音选词。P2 还需测正式包的输入和拖动耗时，并按[本轮记录](#本轮记录)拆分仍有调用方的共享依赖。
+**当前状态**　系统简体拼音、前台输入和分屏拖动验收通过。正式安装已更新至 `20261226.074152`。整机睡眠和网络切换按此前约定暂缓，P0.4 仍为部分通过。
 
 ## P0　关闭后台外联，移除废弃资源
 
@@ -35,8 +35,8 @@
 
 | 编号 | 状态 | 开发任务 | 验收标准 |
 | --- | --- | --- | --- |
-| P2.1 | 启动与集成帧已测 | 建立可比较的正式版性能基线 | 同机同配置记录系统、字体、缩放、样本和构建号。多次测量首次可输入时间、空闲 RSS、大量输出下的输入延迟与分屏拖动帧耗时，记录中位数和最差样本并复测回归。 |
-| P2.2 | 已裁减部分订阅 | 按实际消费者拆分遗留服务 | 逐项核查云对象、服务端客户端、托管密钥、Agent 历史和输入渲染。区分旧库解码、测试、共享类型和运行服务。移除无人使用的实现与订阅，保留迁移和其他目标需要的能力。 |
+| P2.1 | 正式包已测启动和后台窗口，待前台复测 | 建立可比较的正式版性能基线 | 同机同配置记录系统、字体、缩放、样本和构建号。多次测量首次可输入时间、空闲 RSS、大量输出下的输入延迟与分屏拖动帧耗时，记录中位数和最差样本并复测回归。 |
+| P2.2 | 已拆分云客户端、托管密钥和 Agent 差异匹配 | 按实际消费者拆分遗留服务 | 逐项核查云对象、服务端客户端、托管密钥、Agent 历史和输入渲染。区分旧库解码、测试、共享类型和运行服务。移除无人使用的实现与订阅，保留迁移和其他目标需要的能力。 |
 | P2.3 | 产物已核对 | 核对依赖、资源与安装副本 | 记录包名、依赖路径、剩余用途和验证结果。检查设置 schema、模板、图标、框架及旧入口。依赖脚本通过，重跑迁移回退与 L1–L8，记录最终签名包、体积和遗留项。 |
 
 ## 验收矩阵
@@ -60,16 +60,26 @@
 ./script/test_warp_lite_dependencies
 cargo check --locked -p warp --bin warp-oss --no-default-features --features gui,warp_lite
 ./script/test_prepare_bundled_resources
-./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign --dmg-name-suffix local-check
+./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign --app-only
 app="target/release-lto/bundle/osx/Warp Lite.app"
 ./script/macos/test_warp_lite_bundle "$app"
+./script/macos/test_warp_lite_install "$app"
 ./script/macos/test_warp_lite_startup "$app" --audit-network
 ./script/macos/test_warp_lite_startup "$app" --legacy --runs 4 --audit-network
+./script/macos/test_warp_lite_startup "$app" --interaction pinyin --require-foreground --seconds 5 --audit-network
+for run in {1..9}; do
+  ./script/macos/test_warp_lite_startup "$app" --interaction frames --require-foreground --seconds 5 --audit-network || break
+done
 ./script/macos/test_warp_lite_startup "$app" --legacy --online --seconds 610 --audit-network
 git diff --check
 ```
 
-[启动检查](script/macos/test_warp_lite_startup)会打开测试窗口。它复制并临时重签应用，改用随机的三段式 bundle ID 和独立偏好域，移除副本的协议注册。只改 `HOME` 无法隔离 macOS 的 `NSUserDefaults`。每次运行结束只删除本次创建的测试域和临时目录。默认限制应用及其子进程的出站 IP 和 mDNSResponder 访问，`--online` 保持系统原网络状态。原始签名、体积和嵌入资源均用[包检查](script/macos/test_warp_lite_bundle)核对原产物。
+[启动检查](script/macos/test_warp_lite_startup)会打开测试窗口。它复制并临时重签应用，改用随机的三段式 bundle ID 和独立偏好域，移除副本的协议注册。只改 `HOME` 无法隔离 macOS 的 `NSUserDefaults`。每次运行结束会注销测试副本的 Launch Services 记录并删除测试域和临时目录。默认限制应用及其子进程的出站 IP 和 mDNSResponder 访问，`--online` 保持系统原网络状态。原始签名、体积和嵌入资源均用[包检查](script/macos/test_warp_lite_bundle)核对原产物。
+
+`--interaction` 仅在带有测试标记、位于临时主目录的 LiteCheck 副本中生效。每次使用新的数据和窗口，不与 `--legacy`、多次重启、联网或另一个 GUI 用例合用。只给副本自己的视图发事件，不需要向系统投递按键。
+
+- `frames` 用仓库旧布局构造同宽的两个终端。右侧每批输出 64 行，间隔 16 ms。左侧插入 12 个字符，再将分隔线向右拖动 12 次，每次 8 点。只接受实际修改草稿或窗格尺寸后完成的绘制，逐次核对草稿，结束时追加一串连续中英文输入并核对完整草稿和右侧 PTY 列数。连续输入不计入帧样本。前台验收指定 `--require-foreground`，每项共 108 个样本，P95 取升序第 103 项。后台诊断去掉此参数，单独统计。
+- `pinyin` 需要解锁、测试窗口位于前台、系统已启用简体拼音。使用带键码的 Core Graphics 事件直接调用测试视图的 `keyDown:`，避免预填字符绕过系统组词。输入 `nihaox`，按退格，确认组词标记缩短，空格选出“你好”。随后输入 `wo` 并按回车，检查草稿保留并恢复原输入源。两次组词均核对 AppKit 取得的候选框锚点位于窗口内。锚点检查不覆盖系统候选框遮挡。未获得焦点或没有出现组词状态时判失败。
 
 `--audit-network` 只读取带当次随机标识的沙箱事件。启动前及退出后各发送一组本机 TCP 与 DNS 服务套接字探针，任一标记缺失即验收失败。能发现采样间隔内的短连接和失败尝试，不解析协议，也无法覆盖其他系统服务代发的请求。已用一个额外的测试子进程校准，两次回环连接及一次保留域名解析共触发 3 个事件，检查按预期失败。
 
@@ -80,13 +90,18 @@ cargo test --locked -p warp --lib --no-default-features --features gui,warp_lite
   --test-threads=1 settings::schema_generation::tests lite_does_not_subscribe util::file::external_editor:: context_chips::prompt::tests features::tests \
   terminal::warpify::settings::tests completer::test::lite_generators \
   terminal::model_events::tests warp_lite::tests localization::tests \
+  workspace::view::local_sessions::tests editing_query_clears_matches view_components::find::tests \
   test_tab_completion_with_cursor_movement test_tab_completion_with_multibyte_chars \
   test_history_up_buffer_restoration test_history_up_multiline test_undo_redo \
   test_tab_completion_with_leading_space test_tab_completion_with_spaces \
   test_tab_completion_with_selection test_classic_tab_completions \
   test_tab_completions_menu_for_classic_completions test_tab_completion_longest_common_prefix \
   test_vim_escape_with_history_menu persistence::sqlite::tests::migration_ \
-  lite_discards_late_completions_after_edit_or_cursor_move
+  terminal::input::tests::lite_ test_alias_expansion test_ai_context_menu pane_group::tree::tests \
+  rtc_task_refresh_pending_timestamp test_pending_metadata_update_with_rtc test_metadata_update_with_rtc_no_pending
+cargo test --locked -p agent_history --lib --no-default-features
+cargo test --locked -p agent_history --lib -- skills::
+cargo test --locked -p warp_terminal --lib -- grid::flat_storage grid::resize
 cargo test --locked -p warp_assets --lib --no-default-features --features rust-embed/debug-embed
 cargo test --locked -p warp_assets --lib --no-default-features --features rust-embed/debug-embed,warp_lite
 cargo test --locked -p warp_completer --lib --no-default-features
@@ -105,6 +120,92 @@ cargo build --locked -p integration --bin integration --features warp/warp_lite
 ## 本轮记录
 
 macOS 27.3，Apple Silicon，zsh。前一轮 47 项应用定向测试、184 项补全引擎测试以及普通版与 Lite 资源测试通过，补全引擎另有 4 项原有忽略项。本轮 15 项断网 GUI 功能测试、1 项帧耗时测试、3 项 Precmd 解码测试、44 项应用定向测试及单独的提示符和编辑回归通过。各测试组有重叠，数量不累加。GUI 测试使用完整特性叠加 Lite。正式包另行检查。
+
+### 前台验收、依赖与交互　2026-12-26
+
+- **依赖**　开发和打包配置均从 794 降至 792 个包。共享层保留历史动作记录，云对象权限、分享、回收站、编辑权限和托管密钥界面按需编译。独立 Lite 的普通与构建依赖不含 `cloud_object_client` 和 `warp_managed_secrets`。服务端客户端保留共享接口，关闭 API 密钥操作和身份列表查询。Agent 历史保留差异数据，匹配器、文件与文档编辑执行器按需编译。`strsim` 仍由其他依赖引入。两种配置均由[依赖检查](script/test_warp_lite_dependencies)约束。
+- **历史与补全**　按需遍历当前会话可见记录。自动建议共享匹配项，确认候选后才复制命令文本。历史搜索每个查询复用一个匹配器，Lite 等待间隔从 50 ms 缩短至 16 ms。单独对照 5 万条合成命令、查询 `gst`，预热一次，交替顺序实测 9 轮。匹配耗时中位数 31.68 → 9.85 ms，3 万项命中，得分与位置校验和一致。此项不含界面绘制。
+- **窗格与汉化**　分屏无隐藏项时直接使用已有数量，有隐藏项时遍历叶节点，避免渲染前反复分配列表。补齐窗格重命名、标签移组、批量复制、块内查找与滚动、历史搜索提示。用户命令及路径保持原文。
+- **验证**　Lite 和普通版编译、依赖树约束、109 项独立 Agent 历史、34 项模糊匹配、184 项补全以及 268 项应用定向检查通过。补全有 4 项原有忽略。托管密钥改动后补跑 53 项应用检查通过，数量与前项有重叠。15 项断网 GUI 功能测试通过，包括中文路径、标签与窗格切换、跨窗拖动、Vim 中调整大小和放大还原、旧布局恢复。
+- **候选包**　`20261226.065759`，arm64，应用 231.08 MiB，主程序 225.07 MiB。正式安装 `20261226.051745` 为 235.12 MiB。自签名副本验证 112 项设置、49 个定义、83 个排除图像项、首次安装、升级、模拟注册失败回滚及临时文件清理。已生成第三方许可清单，构建工具仍报告旧 `GPL-2.0` 标识解析错误。未公证。
+- **隔离启动**　空配置到 zsh 可输入 2296.2 ms，旧库迁移首次启动 2306.2 ms，三次重启 473.5、454.5、453.5 ms。重启空闲 RSS 中位 191.72 MiB。旧库检查通过，仅生成一次迁移前备份。启动与测量共 11 次断网审计，IP 和 DNS 探针全部有效，未观测到应用访问。
+- **后台测量**　锁屏下新包独立启动 9 次。每轮右侧 141–155 批输出，PTY 从 53 列缩至 41 列，连续中英文输入保留。输入和拖动各 108 个样本，中位数分别 3.93 和 3.18 ms，P95 分别 14.53 和 15.05 ms，最长 16.21 和 17.00 ms。较上次单独测量，拖动 P95 增加了 1.80 ms。
+- **交替复测**　维持锁屏，交替运行 `20261226.060559` 和 `20261226.065759`，每组交换先后顺序。每个版本 9 次独立启动、每项 108 个样本，18 次审计与窗格尺寸检查通过。两项 P95 的变化方向均与单独测量相反，当前证据不足以判断前台性能。不能用后台窗口替代前台验收。
+
+| 后台交替测试 | 旧包中位数 | 新包中位数 | 旧包 P95 | 新包 P95 |
+| --- | ---: | ---: | ---: | ---: |
+| 输入 | 3.80 ms | 3.80 ms | 13.75 ms | 15.44 ms |
+| 分屏拖动 | 3.20 ms | 2.50 ms | 15.06 ms | 14.50 ms |
+
+- **候选包归档**　`target/release-lto/bundle/osx/Warp-Lite-20261226.065759-arm64.zip` 54.54 MiB，SHA-256 为 `cc0e956a01362e747b1b5710c3686dd70a14258baf061c2436d263e989777b7c`。解压逐文件比对、主程序摘要和严格签名校验通过。解锁后该版前台输入与拖动 P95 分别为 5.84、4.02 ms。拼音测试未触发组词，在独立的 macOS 原生文本框中可复现。
+- **系统拼音**　改用进程内键码事件后，开发构建和正式包 `20261226.074152` 均通过。系统简体拼音组词、退格缩短、两次候选锚点在窗内、空格选出“你好”、回车保留草稿均已验证。正式包测试前后所选输入源一致。
+- **正式包前台性能**　`20261226.074152` 取 9 次独立启动，每轮右侧输出 157–173 批，PTY 从 53 列缩至 41 列，连续中英文输入完整。另有 1 次窗口在后台、4 次焦点或可见性变化，均被脚本拒绝，未计入样本。下表为应用内插入文本或拖动事件至完成绘制的耗时，不含硬件输入和屏幕显示延迟。
+
+| 操作 | 样本 | 中位数 | P95 | P95 目标 | 最长 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 输入 | 108 | 1.55 ms | 3.97 ms | < 12 ms | 7.04 ms |
+| 分屏拖动 | 108 | 0.70 ms | 3.66 ms | < 10 ms | 16.46 ms |
+
+- **启动与回滚**　空配置到 zsh 可输入 2750.5 ms，旧库首次启动 2449.5 ms。三次重启中位 586.8 ms，空闲 RSS 中位 199.34 MiB。旧库内容和偏好保留，迁移前仅生成一份备份。上述启动和通过验收的拼音、前台测试共 12 组断网审计，IP 和 DNS 探针有效，未观测到应用访问。首次安装、模拟注册失败回滚、升级及暂存清理通过。
+- **正式安装**　`/Applications/Warp Lite.app` 由 `20261226.051745` 更新到 `20261226.074152`。应用 235.12 → 231.08 MiB，主程序 229.11 → 225.07 MiB。安装与验收包逐文件一致，主程序 SHA-256 为 `d824fa1395523063bc944d89c02aaccb1dfa7f73943ec51a47528f080934e6f8`。本地签名严格校验通过，未公证。构建副本已清理，Launch Services 只登记正式路径。
+
+### 同步队列与 Agent 历史　2026-12-26
+
+- **云对象**　独立 Lite 排除同步队列、队列项构造、服务端创建和更新请求、动作历史回写、单对象和批量查询、云偏好失败重试及 Drive 导入界面。序列化类型直接取自共享模型，保留本地读取与迁移。普通版和需要云同步的测试仍编译上述实现。
+- **Agent 历史**　模型选项和工作区密钥共用一个 GraphQL 提供商枚举，在应用接口层转换。关闭默认功能的 `agent_history` 只保留本地枚举，两者的转换不再进入历史模块。按包名和版本去重，历史模块普通与构建依赖共 474 个，连同原 GraphQL 依赖的对照集合为 525 个。独立依赖树中已无 `warp_graphql`，应用自身还使用它，Lite 开发与打包配置均为 794 个包。
+- **回归**　独立 Lite 与普通版均编译通过。200 项应用测试、109 项独立历史测试、15 项 GUI 功能测试、依赖断言及隔离安装回滚通过。GUI 用例包含本地补全、两种窗口尺寸、跨窗拖动、旧混合布局和纯工作流窗口恢复、Vim 长会话等。断网审计前后探针有效，未观测到应用 IP 或 DNS 访问。
+- **正式包启动**　Mac15,12，24 GiB，macOS 27.3，默认 Hack 13、100% 缩放。arm64 构建 `20261226.060559` 的隔离副本从创建进程到 zsh 首次触发就绪标记，空配置为 2556.3 ms，首次迁移为 2348.4 ms。旧库三次重启为 475.9、496.3、450.7 ms，中位 475.9 ms，最慢 496.3 ms。就绪后第 2 至 10 秒的主进程 RSS 分次中位数为 193.00、192.53、192.86 MiB，整体中位 192.86 MiB，最高采样 193.03 MiB。历史、笔记、终端标识、偏好及唯一迁移前备份均通过核对。
+- **正式包后台窗口**　9 次独立启动均处于锁屏、窗口非前台状态。960×640 双窗格，每轮右侧连续输出 139–147 批，每批 64 行。左侧每次插入字符后检查草稿，拖动后右侧终端均从 53 列调整为 41 列。每项共 108 个样本，P95 取第 103 个。由 AppKit 文本插入或分隔线拖动事件计到对应的窗口绘制回调。此数据只作为后台基线，不与上一轮不同构建和焦点条件的结果比较。拼音检查在切换输入源之前因缺少前台窗口停止。
+
+| 操作 | 中位数 | P95 | 最慢 |
+| --- | --- | --- | --- |
+| 输入 | 4.86 ms | 15.74 ms | 19.18 ms |
+| 分屏拖动 | 2.51 ms | 13.25 ms | 15.52 ms |
+
+- **验收产物**　`target/release-lto/bundle/osx/Warp-Lite-20261226.060559-arm64.zip` 为 55.25 MiB。应用 233.86 MiB，主程序 227.84 MiB。解压后逐文件比对、摘要和严格签名核验通过。使用本地临时签名，未公证。许可证已生成，仍有旧的 `GPL-2.0` 标识解析告警。已清理测试副本，系统只登记原安装 `/Applications/Warp Lite.app`，构建号 `20261226.051745`。
+
+### 输入延迟和分屏拖动　2026-12-26
+
+用同一版 `test_lite_frame_timing` 在改动前后各运行 9 轮。每轮启动新进程，在 960×640 的原生窗口中，右侧窗格每 16 ms 输出 64 行，左侧输入 12 次，再拖动分隔线 12 次。每项各 108 个样本，P95 取升序第 103 个。计时从派发窗口事件开始，到下一帧绘制回调结束，使用 GUI 集成构建。此指标不含物理按键和屏幕扫描时间。
+
+| 操作 | 中位数（改动前 → 后） | P95（改动前 → 后） | 最慢（改动前 → 后） |
+| --- | --- | --- | --- |
+| 输入 | 9.78 → 6.10 ms | 16.26 → 11.64 ms | 17.08 → 15.01 ms |
+| 分屏拖动 | 9.54 → 4.73 ms | 14.31 → 8.76 ms | 15.43 → 15.79 ms |
+
+- **绘制**　macOS 按窗口合并重绘请求。Lite 优先绘制本地输入和实际改变尺寸的分屏拖动。交互帧之后，同一刷新周期内到达的输出延至下一次刷新，避免连续申请 Metal 缓冲区。系统调整窗口大小时保留原生刷新。
+- **连续输出**　未聚焦窗格的持续唤醒上限从每秒 60 次降至约 30 次。前台窗格仍为每秒 60 次，PTY 继续读取全部输出。
+- **分段计时**　界面更新结束到绘制回调的 P95，输入从 14.04 降至 7.85 ms，拖动从 12.63 降至 6.95 ms。输入和拖动全程 P95 分别降低 28.4% 和 38.8%。拖动的最慢单帧增加 0.37 ms。各分段独立取分位数，不能相加。
+- **回归**　独立 Lite 编译配置、依赖断言、81 项应用定向测试和 12 项原生窗口测试通过。窗口用例覆盖两种尺寸、快速反向拖动、跨窗口拖放、焦点、中文和空格补全、关闭标签页、旧窗口恢复及 Vim 长会话等。隔离测试期间，IP 和 DNS 审计前后探针均有效，未发现应用访问事件。
+- **正式包验收**　arm64 本地临时签名包 `20261226.051745` 通过资源、设置、首次安装、注册失败回滚、升级和暂存清理检查。隔离副本空配置启动 1 次、旧库连续启动 2 次，数据库及偏好检查通过，未观测到应用 IP 或 DNS 访问。第三方许可证文件已生成，`cargo about` 仍报告过时的 `GPL-2.0` 标识。
+- **安装**　`/Applications/Warp Lite.app` 从 `20261225.145731` 更新至 `20261226.051745`。应用由 243.63 降至 235.12 MiB，主程序由 237.60 降至 229.11 MiB。安装版与验收包逐文件一致，主程序 SHA-256 一致，严格签名校验通过。已清理构建副本，Launch Services 只登记正式安装路径。
+
+### 云对象、Agent 历史和终端交互　2026-12-26
+
+- **独立构建**　按正式版特性统计，普通和构建依赖按包名和版本去重，从 796 个降至 794 个。Lite 不启用 `cloud_sync`，排除 Drive 请求实现、26 个 GraphQL 写入模块、单对象查询、实时订阅及 `graphql-ws-client`。不启用 `agent_skills`，排除本地和远端技能扫描、监听和 YAML 解析。其他模块仍使用 YAML 和通用 WebSocket。普通版和集成测试保留这两组能力。
+- **输入**　跳过 Agent 前缀、意图判断和上下文菜单准备。普通补全只读共享候选集，移动光标时避免整表复制。连续输出时合并终端唤醒中的模型访问，更新筛选结果前释放锁。
+- **分屏**　同一帧内的位移按比例累计，越界时停在最小尺寸，反向拖动立即响应。无位移或已抵达边界时跳过刷新。回滚区重排时，带硬换行、字形宽度和字节数一致且仍能放下的整行可复用索引。混排、软换行和超宽行保留逐字处理。
+- **局部对照**　开发配置下对 10,000 行 `frame-test 12345` 加换行的文本，从 80 列分别改为 50–70 列。21 次索引重建的中位数为逐字处理 1.277 ms、复用索引 0.038 ms。范围仅限索引重建，不包含排版、渲染与显示。
+- **中文**　补充 136 条映射，覆盖分屏、同步输入、命令块、文本选择、历史、标签页和链接提示。保留用户命令、实际快捷键和 OSC 8 链接地址，英文模式沿用原文。
+- **定向测试**　应用 77 项、关闭默认功能的 Agent 历史 109 项、启用加载的技能 59 项、网格和回滚区 31 项通过，网格另有 2 个原有忽略项。开发和打包特性配置的编译及依赖断言通过。
+- **独立启动**　用 `release_bundle,extern_plist,gui,warp_lite` 关闭默认功能构建开发版程序，复用安装包中的资源，在临时目录签名运行。旧库连续启动两次，保留终端 UUID、两条命令、笔记本和原偏好，仅生成一份迁移前备份。网络探针前后校验通过，未观测到应用 IP 或 DNS 服务访问。本轮未替换正式安装。
+- **原生窗口**　通过会话选择、本地补全、本地入口、原生菜单、旧混合窗口恢复、设置搜索、两种窗口尺寸、跨窗口拖放及长文件 Vim 共 10 项。补全用例第一次进入 Vim 后未观察到预期文本，原程序单独复跑两次通过。测试改为等到 Vim 首屏状态栏出现再发送按键，保留 Tab 前后文本断言，连续三次通过。测试后系统只登记 `/Applications/Warp Lite.app`。
+- **持续输出下的窗口耗时**　同机使用 `test_lite_frame_timing` 集成构建，960×640 双窗格，右侧每 16 ms 输出 64 行。改动前后各 3 轮，每轮输入、拖动各 12 次。下表从事件派发计到下一帧绘制回调，P95 取升序第 35 个样本。输入中位数略降，较慢的输入帧变长，拖动中位数接近。小样本无法确认整窗稳定提速。
+
+| 操作 | 中位数（改动前 → 后） | P95（改动前 → 后） | 最慢（改动前 → 后） |
+| --- | --- | --- | --- |
+| 输入 | 9.08 → 8.87 ms | 15.04 → 16.31 ms | 16.24 → 16.88 ms |
+| 分屏拖动 | 10.15 → 10.13 ms | 15.35 → 14.79 ms | 15.49 → 15.44 ms |
+
+### 安装、依赖和日常操作　2026-12-26
+
+- **自用安装**　退出 Warp Lite 后，在其他终端运行 [安装脚本](script/macos/install_warp_lite)。原生 arm64 构建只生成一份应用，符号文件保留在 Cargo 目录，安装成功后移除构建副本。已在临时目录验证首次安装、替换、注册失败回退及文件一致性。需要保留镜像时按 [README](README.md#在-apple-silicon-mac-上安装或更新) 单独打包。
+- **依赖**　按相同口径，Lite 正式构建从 823 个包降到 796 个。移除未使用的 `jaq`，将本地控制服务和 `axum` 改为按需启用。Lite 单独构建时不编译云对象消息监听、Agent 实时刷新及托管密钥客户端。云对象模型、服务端协议、托管密钥值类型和 `agent_history` 仍有共享调用方。保留旧库解码和本地恢复能力。
+- **日常操作**　会话选择器可组合匹配程序、状态和目录，绝对路径保留空格。全局搜索换词时立即清空旧结果。终端查找、命令块筛选、文件搜索、输入建议和历史详情补充简体中文，保留命令与路径原文。
+- **自签名包**　arm64 构建 `20261226.040200` 的应用为 239.61 MiB，主程序为 233.59 MiB。比上一次正式包分别减少 4.02 和 4.01 MiB。签名、112 项设置及 49 个定义、三类 Shell 引导脚本和 83 张排除图片检查通过。第三方许可证文件已生成，`cargo about` 仍报告过时的 `GPL-2.0` 标识。
+- **镜像**　用同一程序单独制作的测试 DMG 为 56.57 MiB。校验和、只读挂载、应用签名、应用逐文件比对和 `Applications` 链接检查通过。镜像只使用本次签名的应用作为源文件。失败时按镜像文件所在目录识别残留挂载，正常卸载后按本次 `create-dmg` 记录的临时路径注销应用。
+- **离线启动**　上述包的隔离副本完成空配置 1 次及旧库 4 次启动。旧库仅生成一份迁移前备份，数据库、偏好及退出检查通过。后 3 次 Shell 输入就绪时间中位数 719.9 ms，最慢 722.8 ms，空闲 RSS 中位数 200.72 MiB。每次就绪后观察 4 秒。两组前后探针均有效，未观测到应用树的 IP 或 DNS 服务访问，也未触发自动 `gh` 或 `ssh`。
+- **回归测试**　25 项应用定向测试和 19 项普通版控制命令测试通过。独立的 GUI 集成构建通过会话选择、本地补全、本地入口、原生菜单、旧混合窗口恢复、设置搜索共 6 项，网络审计无应用事件。
 
 ### P0　2026-12-25
 
@@ -132,10 +233,10 @@ macOS 27.3，Apple Silicon，zsh。前一轮 47 项应用定向测试、184 项�
 
 | 依赖及代码入口 | 已确认的用途和边界 | 下一步 |
 | --- | --- | --- |
-| [cloud_objects](app/src/cloud_object/mod.rs)、[CloudModel 与 SyncQueue](app/src/lib.rs) | 工作区与旧数据仍使用共享对象和 ID。Lite 启动跳过模型与同步队列注册 | 先隔离旧库读取与恢复所需类型，再移出同步实现 |
+| [cloud_objects](app/src/cloud_object/mod.rs)、[CloudModel 与 SyncQueue](app/src/lib.rs) | 工作区与旧数据仍使用共享对象和 ID。独立 Lite 排除同步队列、单对象查询、实时订阅和 Drive 导入 | 核查共享界面仍引用的权限、移动和回收站操作 |
 | [warp_server_client](app/src/server/server_api.rs) | 共享应用接口与认证事件仍编译，Lite 不启用 Firebase 与事件流 | 逐个移除本地路径中的客户端消费者 |
-| [warp_managed_secrets](crates/managed_secrets/src/lib.rs) | 共享表单和接口需要值类型，Lite 未启用管理器 | 将非必要调用移到完整功能下，保留兼容类型 |
-| [agent_history 和输入](app/src/terminal/input.rs) | 输入与终端仍引用技能、动作类型。Lite 跳过 Agent 页脚、状态与排队视图 | 按模型、渲染和持久化分别隔离，复测旧库及输入 |
+| [warp_managed_secrets](crates/managed_secrets/src/lib.rs) | Lite 保留共享表单需要的值和归属类型，排除密钥管理器、请求客户端和任务身份令牌 | 继续梳理共享表单和身份接口的调用方 |
+| [agent_history 和输入](app/src/terminal/input.rs) | 输入与旧库仍引用技能、动作与消息类型。Lite 排除技能加载，跳过输入时的 Agent 状态查询。独立历史模块不再引入 GraphQL | 继续区分 Agent 文件编辑的模糊匹配和本地编辑器需要的差异类型 |
 
 - **P2.1**　同机默认外观，单窗口 zsh。构建 `20261225.142107` 临时副本从创建进程到观察到 Shell 引导完成，空配置 2.45 秒，首次迁移 2.39 秒，同一旧库随后三次为 0.49、0.48、0.47 秒。三次重启各自的空闲主进程 RSS 中位数为 208.48、208.25、208.41 MiB，最高采样 208.50 MiB。引导耗时包含轮询误差。编译期间旧包启动超时，单独复测通过。帧耗时用例改成先确认两个 Shell 就绪再施加输出负载，预跑失败不计样本。
 - **新包启动基线**　`Mac15,12`，24 GiB，macOS 27.3，Hack 13，缩放 100%，单窗口。`20261225.145731` 从创建进程到第一次完成 bootstrap 后的 `zle-line-init`，空配置 2666.6 ms，首次迁移 2589.7 ms。复用同一旧库的 3 次重启为 694.1、728.9、687.0 ms，中位 694.1 ms，最慢 728.9 ms。每次就绪 2 秒后至第 10 秒采样，3 次主进程 RSS 中位数分别为 208.34、208.91、208.47 MiB，整体中位 208.47 MiB，最高单次采样 209.05 MiB。ZLE 指标仅代表 Shell 已能接收输入。

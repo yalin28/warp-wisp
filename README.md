@@ -6,11 +6,11 @@
 
 ## 当前状态
 
-- 上游基线是 `personal/main` 的 `2e69a1d33`。当前开发分支是 `cursor/warp-lite-0582`，独立应用身份在 `9dba51ce2` 落地。
+- 自用版从 `personal/main` 的 `2e69a1d33` 起步，独立应用身份在 `9dba51ce2` 落地。当前进度和验收记录见 [Warp Lite 开发计划](WARP_LITE_PLAN.md)。
 - macOS 应用名是 Warp Lite，标识是 `dev.warp.WarpLite`，链接协议是 `warplite://`。数据库在 `~/Library/Application Support/dev.warp.WarpLite`，配置在 `~/.warp-lite`，日志是 `~/Library/Logs/warp-lite.log`。
 - 内部仍使用 `Channel::Oss` 和程序名 `warp-oss`，便于继续合并上游。图标沿用 OSS 图标。
 - 本机已用正式包安装到 `/Applications/Warp Lite.app`，并完成导入旧数据、日常输入、历史、补全和拼音验收。自用阶段不上传、不公证、不公开发布。
-- 已知限制：依赖和源码清理还没结束；空闲 10 分钟、睡眠唤醒等长周期网络验收还没做完；Linux 和 Windows 打包脚本仍写着 WarpOss；TUI 打包仍启用已删除的 `voice_input`。
+- 已完成旧配置下的 10 分钟空闲联网检查。整机睡眠唤醒和真实断线重连暂缓实测。共享依赖仍在拆分，Linux 和 Windows 打包脚本仍写着 WarpOss，TUI 打包仍启用已删除的 `voice_input`。
 
 ## 当前目标
 
@@ -57,7 +57,7 @@ personal/main
 | `personal/main` | 个人版本的长期主线 | 集成已验证的个人修改 |
 | `codex/*` | 单个功能、修复或重构的短期分支 | 从 `personal/main` 创建，完成后合并回主线 |
 
-当前 `personal/main` 已推送到 `origin/personal/main`。Warp Lite 的开发在 `cursor/warp-lite-0582` 上进行，完成后合并回 `personal/main`。
+Warp Lite 的修改通过 `codex/*` 分支开发和验证，完成后合并回 `personal/main`。
 
 ### 同步上游
 
@@ -136,7 +136,8 @@ git switch -c codex/feat/short-description
 - [x] 审查遥测、崩溃报告、反馈和自动更新行为。
 - [x] 验证首次启动、断网和本地会话恢复。Lite 不再提供登录和退出登录。
 - [x] 确认离线状态下可以创建终端、打开标签页、分屏、搜索和恢复会话。
-- [ ] 完成空闲、睡眠唤醒和长周期任务的网络请求检查。
+- [x] 用旧配置和恢复的会话完成 10 分钟空闲联网检查。
+- [ ] 完成睡眠唤醒、断线重连和长周期任务的网络请求检查。
 
 ### M3：简体中文
 
@@ -209,13 +210,29 @@ cargo check -p warpui
 ./script/presubmit
 ```
 
-构建 macOS 正式包和 DMG：
+### 在 Apple Silicon Mac 上安装或更新
+
+保存会话并退出 Warp Lite，在系统终端或其他终端中从仓库根目录运行
+
+```bash
+./script/macos/install_warp_lite
+```
+
+脚本构建并校验本机自签名版本，在同一磁盘暂存并逐文件比对，然后替换 `/Applications/Warp Lite.app`。签名复查或系统注册失败时回退。安装成功后清理本次构建的应用副本和临时注册，不生成 DMG，不改动数据库或偏好。应用运行时会停止安装。
+
+只构建应用供隔离测试时运行
+
+```bash
+./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign --app-only
+```
+
+需要同时生成 DMG 时去掉 `--app-only`
 
 ```bash
 ./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign
 ```
 
-产物在 `target/release-lto/bundle/osx/Warp Lite.app` 和 `Warp Lite.dmg`。
+打包产物保存在 `target/release-lto/bundle/osx/`，分别为 `Warp Lite.app` 和可选的 `Warp Lite.dmg`。单独打包不会替换已安装的应用。
 
 如果本机的 `sccache` 无法启动，可以临时使用：
 
