@@ -9,7 +9,7 @@ use warpui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 
-use crate::ai::persisted_workspace::{PersistedWorkspace, PersistedWorkspaceEvent};
+use crate::ai::persisted_workspace::PersistedWorkspace;
 use crate::appearance::Appearance;
 use crate::tab_configs::PickerStyle;
 use crate::view_components::{DropdownItem, FilterableDropdown};
@@ -61,7 +61,7 @@ impl RepoPicker {
         // Subscribe to PersistedWorkspace so the list refreshes when the user
         // adds a repo via the folder picker.
         ctx.subscribe_to_model(&PersistedWorkspace::handle(ctx), |me, _, event, ctx| {
-            if let PersistedWorkspaceEvent::WorkspaceAdded { path } = event {
+            if let Some(path) = event.added_path() {
                 let path_str = path.to_string_lossy().to_string();
                 me.refresh_items(Some(&path_str), ctx);
             }

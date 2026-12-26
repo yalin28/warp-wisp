@@ -10,10 +10,12 @@ pub mod editor;
 pub mod editor_management;
 pub mod global_buffer_model;
 pub mod inline_diff;
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 pub mod language_server_shutdown_manager;
+#[cfg(feature = "agent_mode")]
 #[cfg(not(target_family = "wasm"))]
 pub mod lsp_logs;
+#[cfg(feature = "agent_mode")]
 pub mod lsp_telemetry;
 
 /// Trait to determine whether we should show the comment editor based on state held
@@ -61,6 +63,7 @@ impl ShowFindReferencesCardProvider for NoopFindReferencesCardProvider {
 }
 
 pub mod file_tree;
+#[cfg(feature = "agent_mode")]
 pub mod footer;
 mod icon;
 

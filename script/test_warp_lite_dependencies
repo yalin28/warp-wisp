@@ -27,7 +27,7 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
         (name == "agent_history" && $2 ~ /(^|,)(diff_matching|mcp|skill_loading)(,| |$)/) ||
         (name == "warp_graphql" && $2 ~ /(^|,)(api_keys|cloud_sync)(,| |$)/) ||
         (name == "websocket" && $2 ~ /(^|,)graphql(,| |$)/) ||
-        name == "cloud_object_client" ||
+        name ~ /^(cloud_object_client|lsp|lsp-types|node_runtime|jsonrpc)$/ ||
         (name == "computer_use" && $2 ~ /(^|,)native(,| |$)/) ||
         name == "warp_managed_secrets") {
       print "Unexpected Lite dependency: " $0

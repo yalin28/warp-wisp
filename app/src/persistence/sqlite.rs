@@ -37,6 +37,7 @@ use diesel::{
 use diesel_migrations::MigrationHarness;
 use itertools::Itertools;
 use libsqlite3_sys as sqlite3;
+#[cfg(feature = "agent_mode")]
 use lsp::supported_servers::LSPServerType;
 use num_traits::FromPrimitive;
 use pathfinder_geometry::rect::RectF;
@@ -74,6 +75,7 @@ use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::ambient_agents::AmbientAgentTaskId;
 use crate::ai::mcp::templatable_installation::VariableValue;
 use crate::ai::mcp::{TemplatableMCPServer, TemplatableMCPServerInstallation};
+#[cfg(feature = "agent_mode")]
 use crate::ai::persisted_workspace::EnablementState;
 use crate::app_state::{
     AIFactPaneSnapshot, AmbientAgentPaneSnapshot, AppState, BranchSnapshot, CodePaneSnapShot,
@@ -888,6 +890,7 @@ fn handle_model_event(event: ModelEvent, connection: &mut SqliteConnection) -> a
             running,
         } => update_mcp_server_running(connection, installation_uuid, running)
             .context("Error updating running field for MCP installation"),
+        #[cfg(feature = "agent_mode")]
         ModelEvent::UpsertWorkspaceLanguageServer {
             workspace_path,
             lsp_type,
@@ -1599,6 +1602,7 @@ fn get_all_codebase_index_metadata(
         .collect_vec())
 }
 
+#[cfg(feature = "agent_mode")]
 fn get_all_workspace_language_servers_by_workspace(
     conn: &mut SqliteConnection,
 ) -> Result<HashMap<PathBuf, HashMap<LSPServerType, EnablementState>>, diesel::result::Error> {
@@ -1630,6 +1634,7 @@ fn get_all_workspace_language_servers_by_workspace(
     Ok(grouped)
 }
 
+#[cfg(feature = "agent_mode")]
 fn upsert_workspace_language_server(
     conn: &mut SqliteConnection,
     workspace_path: &Path,
@@ -2591,6 +2596,7 @@ fn read_sqlite_data(
             ai_queries: Default::default(),
             nld_prompts: Default::default(),
             codebase_indices: get_all_codebase_index_metadata(conn)?,
+            #[cfg(feature = "agent_mode")]
             workspace_language_servers: Default::default(),
             multi_agent_conversations: Default::default(),
             projects: Default::default(),
@@ -3022,6 +3028,7 @@ fn read_sqlite_data(
     let ai_queries = process_ai_queries_for_uparrow_prompt(recent_ai_queries);
 
     let codebase_indices = get_all_codebase_index_metadata(conn)?;
+    #[cfg(feature = "agent_mode")]
     let workspace_language_servers = get_all_workspace_language_servers_by_workspace(conn)?;
     // Load conversation metadata only; task payloads are hydrated lazily
     // per-conversation via `read_agent_conversation_by_id`.
@@ -3057,6 +3064,7 @@ fn read_sqlite_data(
         ai_queries,
         nld_prompts,
         codebase_indices,
+        #[cfg(feature = "agent_mode")]
         workspace_language_servers,
         multi_agent_conversations,
         projects,

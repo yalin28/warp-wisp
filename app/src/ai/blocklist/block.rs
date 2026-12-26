@@ -8,6 +8,7 @@ pub mod numbered_button;
 pub mod pending_user_query_block;
 pub mod secret_redaction;
 pub mod status_bar;
+#[cfg(feature = "agent_mode")]
 pub mod toggleable_items;
 pub mod view_impl;
 

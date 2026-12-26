@@ -64,6 +64,7 @@ pub(crate) use agent_history::paths;
 
 pub fn init(app: &mut AppContext) {
     blocklist::keyboard_navigable_buttons::init(app);
+    #[cfg(feature = "agent_mode")]
     blocklist::toggleable_items::init(app);
     ai_document_view::init(app);
 }

@@ -15,7 +15,9 @@ use agent_history::agent::action::InsertReviewComment;
 pub use load_ai_conversation::ConversationRestorationInNewPaneType;
 // TODO(advait): if we align on prompt suggestions banner in Input, move code out of inline_banner mod.
 pub(crate) mod init_environment;
+#[cfg(feature = "agent_mode")]
 mod init_project;
+#[cfg(feature = "agent_mode")]
 pub use init_project::{
     InitActionResult, InitProjectModel, InitProjectModelEvent, InitStepBlock, InitStepKind,
     ProjectScopedRulesResult,
@@ -2769,6 +2771,7 @@ pub struct TerminalView {
     pane_stack: Option<WeakModelHandle<crate::pane_group::pane::PaneStack<Self>>>,
 
     /// Active /init flow model, if any. Cleared when cancelled or completed.
+    #[cfg(feature = "agent_mode")]
     active_init_project_model: Option<ModelHandle<InitProjectModel>>,
 
     /// Whether we're waiting for the result of an AWS CLI login command.
@@ -3076,15 +3079,19 @@ impl TerminalView {
                         );
                     }
 
+                    #[cfg(feature = "agent_mode")]
                     let has_init_steps = me.has_init_steps_for_conversation(*conversation_id);
 
                     // Exiting agent view should cancel setup flows that hide the input box.
+                    #[cfg(feature = "agent_mode")]
                     if me.has_active_init_project(ctx)
                         && has_init_steps
                         && let Some(model) = me.active_init_project_model.clone()
                     {
                         model.update(ctx, |model, ctx| model.cancel(ctx));
                     }
+                    #[cfg(not(feature = "agent_mode"))]
+                    let has_init_steps = false;
                     for rich_content in me.rich_content_views.iter().rev() {
                         if rich_content.agent_view_conversation_id() != Some(*conversation_id) {
                             continue;
@@ -4121,6 +4128,7 @@ impl TerminalView {
             pending_cloud_followup_task_id: None,
             orchestration_child_live_unavailable: false,
             ambient_agent_cancel_mouse_state: Default::default(),
+            #[cfg(feature = "agent_mode")]
             active_init_project_model: None,
             is_pending_aws_login: false,
             manual_pty_shutdown_requested: false,
@@ -7710,6 +7718,7 @@ impl TerminalView {
             return false;
         }
 
+        #[cfg(feature = "agent_mode")]
         if self.has_active_init_project(app) && self.is_last_block_init_step(app) {
             return false;
         }
@@ -8319,6 +8328,7 @@ impl TerminalView {
     fn maybe_handle_ctrl_c_in_rich_content_block(&mut self, ctx: &mut ViewContext<Self>) {
         if self.active_ai_block(ctx).is_some() {
             self.cancel_active_conversation_via_status_bar(ctx);
+            return;
         } else if BlocklistAIHistoryModel::active_for_terminal(self.view_id, ctx)
             .is_some_and(|c| c.status().is_in_progress())
         {
@@ -8327,11 +8337,16 @@ impl TerminalView {
             // is running — the parent AI block is already finished but the response
             // stream is still active. Route Ctrl+C to the status bar to cancel it.
             self.cancel_active_conversation_via_status_bar(ctx);
-        } else if self.has_active_init_project(ctx) {
+            return;
+        }
+        #[cfg(feature = "agent_mode")]
+        if self.has_active_init_project(ctx) {
             if let Some(model) = &self.active_init_project_model {
                 model.update(ctx, |m, ctx| m.cancel(ctx));
             }
-        } else if let Some(active_init_env_block) = self.active_init_environment_block(ctx) {
+            return;
+        }
+        if let Some(active_init_env_block) = self.active_init_environment_block(ctx) {
             active_init_env_block.update(ctx, |init_env_block, ctx| {
                 init_env_block.handle_ctrl_c(ctx);
             });
@@ -9595,6 +9610,7 @@ impl TerminalView {
                     self.mark_agent_init_callout_as_shown_for_directory(repo_path, ctx);
                 }
                 self.remove_agent_setup_speedbump_banner(ctx);
+                #[cfg(feature = "agent_mode")]
                 self.init_project(false, ctx)
             }
         }
@@ -10733,6 +10749,7 @@ impl TerminalView {
                                             });
                                         }
 
+                                        #[cfg(feature = "agent_mode")]
                                         me.start_lsp_server_in_active_pwd(ctx);
 
                                         me.update_repo_banner_state(repo_path.clone(), ctx);
@@ -11452,6 +11469,7 @@ impl TerminalView {
                     );
 
                     // Check for environment creation command completion during /init flow
+                    #[cfg(feature = "agent_mode")]
                     if block_completed.was_part_of_agent_interaction
                         && self.has_active_init_project(ctx)
                     {
@@ -12903,6 +12921,7 @@ impl TerminalView {
             }
         });
 
+        #[cfg(feature = "agent_mode")]
         self.init_project(true, ctx);
     }
 
@@ -12920,6 +12939,7 @@ impl TerminalView {
         });
     }
 
+    #[cfg(feature = "agent_mode")]
     fn init_project(
         &mut self,
         open_code_review_pane_after_rule_generation: bool,
@@ -13092,6 +13112,7 @@ impl TerminalView {
     }
 
     /// Insert an InitStepBlock for the given step kind
+    #[cfg(feature = "agent_mode")]
     fn insert_init_step_block(
         &mut self,
         kind: InitStepKind,
@@ -13115,6 +13136,7 @@ impl TerminalView {
     }
 
     /// Try to focus the most recent init step block that's awaiting user input
+    #[cfg(feature = "agent_mode")]
     fn try_focus_active_init_step(&mut self, ctx: &mut ViewContext<Self>) {
         for rc in self.rich_content_views.iter().rev() {
             if let Some(block_handle) = rc.init_step_block_handle() {
@@ -13130,6 +13152,7 @@ impl TerminalView {
     }
 
     /// Check if completed command was `warp environment create` and emit event if successful
+    #[cfg(feature = "agent_mode")]
     fn maybe_handle_environment_create_command(
         &mut self,
         block_completed: &UserBlockCompleted,
@@ -13384,7 +13407,7 @@ impl TerminalView {
         }
     }
 
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
     fn should_show_agent_mode_setup_for_directory(
         &self,
         directory: &Path,
@@ -13418,7 +13441,7 @@ impl TerminalView {
             && InitProjectModel::should_have_available_steps(directory, ctx)
     }
 
-    #[cfg(not(feature = "local_fs"))]
+    #[cfg(not(all(feature = "agent_mode", feature = "local_fs")))]
     fn should_show_agent_mode_setup_for_directory(
         &self,
         _directory: &Path,
@@ -19034,6 +19057,7 @@ impl TerminalView {
     }
 
     /// Check if there's an active (non-completed, non-cancelled) /init in progress
+    #[cfg(feature = "agent_mode")]
     fn has_active_init_project(&self, ctx: &AppContext) -> bool {
         self.active_init_project_model
             .as_ref()
@@ -19041,6 +19065,7 @@ impl TerminalView {
     }
 
     /// Check if there are any init step blocks for the given conversation
+    #[cfg(feature = "agent_mode")]
     fn has_init_steps_for_conversation(&self, conversation_id: AIConversationId) -> bool {
         self.rich_content_views
             .iter()
@@ -19048,6 +19073,7 @@ impl TerminalView {
     }
 
     /// Returns whether the last block in the currently visible conversation is an `InitStepBlock`.
+    #[cfg(feature = "agent_mode")]
     fn is_last_block_init_step(&self, ctx: &AppContext) -> bool {
         let last_visible_block = if FeatureFlag::AgentView.is_enabled() {
             let visible_conversation_id = self
@@ -19266,10 +19292,14 @@ impl TerminalView {
                         (self.active_ai_block(ctx), is_input_visible)
                     {
                         ctx.focus(active_ai_block_view_handle);
-                    } else if self.has_active_init_project(ctx) && self.is_last_block_init_step(ctx)
-                    {
+                        return;
+                    }
+                    #[cfg(feature = "agent_mode")]
+                    if self.has_active_init_project(ctx) && self.is_last_block_init_step(ctx) {
                         self.try_focus_active_init_step(ctx);
-                    } else if let Some(active_init_environment_block_handle) =
+                        return;
+                    }
+                    if let Some(active_init_environment_block_handle) =
                         self.active_init_environment_block(ctx)
                     {
                         active_init_environment_block_handle
@@ -24050,7 +24080,7 @@ impl TerminalView {
     }
 
     /// Starts all enabled LSP servers for the current working directory.
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
     fn start_lsp_server_in_active_pwd(&self, ctx: &mut ViewContext<Self>) {
         use crate::ai::persisted_workspace::LspTask;
 
@@ -25219,7 +25249,10 @@ impl TypedActionView for TerminalView {
                     cli_agent: None,
                 }));
             }
+            #[cfg(feature = "agent_mode")]
             InitProject => self.init_project(false, ctx),
+            #[cfg(not(feature = "agent_mode"))]
+            InitProject => {}
             SetupCloudEnvironment(repos) => {
                 self.setup_cloud_environment(repos.clone(), ctx);
             }
@@ -25362,7 +25395,7 @@ impl TypedActionView for TerminalView {
                 ctx.notify();
             }
             StartLspServer => {
-                #[cfg(feature = "local_fs")]
+                #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
                 self.start_lsp_server_in_active_pwd(ctx);
             }
             OpenConversationsPalette => {

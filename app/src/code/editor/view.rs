@@ -1680,6 +1680,7 @@ impl CodeEditorView {
         render_state_ref.line_number_to_offset_range(line_number)
     }
 
+    #[cfg(feature = "agent_mode")]
     pub fn offset_to_lsp_position(
         &self,
         offset: CharOffset,
@@ -1696,6 +1697,7 @@ impl CodeEditorView {
         }
     }
 
+    #[cfg(feature = "agent_mode")]
     pub fn lsp_location_to_offset(
         &self,
         location: &lsp::types::Location,
@@ -1710,6 +1712,7 @@ impl CodeEditorView {
     }
 
     /// Returns the current cursor position as an LSP location.
+    #[cfg(feature = "agent_mode")]
     pub fn cursor_lsp_position(&self, ctx: &AppContext) -> lsp::types::Location {
         let selection = *self.model.as_ref(ctx).selections(ctx).first();
         self.offset_to_lsp_position(selection.head, ctx)

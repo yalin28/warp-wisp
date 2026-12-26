@@ -256,7 +256,7 @@ use crate::cloud_object::model::actions::ObjectActions;
 use crate::cloud_object::model::persistence::CloudModel;
 use crate::cloud_object::model::view::CloudViewModel;
 use crate::code::global_buffer_model::GlobalBufferModel;
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::code::language_server_shutdown_manager::LanguageServerShutdownManager;
 use crate::context_chips::prompt::Prompt;
 use crate::default_terminal::DefaultTerminal;
@@ -1571,6 +1571,14 @@ pub(crate) fn initialize_app(
         })
     });
 
+    #[cfg(feature = "agent_mode")]
+    let (sqlite_data, workspace_language_servers) = sqlite_data
+        .map(|mut data| {
+            let servers = std::mem::take(&mut data.workspace_language_servers);
+            (data, servers)
+        })
+        .unzip();
+
     let (
         cloud_objects,
         cached_workspaces,
@@ -1584,7 +1592,6 @@ pub(crate) fn initialize_app(
         ai_queries,
         nld_prompts,
         persisted_workspaces,
-        workspace_language_servers,
         multi_agent_conversations,
         persisted_projects,
         persisted_project_rules,
@@ -1606,7 +1613,6 @@ pub(crate) fn initialize_app(
                 sqlite_data.ai_queries,
                 sqlite_data.nld_prompts,
                 sqlite_data.codebase_indices,
-                sqlite_data.workspace_language_servers,
                 sqlite_data.multi_agent_conversations,
                 sqlite_data.projects,
                 sqlite_data.project_rules,
@@ -1617,7 +1623,6 @@ pub(crate) fn initialize_app(
         })
         .unwrap_or_else(|| {
             (
-                Default::default(),
                 Default::default(),
                 Default::default(),
                 Default::default(),
@@ -2053,7 +2058,7 @@ pub(crate) fn initialize_app(
     ctx.add_singleton_model(GlobalBufferModel::new);
     #[cfg(windows)]
     ctx.add_singleton_model(util::traffic_lights::windows::RendererState::new);
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
     ctx.add_singleton_model(|_| LanguageServerShutdownManager::new());
 
     let notebooks = if warp_lite::is_active() {
@@ -2435,7 +2440,8 @@ pub(crate) fn initialize_app(
     ctx.add_singleton_model(|ctx| {
         PersistedWorkspace::new(
             persisted_workspaces,
-            workspace_language_servers,
+            #[cfg(feature = "agent_mode")]
+            workspace_language_servers.unwrap_or_default(),
             persistence_writer.sender(),
             ctx,
         )
@@ -2564,6 +2570,7 @@ pub(crate) fn app_callbacks(
                 });
             }
             // Shutdown all LSP servers gracefully before app termination
+            #[cfg(feature = "agent_mode")]
             lsp::LspManagerModel::handle(ctx).update(ctx, |manager, ctx| {
                 manager.terminate(ctx);
             });

@@ -1066,8 +1066,10 @@ impl ActionButtonTheme for NakedTheme {
 
 /// Like [`NakedTheme`] but uses `sub_text_color` instead of `foreground` for
 /// text and icon color, matching the muted style of pane header buttons.
+#[cfg(feature = "agent_mode")]
 pub struct PaneHeaderTheme;
 
+#[cfg(feature = "agent_mode")]
 impl ActionButtonTheme for PaneHeaderTheme {
     fn background(&self, hovered: bool, appearance: &Appearance) -> Option<Fill> {
         NakedTheme.background(hovered, appearance)

@@ -11,24 +11,27 @@ use codebase_context::index::full_source_code_embedding::manager::{
 use codebase_context::project_context::model::{ProjectContextModel, ProjectContextModelEvent};
 use codebase_context::workspace::{WorkspaceMetadata, WorkspaceMetadataEvent};
 use itertools::Itertools;
+#[cfg(feature = "agent_mode")]
 use lsp::LanguageId;
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use lsp::LspEvent;
+#[cfg(feature = "agent_mode")]
 use lsp::supported_servers::LSPServerType;
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use lsp::{LspManagerModel, LspServerConfig};
 #[cfg(feature = "local_fs")]
 use repo_metadata::RepoMetadataModel;
 #[cfg(feature = "local_fs")]
 use repo_metadata::repositories::{DetectedRepositories, DetectedRepositoriesEvent};
+#[cfg(feature = "agent_mode")]
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use warp_core::channel::ChannelState;
 use warp_core::features::FeatureFlag;
 use warp_errors::report_if_error;
 #[cfg(feature = "local_fs")]
 use warp_util::{local_or_remote_path::LocalOrRemotePath, standardized_path::StandardizedPath};
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use warpui::windowing::WindowManager;
 use warpui::{AppContext, Entity, ModelContext, SingletonEntity};
 
@@ -39,27 +42,28 @@ use crate::ai::codebase_auto_indexing::{
     CodebaseAutoIndexingSurface, auto_index_candidate_roots, should_auto_index_codebase,
 };
 use crate::ai::metadata_project_rules::read_project_rule_contents;
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::code::language_server_shutdown_manager::LanguageServerShutdownManager;
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::code::lsp_telemetry::LspTelemetryEvent;
 use crate::persistence::ModelEvent;
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::send_telemetry_from_ctx;
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::server::server_api::ServerApiProvider;
 use crate::settings::CodeSettings;
 use crate::terminal::TerminalView;
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::terminal::local_shell::LocalShellState;
 use crate::workspaces::user_workspaces::{UserWorkspaces, UserWorkspacesEvent};
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 use crate::{view_components::DismissibleToast, workspace::ToastStack};
 
 /// Represents whether an LSP server is enabled or disabled for a workspace.
 ///
 /// This is also used in underlying sqlite type persistence. We should be careful
 /// not to rename an existing variant, as it will break persistence.
+#[cfg(feature = "agent_mode")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EnablementState {
     Yes,
@@ -71,7 +75,7 @@ pub enum EnablementState {
 }
 
 /// Describes an LSP operation to be executed after capturing the interactive shell PATH.
-#[cfg(feature = "local_fs")]
+#[cfg(all(feature = "agent_mode", feature = "local_fs"))]
 pub enum LspTask {
     /// Install and enable an LSP server for a file path.
     #[allow(dead_code)]
@@ -84,6 +88,7 @@ pub enum LspTask {
     Spawn { file_path: PathBuf },
 }
 
+#[cfg(feature = "agent_mode")]
 pub enum LSPEnablementResultForFile {
     Enabled,
     UnsupportedLanguage,
@@ -91,6 +96,7 @@ pub enum LSPEnablementResultForFile {
 }
 
 /// Tracks whether an LSP server is relevant/installed/enabled for a repo.
+#[cfg(feature = "agent_mode")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LspRepoStatus {
     /// LSP is enabled and running (view will set this when subscribed to a live server).
@@ -108,6 +114,7 @@ pub enum LspRepoStatus {
 }
 
 /// Global installation status for an LSP server (across all projects).
+#[cfg(feature = "agent_mode")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LSPInstallationStatus {
     Installed,
@@ -116,6 +123,7 @@ pub enum LSPInstallationStatus {
     Installing,
 }
 
+#[cfg(feature = "agent_mode")]
 impl LspRepoStatus {
     /// Converts an [`LSPInstallationStatus`] (global, per-server-type) into an
     /// [`LspRepoStatus`] (per-repo view of enablement/installation).
@@ -134,6 +142,7 @@ impl LspRepoStatus {
 
 pub struct Workspace {
     metadata: WorkspaceMetadata,
+    #[cfg(feature = "agent_mode")]
     language_servers: HashMap<LSPServerType, EnablementState>,
 }
 
@@ -147,6 +156,7 @@ impl Workspace {
             || self.metadata.modified_ts.is_some()
             || self.metadata.queried_ts.is_some();
 
+        #[cfg(feature = "agent_mode")]
         if !persisted {
             debug_assert!(
                 self.language_servers
@@ -166,13 +176,14 @@ pub struct PersistedWorkspace {
     workspaces: HashMap<PathBuf, Workspace>,
     model_event_sender: Option<SyncSender<ModelEvent>>,
     /// Global installation status per LSP server type.
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
     lsp_installation_status: HashMap<LSPServerType, LSPInstallationStatus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum PersistedWorkspaceEvent {
     /// Emitted when LSP installation status changes.
+    #[cfg(feature = "agent_mode")]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     InstallStatusUpdate {
         server_type: LSPServerType,
@@ -181,13 +192,16 @@ pub enum PersistedWorkspaceEvent {
     /// Emitted when LSP installation completes successfully.
     /// Toast notification is shown directly by PersistedWorkspace.
     /// The server is also spawned automatically by PersistedWorkspace.
+    #[cfg(feature = "agent_mode")]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     InstallationSucceeded,
     /// Emitted when LSP installation fails.
     /// Toast notification is shown directly by PersistedWorkspace.
+    #[cfg(feature = "agent_mode")]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     InstallationFailed,
     /// Emitted when async detection of available servers for a workspace completes.
+    #[cfg(feature = "agent_mode")]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     AvailableServersDetected {
         #[allow(dead_code)]
@@ -199,6 +213,19 @@ pub enum PersistedWorkspaceEvent {
     /// params modal's repo dropdown). Subscribers can use this to refresh their list.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     WorkspaceAdded { path: PathBuf },
+}
+
+impl PersistedWorkspaceEvent {
+    pub fn added_path(&self) -> Option<&Path> {
+        match self {
+            Self::WorkspaceAdded { path } => Some(path),
+            #[cfg(feature = "agent_mode")]
+            Self::InstallStatusUpdate { .. }
+            | Self::InstallationSucceeded
+            | Self::InstallationFailed
+            | Self::AvailableServersDetected { .. } => None,
+        }
+    }
 }
 
 impl Entity for PersistedWorkspace {
@@ -213,14 +240,17 @@ impl PersistedWorkspace {
         Self {
             workspaces: HashMap::new(),
             model_event_sender: None,
-            #[cfg(feature = "local_fs")]
+            #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
             lsp_installation_status: HashMap::new(),
         }
     }
 
     pub fn new(
         metadata: Vec<WorkspaceMetadata>,
-        workspace_language_servers: HashMap<PathBuf, HashMap<LSPServerType, EnablementState>>,
+        #[cfg(feature = "agent_mode")] workspace_language_servers: HashMap<
+            PathBuf,
+            HashMap<LSPServerType, EnablementState>,
+        >,
         model_event_sender: Option<SyncSender<ModelEvent>>,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
@@ -228,6 +258,7 @@ impl PersistedWorkspace {
             .into_iter()
             .map(|metadata| {
                 let path = metadata.path.clone();
+                #[cfg(feature = "agent_mode")]
                 let language_servers = workspace_language_servers
                     .get(&path)
                     .cloned()
@@ -237,6 +268,7 @@ impl PersistedWorkspace {
                     path,
                     Workspace {
                         metadata,
+                        #[cfg(feature = "agent_mode")]
                         language_servers,
                     },
                 )
@@ -334,14 +366,14 @@ impl PersistedWorkspace {
         }
 
         // Collect workspace paths before metadata is moved into Self.
-        #[cfg(feature = "local_fs")]
+        #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
         let startup_workspace_paths: Vec<PathBuf> = metadata.keys().cloned().collect();
 
         #[allow(unused_mut)]
         let mut result = Self {
             workspaces: metadata,
             model_event_sender,
-            #[cfg(feature = "local_fs")]
+            #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
             lsp_installation_status: HashMap::new(),
         };
 
@@ -349,7 +381,7 @@ impl PersistedWorkspace {
         // the available-server state is fresh by the time any footer is created.
         // We pass skip_cached=true so workspaces with persisted entries are still
         // re-scanned to discover newly relevant server types.
-        #[cfg(feature = "local_fs")]
+        #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
         if !cfg!(any(
             test,
             feature = "fast_dev",
@@ -363,16 +395,19 @@ impl PersistedWorkspace {
     }
 
     /// Given a repo path, enables the specified LSP server. If the workspace doesn't exist, it will be created.
+    #[cfg(feature = "agent_mode")]
     pub fn enable_lsp_server_for_path(&mut self, path: &Path, server_type: LSPServerType) {
         self.set_lsp_server_for_path(path, server_type, EnablementState::Yes);
     }
 
     /// Given a repo path, disables the specified LSP server.
+    #[cfg(feature = "agent_mode")]
     pub fn disable_lsp_server_for_path(&mut self, path: &Path, server_type: LSPServerType) {
         self.set_lsp_server_for_path(path, server_type, EnablementState::No);
     }
 
     /// Returns the enabled LSP server type (if any) for this file path.
+    #[cfg(feature = "agent_mode")]
     pub fn has_enabled_lsp_server_for_file_path(&self, path: &Path) -> LSPEnablementResultForFile {
         let Some(language_id) = LanguageId::from_path(path) else {
             return LSPEnablementResultForFile::UnsupportedLanguage;
@@ -406,6 +441,7 @@ impl PersistedWorkspace {
     }
 
     /// Internal method to set LSP server state for a path.
+    #[cfg(feature = "agent_mode")]
     fn set_lsp_server_for_path(
         &mut self,
         path: &Path,
@@ -465,12 +501,14 @@ impl PersistedWorkspace {
         }]);
     }
 
+    #[cfg(feature = "agent_mode")]
     pub fn root_for_workspace<'a>(&self, path: &'a Path) -> Option<&'a Path> {
         path.ancestors()
             .find(|&path| self.workspaces.contains_key(path))
     }
 
     /// Returns the enabled lsp servers for a given repo path.
+    #[cfg(feature = "agent_mode")]
     pub fn enabled_lsp_servers(
         &self,
         path: &Path,
@@ -499,7 +537,7 @@ impl PersistedWorkspace {
     /// immediately) unless `skip_cached` is true, in which case all workspaces are scanned
     /// unconditionally. The workspaces to scan share a single background task and one
     /// interactive PATH capture.
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
     pub fn detect_available_servers_for_workspaces(
         &mut self,
         workspace_paths: Vec<PathBuf>,
@@ -683,6 +721,7 @@ impl PersistedWorkspace {
                             modified_ts: None,
                             queried_ts: None,
                         },
+                        #[cfg(feature = "agent_mode")]
                         language_servers: HashMap::new(),
                     },
                 );
@@ -760,6 +799,7 @@ impl PersistedWorkspace {
                         root_path.clone(),
                         Workspace {
                             metadata: new_metadata,
+                            #[cfg(feature = "agent_mode")]
                             language_servers: HashMap::new(),
                         },
                     );
@@ -860,10 +900,12 @@ impl PersistedWorkspace {
             // On next app load, the inner_join used to load workspace language
             // servers will silently drop orphaned rows, making enabled
             // language servers appear disabled.
+            #[cfg(feature = "agent_mode")]
             let has_persisted_servers = ws
                 .language_servers
                 .values()
                 .any(|s| *s != EnablementState::Suggested);
+            #[cfg(feature = "agent_mode")]
             if has_persisted_servers {
                 return None;
             }
@@ -896,7 +938,7 @@ impl PersistedWorkspace {
 
     /// Installs the LSP server for the given file path and enables it.
     /// This is used when the server is not yet installed.
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
     fn handle_install_lsp(
         &mut self,
         file_path: PathBuf,
@@ -1008,7 +1050,7 @@ impl PersistedWorkspace {
 
     /// Starts all enabled LSP servers for the given file path.
     /// This looks up the workspace root and starts any servers that are enabled but not yet running.
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
     fn handle_spawn_lsp(
         &self,
         file_path: &Path,
@@ -1124,7 +1166,7 @@ impl PersistedWorkspace {
 
     /// Executes an LSP task after capturing the interactive shell PATH.
     /// This is the main entry point for LSP operations that need the full PATH.
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
     pub fn execute_lsp_task(&mut self, task: LspTask, ctx: &mut ModelContext<Self>) {
         // For Spawn tasks, check synchronously whether there are any enabled LSP
         // servers for this workspace before kicking off the expensive interactive
@@ -1168,7 +1210,7 @@ impl PersistedWorkspace {
     /// 3. If NotInstalled => DisabledAndNotInstalled
     /// 4. If Installing => Installing
     /// 5. If Checking or Unknown => set Checking, start detection, return CheckingForInstallation
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
     pub fn detect_lsp_workspace_status(
         &mut self,
         repo_root: PathBuf,

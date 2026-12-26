@@ -114,6 +114,7 @@ pub fn init(app: &mut AppContext) {
     notebooks::init(app);
     code::init(app);
     sync_inputs::init(app);
+    #[cfg(feature = "agent_mode")]
     lsp::init(app);
 
     app.register_fixed_bindings([FixedBinding::empty(

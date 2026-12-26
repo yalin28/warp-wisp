@@ -63,10 +63,12 @@ pub use action_model::{
     StartAgentExecutor, StartAgentExecutorEvent, StartAgentOutcome, StartAgentRequest,
     StartAgentRequestId,
 };
+pub use block::keyboard_navigable_buttons;
 #[cfg(any(test, feature = "integration_tests"))]
 pub(crate) use block::model::testing::FakeAIBlockModel;
+#[cfg(feature = "agent_mode")]
+pub use block::toggleable_items;
 pub(crate) use block::{AIBlock, AIBlockEvent, RequestedEditResolution, init, model};
-pub use block::{keyboard_navigable_buttons, toggleable_items};
 #[cfg(all(not(target_family = "wasm"), feature = "tui"))]
 pub use child_agent_launch::apply_child_agent_model_override;
 pub use child_agent_launch::inherit_child_agent_settings;

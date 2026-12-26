@@ -7,16 +7,21 @@ use std::time::Duration;
 
 use bimap::BiMap;
 use futures_util::stream::AbortHandle;
+#[cfg(feature = "agent_mode")]
 use lsp::types::TextDocumentContentChangeEvent;
+#[cfg(feature = "agent_mode")]
 use lsp::{LspManagerModel, LspServerLogLevel, LspServerModel};
 use remote_server::manager::RemoteServerManager;
 use string_offset::{ByteOffset, CharOffset};
+#[cfg(feature = "agent_mode")]
 use vec1::vec1;
 use warp_core::features::FeatureFlag;
 use warp_core::safe_error;
 use warp_editor::content::buffer::{Buffer, ToBufferCharOffset};
 use warp_editor::content::diff::{TextDiff, text_diff};
+#[cfg(feature = "agent_mode")]
 use warp_editor::content::edit::PreciseDelta;
+#[cfg(feature = "agent_mode")]
 use warp_editor::content::version::BufferVersion;
 use warp_util::content_version::ContentVersion;
 use warp_util::file::{FileId, FileLoadError, FileSaveError};
@@ -30,10 +35,12 @@ use super::buffer_location::{LocalOrRemotePath, SyncClock};
 
 cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {
+        #[cfg(feature = "agent_mode")]
         use lsp::LspManagerModelEvent;
         use warp_files::{FileModelEvent, FileModel};
         use warp_editor::content::text::IndentBehavior;
         use warp_editor::content::text::IndentUnit;
+        #[cfg(feature = "agent_mode")]
         use warp_editor::content::buffer::EditOrigin;
     }
 }
@@ -154,6 +161,7 @@ struct InternalBufferState {
     buffer: WeakModelHandle<Buffer>,
     /// Tracks the latest buffer version we've attempted to sync with LSP.
     /// Used to detect if previous versions were synced successfully.
+    #[cfg(feature = "agent_mode")]
     latest_buffer_version: Option<usize>,
     /// Tracks any active background diff parsing for auto-reload.
     pending_diff_parse: Option<PendingDiffParse>,
@@ -333,7 +341,7 @@ impl GlobalBufferModel {
         #[cfg(feature = "local_fs")]
         _ctx.subscribe_to_model(&FileModel::handle(_ctx), Self::handle_file_model_events);
 
-        #[cfg(feature = "local_fs")]
+        #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
         _ctx.subscribe_to_model(
             &LspManagerModel::handle(_ctx),
             Self::handle_lsp_manager_events,
@@ -401,6 +409,7 @@ impl GlobalBufferModel {
         }
 
         // Collect paths for didClose before removing entries.
+        #[cfg(feature = "agent_mode")]
         let paths_to_close: Vec<PathBuf> = ids_to_remove
             .iter()
             .filter_map(|id| match self.location_to_id.get_by_right(id) {
@@ -409,6 +418,7 @@ impl GlobalBufferModel {
             })
             .collect();
 
+        #[cfg(feature = "agent_mode")]
         for path in &paths_to_close {
             self.close_document_with_lsp(path, ctx);
         }
@@ -439,7 +449,9 @@ impl GlobalBufferModel {
     }
 
     fn cleanup_file_id(&mut self, file_id: FileId, _ctx: &mut ModelContext<Self>) {
-        // Send didClose before removing the entry.
+        #[cfg(not(feature = "agent_mode"))]
+        self.location_to_id.remove_by_right(&file_id);
+        #[cfg(feature = "agent_mode")]
         if let Some((LocalOrRemotePath::Local(path), _)) =
             self.location_to_id.remove_by_right(&file_id)
         {
@@ -988,10 +1000,9 @@ impl GlobalBufferModel {
         let old_state = self.buffers.remove(&old_file_id)?;
         let buffer = old_state.buffer.upgrade(ctx)?;
 
-        // Send didClose for the old path and remove the mapping.
-        // Internal state cleanup is synchronous; only the LSP didClose notification
-        // is dispatched asynchronously (with a no-op callback), so there is no race
-        // between state removal and the close completing.
+        #[cfg(not(feature = "agent_mode"))]
+        self.location_to_id.remove_by_right(&old_file_id);
+        #[cfg(feature = "agent_mode")]
         if let Some((LocalOrRemotePath::Local(old_path), _)) =
             self.location_to_id.remove_by_right(&old_file_id)
         {
@@ -1067,6 +1078,7 @@ impl GlobalBufferModel {
             file_id,
             InternalBufferState {
                 buffer: buffer.downgrade(),
+                #[cfg(feature = "agent_mode")]
                 latest_buffer_version: None,
                 pending_diff_parse: None,
                 source: BufferSource::Local {
@@ -1078,10 +1090,13 @@ impl GlobalBufferModel {
 
         // Unsubscribe any existing buffer subscription (e.g. from a previous path)
         // before subscribing with the new path.
+        #[cfg(feature = "agent_mode")]
         ctx.unsubscribe_from_model(&buffer);
 
         // Subscribe to buffer events for LSP sync.
+        #[cfg(feature = "agent_mode")]
         let path_clone = path.clone();
+        #[cfg(feature = "agent_mode")]
         ctx.subscribe_to_model(&buffer, move |me, _, event, ctx| {
             use warp_editor::content::buffer::BufferEvent;
 
@@ -1134,7 +1149,9 @@ impl GlobalBufferModel {
         });
 
         // Open the document with LSP.
+        #[cfg(feature = "agent_mode")]
         let buffer_ver = buffer.as_ref(ctx).buffer_version();
+        #[cfg(feature = "agent_mode")]
         self.open_or_sync_document_with_lsp(buffer.clone(), &path, buffer_ver, ctx);
 
         BufferState::new(file_id, buffer)
@@ -1220,7 +1237,9 @@ impl GlobalBufferModel {
             }))
         });
 
+        #[cfg(feature = "agent_mode")]
         let path_clone = path.to_path_buf();
+        #[cfg(feature = "agent_mode")]
         ctx.subscribe_to_model(&buffer, move |me, _, event, ctx| {
             use warp_editor::content::buffer::BufferEvent;
 
@@ -1325,6 +1344,7 @@ impl GlobalBufferModel {
             file_id,
             InternalBufferState {
                 buffer: buffer.downgrade(),
+                #[cfg(feature = "agent_mode")]
                 latest_buffer_version: None,
                 pending_diff_parse: None,
                 source,
@@ -1334,6 +1354,7 @@ impl GlobalBufferModel {
         BufferState::new(file_id, buffer)
     }
 
+    #[cfg(feature = "agent_mode")]
     fn lsp_server_for_path(
         &self,
         path: &Path,
@@ -1342,6 +1363,7 @@ impl GlobalBufferModel {
         LspManagerModel::as_ref(ctx).server_for_path(path, ctx)
     }
 
+    #[cfg(feature = "agent_mode")]
     fn log_lsp_sync_debug(&self, path: &Path, message: String, ctx: &mut ModelContext<Self>) {
         if cfg!(debug_assertions)
             && let Some(server) = self.lsp_server_for_path(path, ctx)
@@ -1403,6 +1425,7 @@ impl GlobalBufferModel {
     /// Opens or resyncs a document with the LSP server.
     /// - If the LSP doesn't have the document open yet: sends `didOpen`
     /// - If the LSP already has the document open (buffer recreation): sends a full-content `didChange`
+    #[cfg(feature = "agent_mode")]
     fn open_or_sync_document_with_lsp(
         &mut self,
         buffer: ModelHandle<Buffer>,
@@ -1481,6 +1504,7 @@ impl GlobalBufferModel {
     }
 
     /// Sends `didClose` to the LSP server for the given path, if the document is open.
+    #[cfg(feature = "agent_mode")]
     fn close_document_with_lsp(&mut self, path: &Path, ctx: &mut ModelContext<Self>) {
         let Some(lsp_server) = self.lsp_server_for_path(path, ctx) else {
             return;
@@ -1513,7 +1537,7 @@ impl GlobalBufferModel {
     }
 
     /// When an LSP server starts, open all loaded buffers that match its workspace path.
-    #[cfg(feature = "local_fs")]
+    #[cfg(all(feature = "agent_mode", feature = "local_fs"))]
     fn handle_lsp_manager_events(
         &mut self,
         _: ModelHandle<LspManagerModel>,
@@ -1550,6 +1574,7 @@ impl GlobalBufferModel {
         }
     }
 
+    #[cfg(feature = "agent_mode")]
     fn notify_lsp_of_content_change(
         &mut self,
         buffer: ModelHandle<Buffer>,
@@ -1782,6 +1807,7 @@ impl GlobalBufferModel {
             file_id,
             InternalBufferState {
                 buffer: buffer.downgrade(),
+                #[cfg(feature = "agent_mode")]
                 latest_buffer_version: None,
                 pending_diff_parse: None,
                 source: BufferSource::Remote {
@@ -2456,6 +2482,7 @@ impl GlobalBufferModel {
             file_id,
             InternalBufferState {
                 buffer: buffer.downgrade(),
+                #[cfg(feature = "agent_mode")]
                 latest_buffer_version: None,
                 pending_diff_parse: None,
                 source: BufferSource::Remote {

@@ -136,7 +136,7 @@ lazy_static.workspace = true
 libc.workspace = true
 line-ending.workspace = true
 log.workspace = true
-lsp.workspace = true
+lsp = { workspace = true, optional = true }
 warp_logging.workspace = true
 sentry = { workspace = true, optional = true }
 lz4_flex = "0.11"
@@ -464,6 +464,7 @@ agent_events = [
     "warp_server_client/eventsource",
 ]
 agent_mode = [
+    "dep:lsp",
     "agent_edits",
     "agent_skills",
     "cloud_sync",
@@ -857,7 +858,7 @@ local_http_server = ["dep:http_server", "dep:app-installation-detection", "dep:a
 local_fs = [
     "agent_skills",
     "codebase_context/local_fs",
-    "lsp/local_fs",
+    "lsp?/local_fs",
     "persistence/local_fs",
     "repo_metadata/local_fs",
     "warp_core/local_fs",

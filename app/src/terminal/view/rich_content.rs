@@ -1,6 +1,7 @@
 use warpui::prelude::ChildView;
 use warpui::{Element, EntityId, View, ViewContext, ViewHandle};
 
+#[cfg(feature = "agent_mode")]
 use super::{InitStepBlock, InitStepKind};
 use crate::ai::agent::AIAgentExchangeId;
 use crate::ai::agent::conversation::AIConversationId;
@@ -159,10 +160,12 @@ impl RichContent {
         )
     }
 
+    #[cfg(feature = "agent_mode")]
     pub fn is_init_step(&self) -> bool {
         matches!(self.metadata, Some(RichContentMetadata::InitStep { .. }))
     }
 
+    #[cfg(feature = "agent_mode")]
     pub fn init_step_kind(&self) -> Option<InitStepKind> {
         match &self.metadata {
             Some(RichContentMetadata::InitStep { step_kind, .. }) => Some(*step_kind),
@@ -170,6 +173,7 @@ impl RichContent {
         }
     }
 
+    #[cfg(feature = "agent_mode")]
     pub fn init_step_block_handle(&self) -> Option<&ViewHandle<InitStepBlock>> {
         match &self.metadata {
             Some(RichContentMetadata::InitStep { block_handle, .. }) => Some(block_handle),
@@ -206,6 +210,7 @@ pub enum RichContentMetadata {
         /// The ID corresponding to the `AIAgentExchange` represented in this block.
         exchange_id: AIAgentExchangeId,
     },
+    #[cfg(feature = "agent_mode")]
     InitStep {
         step_kind: InitStepKind,
         block_handle: ViewHandle<InitStepBlock>,

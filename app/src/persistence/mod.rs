@@ -26,6 +26,7 @@ use chrono::{DateTime, Local, Utc};
 use codebase_context::project_context::model::ProjectRulePath;
 use codebase_context::workspace::WorkspaceMetadata as CodeWorkspaceMetadata;
 use instant::Instant;
+#[cfg(feature = "agent_mode")]
 use lsp::supported_servers::LSPServerType;
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]
 pub use sqlite::database_file_path_for_current_scope;
@@ -46,6 +47,7 @@ use warpui::{AppContext, Entity, SingletonEntity};
 use self::model::{AgentConversation, AgentConversationData, Project};
 use crate::ai::blocklist::PersistedAIInput;
 use crate::ai::mcp::TemplatableMCPServerInstallation;
+#[cfg(feature = "agent_mode")]
 use crate::ai::persisted_workspace::EnablementState;
 use crate::app_state::AppState;
 use crate::auth::auth_manager::PersistedCurrentUserInformation;
@@ -283,6 +285,7 @@ pub struct PersistedData {
     pub ai_queries: Vec<PersistedAIInput>,
     pub nld_prompts: Vec<(String, DateTime<Local>)>,
     pub codebase_indices: Vec<CodeWorkspaceMetadata>,
+    #[cfg(feature = "agent_mode")]
     pub workspace_language_servers: HashMap<PathBuf, HashMap<LSPServerType, EnablementState>>,
     pub multi_agent_conversations: Vec<AgentConversation>,
     pub projects: Vec<Project>,
@@ -468,6 +471,7 @@ pub enum ModelEvent {
         installation_uuid: Uuid,
         running: bool,
     },
+    #[cfg(feature = "agent_mode")]
     UpsertWorkspaceLanguageServer {
         workspace_path: PathBuf,
         lsp_type: LSPServerType,
