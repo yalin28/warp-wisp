@@ -52,8 +52,9 @@ void warp_marked_text_cleared(WarpHostView *);
 
     // Whether to have resize event callback called asynchronously.
     BOOL asyncCallback;
-    BOOL displayQueued;
     BOOL interactiveDisplay;
+    CFTimeInterval queuedDisplayTime;
+    CFTimeInterval nextInteractiveTime;
     CFTimeInterval nextDisplayTime;
 
     // Whether we're in the middle of a call to interpretKeyEvents.
@@ -147,45 +148,64 @@ void warp_marked_text_cleared(WarpHostView *);
     }
 }
 
+- (CFTimeInterval)displayDeadline {
+    return interactiveDisplay ? nextInteractiveTime : nextDisplayTime;
+}
+
 - (void)scheduleDisplayForInteraction:(BOOL)interactive {
     interactiveDisplay |= interactive;
-    if (displayQueued) return;
-    displayQueued = YES;
+    CFTimeInterval now = CACurrentMediaTime();
+    CFTimeInterval deadline = MAX(now, [self displayDeadline]);
+    if (queuedDisplayTime && queuedDisplayTime <= deadline) return;
+    queuedDisplayTime = deadline;
 
     // Rendering re-enters Rust and must wait for the current event's app borrow to end.
-    CFTimeInterval delay = nextDisplayTime - CACurrentMediaTime();
-    dispatch_time_t when = delay > 0 ? dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC))
-                                     : DISPATCH_TIME_NOW;
+    dispatch_time_t when = deadline > now
+        ? dispatch_time(DISPATCH_TIME_NOW, (int64_t)((deadline - now) * NSEC_PER_SEC))
+        : DISPATCH_TIME_NOW;
     dispatch_after(when, dispatch_get_main_queue(), ^{
-      self->displayQueued = NO;
-      BOOL prioritize = self->interactiveDisplay;
-      self->interactiveDisplay = NO;
-      if (prioritize && !self.inLiveResize &&
+      // An interaction can advance the deadline, or AppKit can draw before the timer fires.
+      if (self->queuedDisplayTime != deadline) return;
+      self->queuedDisplayTime = 0;
+      if (self->interactiveDisplay && !self.inLiveResize &&
           (self.window.occlusionState & NSWindowOcclusionStateVisible)) {
-          // Coalesce subsequent terminal output with the next refresh instead of submitting
-          // another drawable immediately after the interactive frame.
-          NSInteger fps = 60;
-          if (@available(macOS 12.0, *)) {
-              fps = self.window.screen.maximumFramesPerSecond;
-          }
-          CFTimeInterval start = CACurrentMediaTime();
           [self.layer setNeedsDisplay];
           [self.layer displayIfNeeded];
-          self->nextDisplayTime = start + 1.0 / (fps > 0 ? fps : 60);
-          return;
+      } else {
+          [self setNeedsDisplay:YES];
       }
-      [self setNeedsDisplay:YES];
     });
 }
 
 - (void)displayLayer:(CALayer *)layer {
-    if (!testMode && self.readyForWarp) {
-        if (nextDisplayTime > CACurrentMediaTime() && !self.inLiveResize) {
-            [self scheduleDisplayForInteraction:NO];
-            return;
-        }
-        warp_update_layer(self);
+    if (testMode || !self.readyForWarp) return;
+
+    CFTimeInterval now = CACurrentMediaTime();
+    if (!self.inLiveResize && [self displayDeadline] > now) {
+        [self scheduleDisplayForInteraction:NO];
+        return;
     }
+    const CFTimeInterval outputInterval = 1.0 / 30;
+    if (interactiveDisplay && !self.inLiveResize &&
+        (self.window.occlusionState & NSWindowOcclusionStateVisible)) {
+        NSInteger fps = 60;
+        if (@available(macOS 12.0, *)) {
+            fps = self.window.screen.maximumFramesPerSecond;
+        }
+        CFTimeInterval interval = 1.0 / (fps > 0 ? fps : 60);
+        nextInteractiveTime = now + interval;
+        // Reserve drawable capacity for the next input or drag. Each interactive frame
+        // also presents pending terminal output, even during a continuous drag.
+        nextDisplayTime = now + MAX(interval, outputInterval);
+    } else if (nextInteractiveTime) {
+        // The first output frame after an interaction can itself trigger a layout and a
+        // PTY resize. Coalesce that follow-up too, then return to normal AppKit pacing.
+        nextDisplayTime += outputInterval;
+        nextInteractiveTime = 0;
+    }
+    queuedDisplayTime = 0;
+    interactiveDisplay = NO;
+    warp_update_layer(self);
 }
 
 - (void)setAsyncCallback:(BOOL)shouldAsync {
