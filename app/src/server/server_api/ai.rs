@@ -75,6 +75,7 @@ use warp_graphql::queries::free_available_models::{
 use warp_graphql::queries::get_ai_credit_availability::{
     GetAICreditAvailability, GetAICreditAvailabilityVariables,
 };
+#[cfg(any(test, feature = "ai_providers"))]
 use warp_graphql::queries::get_available_harnesses::{
     GetAvailableHarnesses, GetAvailableHarnessesVariables,
 };
@@ -117,6 +118,7 @@ pub use crate::ai::ambient_agents::{
     task::AttachmentInput,
 };
 use crate::ai::artifacts::Artifact;
+#[cfg(any(test, feature = "ai_providers"))]
 use crate::ai::harness_availability::HarnessAvailability;
 use crate::ai::llms::{
     AvailableLLMs, DisableReason, LLMContextWindow, LLMInfo, LLMModelHost, LLMSpec,
@@ -713,11 +715,13 @@ pub struct ConnectedSelfHostedWorker {
     pub last_seen_at: String,
 }
 
+#[cfg(any(test, feature = "ai_providers"))]
 #[derive(Clone, serde::Deserialize, Debug, PartialEq, Eq)]
 pub struct ListConnectedSelfHostedWorkersResponse {
     pub workers: Vec<ConnectedSelfHostedWorker>,
 }
 
+#[cfg(any(test, feature = "ai_providers"))]
 pub(crate) const CONNECTED_SELF_HOSTED_WORKERS_PATH: &str = "agent/connected-self-hosted-workers";
 
 #[cfg_attr(test, automock)]
@@ -732,7 +736,9 @@ pub trait AIClient: 'static + Send + Sync {
 
     async fn get_feature_model_choices(&self) -> Result<ModelsByFeature, anyhow::Error>;
 
+    #[cfg(any(test, feature = "ai_providers"))]
     async fn get_available_harnesses(&self) -> Result<Vec<HarnessAvailability>, anyhow::Error>;
+    #[cfg(any(test, feature = "ai_providers"))]
     async fn list_connected_self_hosted_workers(
         &self,
     ) -> Result<ListConnectedSelfHostedWorkersResponse, anyhow::Error>;
@@ -1107,6 +1113,7 @@ impl AIClient for ServerApi {
         }
     }
 
+    #[cfg(any(test, feature = "ai_providers"))]
     async fn get_available_harnesses(&self) -> Result<Vec<HarnessAvailability>, anyhow::Error> {
         let variables = GetAvailableHarnessesVariables {
             request_context: get_request_context(),
@@ -1340,6 +1347,7 @@ impl AIClient for ServerApi {
         Ok(response)
     }
 
+    #[cfg(any(test, feature = "ai_providers"))]
     async fn list_connected_self_hosted_workers(
         &self,
     ) -> anyhow::Result<ListConnectedSelfHostedWorkersResponse, anyhow::Error> {

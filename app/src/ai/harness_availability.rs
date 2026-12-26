@@ -8,27 +8,37 @@ use instant::Instant;
 use serde::{Deserialize, Serialize};
 use warp_cli::agent::Harness;
 use warp_core::features::FeatureFlag;
+#[cfg(any(test, feature = "ai_providers"))]
 use warp_core::user_preferences::GetUserPreferences;
+#[cfg(any(test, feature = "ai_providers"))]
 use warp_errors::report_error;
 #[cfg(feature = "warp_managed_secrets")]
 use warp_managed_secrets::ManagedSecretManager;
 #[cfg(any(test, feature = "warp_managed_secrets"))]
 use warp_managed_secrets::{ManagedSecretValue, SecretOwner};
+#[cfg(any(test, feature = "ai_providers"))]
+use warpui::ModelContext;
 #[cfg(feature = "warp_managed_secrets")]
 use warpui::RequestState;
-use warpui::{Entity, ModelContext, SingletonEntity};
+use warpui::{Entity, SingletonEntity};
 
 use crate::ai::harness_display;
+#[cfg(any(test, feature = "ai_providers"))]
 use crate::auth::AuthStateProvider;
+#[cfg(any(test, feature = "ai_providers"))]
 use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
+#[cfg(any(test, feature = "ai_providers"))]
 use crate::network::{NetworkStatus, NetworkStatusEvent, NetworkStatusKind};
 #[cfg(feature = "warp_managed_secrets")]
 use crate::server::retry_strategies::{
     OUT_OF_BAND_REQUEST_RETRY_STRATEGY, is_transient_graphql_or_http_error,
 };
+#[cfg(any(test, feature = "ai_providers"))]
 use crate::server::server_api::ServerApiProvider;
+#[cfg(any(test, feature = "ai_providers"))]
 use crate::workspaces::user_workspaces::{UserWorkspaces, UserWorkspacesEvent};
 
+#[cfg(any(test, feature = "ai_providers"))]
 const CACHE_KEY: &str = "AvailableHarnesses";
 #[cfg(feature = "warp_managed_secrets")]
 const AUTH_SECRET_FETCH_FAILURE_COOLDOWN: Duration = Duration::from_secs(60);
@@ -53,6 +63,7 @@ pub struct HarnessAvailability {
 /// Default fallback used before the server responds.
 /// Oz is enabled by default so the UI is usable pre-fetch; the server
 /// list (which respects admin overrides) replaces this once available.
+#[cfg(any(test, feature = "ai_providers"))]
 fn default_harnesses() -> Vec<HarnessAvailability> {
     vec![HarnessAvailability {
         harness: Harness::Oz,
@@ -81,6 +92,7 @@ pub struct AuthSecretEntry {
 }
 
 pub enum HarnessAvailabilityEvent {
+    #[cfg_attr(not(any(test, feature = "ai_providers")), expect(dead_code))]
     Changed,
     #[cfg_attr(not(feature = "warp_managed_secrets"), expect(dead_code))]
     #[cfg(any(test, feature = "warp_managed_secrets"))]
@@ -126,6 +138,7 @@ pub struct HarnessAvailabilityModel {
 }
 
 impl HarnessAvailabilityModel {
+    #[cfg(any(test, feature = "ai_providers"))]
     pub fn new(ctx: &mut ModelContext<Self>) -> Self {
         let harnesses = get_cached(ctx).unwrap_or_else(default_harnesses);
 
@@ -387,6 +400,7 @@ impl HarnessAvailabilityModel {
         });
     }
 
+    #[cfg(any(test, feature = "ai_providers"))]
     pub fn refresh(&self, ctx: &mut ModelContext<Self>) {
         // The endpoint queries `user`, which requires auth.
         if !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
@@ -420,6 +434,7 @@ impl HarnessAvailabilityModel {
         );
     }
 
+    #[cfg(any(test, feature = "ai_providers"))]
     fn cache(&self, ctx: &ModelContext<Self>) {
         if let Ok(serialized) = serde_json::to_string(&self.harnesses)
             && let Err(e) = ctx
@@ -431,6 +446,7 @@ impl HarnessAvailabilityModel {
     }
 }
 
+#[cfg(any(test, feature = "ai_providers"))]
 fn get_cached(ctx: &ModelContext<HarnessAvailabilityModel>) -> Option<Vec<HarnessAvailability>> {
     let raw = ctx
         .private_user_preferences()
@@ -441,6 +457,7 @@ fn get_cached(ctx: &ModelContext<HarnessAvailabilityModel>) -> Option<Vec<Harnes
         .map(normalize_harness_display_names)
 }
 
+#[cfg(any(test, feature = "ai_providers"))]
 fn normalize_harness_display_names(
     harnesses: Vec<HarnessAvailability>,
 ) -> Vec<HarnessAvailability> {

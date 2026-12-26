@@ -255,6 +255,7 @@ impl HostSelector {
         }
         self.is_menu_open = is_open;
         if is_open {
+            #[cfg(any(test, feature = "ai_providers"))]
             ConnectedSelfHostedWorkersModel::handle(ctx).update(ctx, |model, ctx| {
                 model.refresh(ctx);
             });

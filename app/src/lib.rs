@@ -2418,8 +2418,16 @@ pub(crate) fn initialize_app(
 
     ctx.add_singleton_model(LLMPreferences::new);
     if !warp_lite::is_active() {
-        ctx.add_singleton_model(HarnessAvailabilityModel::new);
-        ctx.add_singleton_model(ConnectedSelfHostedWorkersModel::new);
+        #[cfg(any(test, feature = "ai_providers"))]
+        {
+            ctx.add_singleton_model(HarnessAvailabilityModel::new);
+            ctx.add_singleton_model(ConnectedSelfHostedWorkersModel::new);
+        }
+        #[cfg(not(any(test, feature = "ai_providers")))]
+        {
+            ctx.add_singleton_model(|_| HarnessAvailabilityModel::default());
+            ctx.add_singleton_model(|_| ConnectedSelfHostedWorkersModel::default());
+        }
     }
 
     timer.mark_interval_end("SINGLETON_MODELS_REGISTERED");

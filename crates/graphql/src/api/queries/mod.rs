@@ -5,6 +5,7 @@ pub mod codebase_context_config;
 pub mod free_available_models;
 pub mod get_ai_credit_availability;
 pub mod get_ai_overages_for_workspace;
+#[cfg(feature = "agent_harnesses")]
 pub mod get_available_harnesses;
 pub mod get_blocks_for_user;
 pub mod get_cloud_environments;

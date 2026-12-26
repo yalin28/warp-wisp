@@ -391,7 +391,7 @@ winreg.workspace = true
 async-stream.workspace = true
 websocket.workspace = true
 warp_managed_secrets.workspace = true
-warp_graphql = { workspace = true, features = ["cloud_sync"] }
+warp_graphql = { workspace = true, features = ["cloud_sync", "agent_harnesses"] }
 agent_history = { workspace = true, features = ["test-util", "skill_loading"] }
 ai.workspace = true
 codebase_context = { workspace = true, features = ["test-util"] }
@@ -1057,7 +1057,7 @@ revert_to_checkpoints = []
 rewind_slash_command = []
 agent_view = []
 agent_view_block_context = ["agent_view"]
-ai_providers = ["dep:ai"]
+ai_providers = ["dep:ai", "warp_graphql/agent_harnesses"]
 warp_managed_secrets = [
     "staging_iap",
     "ai_providers",

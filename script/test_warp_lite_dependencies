@@ -26,7 +26,7 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
         (name ~ /^(warp_server_auth|warp_server_client)$/ && $2 ~ /(^|,)(api_keys|firebase_auth|managed_secrets|staging_iap)(,| |$)/) ||
         (name == "codebase_context" && $2 ~ /(^|,)indexing(,| |$)/) ||
         (name == "agent_history" && $2 ~ /(^|,)(diff_matching|mcp|skill_loading)(,| |$)/) ||
-        (name == "warp_graphql" && $2 ~ /(^|,)(api_keys|cloud_sync|codebase_indexing)(,| |$)/) ||
+        (name == "warp_graphql" && $2 ~ /(^|,)(agent_harnesses|api_keys|cloud_sync|codebase_indexing)(,| |$)/) ||
         name ~ /^(websocket|async-tungstenite|tungstenite|async-stream|async-stream-impl)$/ ||
         name ~ /^(cloud_object_client|lsp|lsp-types|node_runtime|jsonrpc)$/ ||
         (name == "computer_use" && $2 ~ /(^|,)native(,| |$)/) ||
