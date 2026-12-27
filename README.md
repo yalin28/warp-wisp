@@ -21,7 +21,15 @@ WarpWisp 是基于 [Warp](https://github.com/warpdotdev/warp) 的非官方个人
 
 包体、启动耗时、内存和联网检查的原始记录见 [WarpWisp 开发与验收](WARP_WISP_PLAN.md)。
 
-## 迁移旧数据
+## 下载与安装
+
+[GitHub Releases](https://github.com/yalin28/warp-wisp/releases) 提供 Apple Silicon 版。首版发布前可按下文[在本机构建](#在-apple-silicon-mac-上安装或更新)。
+
+1. 将同一版本的 `WarpWisp-<版本>-macos-arm64.dmg` 和 `SHA256SUMS.txt` 下载到同一目录，运行 `shasum -a 256 -c SHA256SUMS.txt` 核对文件。
+2. 打开 DMG，将 WarpWisp 拖入 Applications。需要保留旧版历史和设置时，请在首次打开前[迁移旧数据](#迁移旧数据)。
+3. 安装包使用临时签名，未经 Apple 公证。首次打开可能被拦截，请先确认来源，参阅 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。应用不自动更新。
+
+### 迁移旧数据
 
 退出旧应用，在首次打开 WarpWisp 前，从本仓库根目录运行
 
@@ -69,6 +77,16 @@ git merge upstream/master
 ```
 
 解决冲突并验证终端启动、补全、标签页和会话恢复后，将同步分支合并回 `dev`。不要将上游分支直接合入 `release`。
+
+### 发布 macOS 版本
+
+1. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，确认发版内容和第三方许可，选择本仓库的 `release` 为目标分支，`dev` 为来源分支。
+2. 合并拉取请求后，[发布工作流](.github/workflows/warp-wisp-release.yml) 才会在 GitHub 标准 `macos-26` 构建机上打包合并提交。推送到 `dev`、关闭未合并的请求或合并其他来源的分支都不会发版。
+3. 校验应用签名、资源和 DMG 后，工作流为该提交创建 Git 标签和公开的 GitHub Release，上传 DMG 与 SHA-256 校验文件。每版都可下载相应源码。构建失败时查看 [Actions 日志](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)。
+
+公开版本按上海时区使用 `YY.MMDD.R`，读取当天已有的版本标签后递增序号，例如 `v26.1227.1`。本地安装版单独计数，不占用公开版本号。
+
+首发前请复核第三方声明。当前锁定的 `command-corrections` 在 [Cargo.toml](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/Cargo.toml) 中声明 AGPL-3.0-only，仓库的 [LICENSE.md](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/LICENSE.md) 使用 MIT 文本。打包脚本保留上游许可原文，并检查应用的外部运行时依赖是否都列入清单。
 
 ## 开发与验证
 

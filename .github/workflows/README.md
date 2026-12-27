@@ -1,4 +1,10 @@
-# Release Configurations
+# WarpWisp macOS releases
+
+[WarpWisp macOS Release](warp-wisp-release.yml) builds an Apple Silicon DMG after a pull request
+from this repository's `dev` branch merges into `release`. It uses a standard GitHub-hosted macOS
+runner and the built-in GitHub token. See the [release instructions](../../README.md#发布-macos-版本).
+
+## Upstream Warp release configurations
 
 This README file documents the format of the `release_configurations.json` file located in this directory.  The file defines Warp's various release channels, and provides values for the various variables that are necessary to run the `create_new_releases.yml` GitHub workflow.
 
