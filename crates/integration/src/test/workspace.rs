@@ -1819,8 +1819,8 @@ pub fn test_lite_vim_session() -> Builder {
 pub fn test_lite_frame_timing() -> Builder {
     use std::cell::Cell;
     use std::rc::Rc;
-    use std::time::Instant;
 
+    use instant::Instant;
     use warp::integration_testing::terminal::{
         assert_long_running_block_executing, execute_long_running_command_for_pane,
     };

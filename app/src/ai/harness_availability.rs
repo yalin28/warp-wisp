@@ -105,14 +105,9 @@ pub enum HarnessAvailabilityEvent {
     #[cfg(any(test, feature = "warp_managed_secrets"))]
     AuthSecretsFetchFailed,
     #[cfg(any(test, feature = "warp_managed_secrets"))]
-    AuthSecretCreated {
-        harness: Harness,
-        name: String,
-    },
+    AuthSecretCreated { harness: Harness, name: String },
     #[cfg(any(test, feature = "warp_managed_secrets"))]
-    AuthSecretCreationFailed {
-        error: String,
-    },
+    AuthSecretCreationFailed { error: String },
     #[cfg(any(test, feature = "warp_managed_secrets"))]
     AuthSecretDeleted {
         harness: Harness,

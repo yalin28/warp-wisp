@@ -195,7 +195,7 @@ impl EmbeddingSearchMenu {
         let query_results = self.search_bar_state.as_ref(app).query_results();
         let selected_index = self.search_bar_state.as_ref(app).selected_index();
         match (&query_results, selected_index) {
-            (Some(query_results), _) if query_results.is_empty() => {
+            (Some([]), _) => {
                 // There are no results to display, so notify the user of that fact.
                 let text = appearance
                     .ui_builder()

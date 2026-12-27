@@ -41,16 +41,16 @@ pub(crate) mod view_util;
 // Consumed by `tui_export` for the `warp_tui` frontend.
 #[cfg_attr(not(feature = "tui"), allow(unused_imports))]
 pub use action_model::AIActionStatus;
+// Consumed by `tui_export` for the `warp_tui` frontend.
+#[cfg_attr(target_family = "wasm", allow(unused_imports))]
+#[cfg(any(test, feature = "codebase_indexing"))]
+pub(crate) use action_model::ReadFileContextResult;
 pub(crate) use action_model::recording_controller::RecordingController;
 pub use action_model::{
     BlocklistAIActionEvent, BlocklistAIActionModel, ShellCommandExecutor, ShellCommandExecutorEvent,
 };
 #[cfg(any(test, feature = "agent_edits"))]
 pub(crate) use action_model::{FileReadResult, apply_edits};
-// Consumed by `tui_export` for the `warp_tui` frontend.
-#[cfg_attr(target_family = "wasm", allow(unused_imports))]
-#[cfg(any(test, feature = "codebase_indexing"))]
-pub(crate) use action_model::ReadFileContextResult;
 #[cfg(feature = "tui")]
 pub use action_model::{NewConversationDecision, RequestFileEditsExecutor};
 pub(crate) use action_model::{RequestFileEditsFormatKind, read_local_file_context};

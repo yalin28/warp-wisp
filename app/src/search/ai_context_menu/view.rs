@@ -1550,9 +1550,7 @@ impl AIContextMenu {
         }
 
         column.add_child(match query_results {
-            Some(query_results) if query_results.is_empty() => {
-                self.render_empty_state(Some(category), self.render_no_results(app), app)
-            }
+            Some([]) => self.render_empty_state(Some(category), self.render_no_results(app), app),
             Some(query_results) => {
                 self.render_matching_results(selected_index, query_results.len(), app)
             }
@@ -1570,9 +1568,7 @@ impl AIContextMenu {
         let mut column = Flex::column();
 
         column.add_child(match query_results {
-            Some(query_results) if query_results.is_empty() => {
-                self.render_empty_state(None, self.render_no_results(app), app)
-            }
+            Some([]) => self.render_empty_state(None, self.render_no_results(app), app),
             Some(query_results) => {
                 self.render_matching_results(selected_index, query_results.len(), app)
             }

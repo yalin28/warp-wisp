@@ -1,7 +1,7 @@
 use std::path::PathBuf;
-#[cfg(target_os = "macos")]
-use std::process::Command;
 
+#[cfg(target_os = "macos")]
+use command::blocking::Command;
 use warp_util::path::LineAndColumnArg;
 
 use super::generate_editor_command;

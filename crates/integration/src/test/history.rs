@@ -199,7 +199,9 @@ pub fn test_up_arrow_history_enters_shift_tab_for_workflow() -> Builder {
 pub fn test_lite_history_search() -> Builder {
     use std::cell::Cell;
     use std::rc::Rc;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
+
+    use instant::Instant;
 
     FeatureFlag::WarpLite.set_enabled(true);
     let search = |text: &'static str, expected: usize| {

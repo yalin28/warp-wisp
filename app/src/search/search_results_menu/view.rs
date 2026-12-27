@@ -286,7 +286,7 @@ impl<T: Action + Clone> SearchResultsMenuView<T> {
         }
 
         column.add_child(match query_results {
-            Some(query_results) if query_results.is_empty() => self.render_no_results(app),
+            Some([]) => self.render_no_results(app),
             Some(_query_results) => self.render_results(selected_index, app),
             None => Empty::new().finish(),
         });

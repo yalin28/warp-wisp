@@ -241,9 +241,7 @@ impl ExternalSecretsMenu {
         let query_results = self.search_bar_state.as_ref(app).query_results();
         let selected_index = self.search_bar_state.as_ref(app).selected_index();
         match (query_results, selected_index) {
-            (Some(query_results), _) if query_results.is_empty() => {
-                self.render_no_results(appearance)
-            }
+            (Some([]), _) => self.render_no_results(appearance),
             (Some(query_results), Some(selected_index)) => {
                 self.render_present_results(appearance, selected_index, query_results.len())
             }
