@@ -1498,6 +1498,20 @@ fn render_detail_kind_badge_icon(
     }
 }
 
+fn control_bar_tooltip_position() -> OffsetPositioning {
+    let (parent, child) = if crate::warp_lite::is_active() {
+        (ParentAnchor::BottomRight, ChildAnchor::TopRight)
+    } else {
+        (ParentAnchor::BottomMiddle, ChildAnchor::TopMiddle)
+    };
+    OffsetPositioning::offset_from_parent(
+        vec2f(0., 4.),
+        ParentOffsetBounds::WindowByPosition,
+        parent,
+        child,
+    )
+}
+
 fn render_settings_button(
     state: &VerticalTabsPanelState,
     appearance: &Appearance,
@@ -1539,17 +1553,10 @@ fn render_settings_button(
                     .tool_tip(crate::localization::text_owned("View options"))
                     .build()
                     .finish();
-                let mut stack = Stack::new().with_child(button_container);
-                stack.add_positioned_overlay_child(
-                    tooltip,
-                    OffsetPositioning::offset_from_parent(
-                        vec2f(0., 4.),
-                        ParentOffsetBounds::WindowByPosition,
-                        ParentAnchor::BottomMiddle,
-                        ChildAnchor::TopMiddle,
-                    ),
-                );
-                stack.finish()
+                Stack::new()
+                    .with_child(button_container)
+                    .with_positioned_overlay_child(tooltip, control_bar_tooltip_position())
+                    .finish()
             } else {
                 button_container
             }
@@ -1625,17 +1632,10 @@ fn render_new_tab_button(
                     .build()
                     .finish()
             };
-            let mut stack = Stack::new().with_child(button);
-            stack.add_positioned_overlay_child(
-                tooltip,
-                OffsetPositioning::offset_from_parent(
-                    vec2f(0., 4.),
-                    ParentOffsetBounds::WindowByPosition,
-                    ParentAnchor::BottomMiddle,
-                    ChildAnchor::TopMiddle,
-                ),
-            );
-            stack.finish()
+            Stack::new()
+                .with_child(button)
+                .with_positioned_overlay_child(tooltip, control_bar_tooltip_position())
+                .finish()
         } else {
             button
         };

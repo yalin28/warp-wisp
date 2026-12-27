@@ -13,6 +13,7 @@ use warpui::elements::{
 };
 use warpui::fonts::Weight;
 use warpui::platform::Cursor;
+use warpui::ui_components::button::ButtonTooltipPosition;
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
@@ -937,6 +938,11 @@ impl LeftPanelView {
             icon_color,
         )
         .with_tooltip(move || tooltip)
+        .with_tooltip_position(if crate::warp_lite::is_active() {
+            ButtonTooltipPosition::BelowRight
+        } else {
+            ButtonTooltipPosition::Below
+        })
         .build()
         .on_click(move |ctx, _, _| {
             ctx.dispatch_typed_action(WorkspaceAction::ToggleLeftPanel);
@@ -1007,6 +1013,11 @@ impl LeftPanelView {
             mouse_state.clone(),
         )
         .with_tooltip(move || tooltip)
+        .with_tooltip_position(if crate::warp_lite::is_active() {
+            ButtonTooltipPosition::BelowLeft
+        } else {
+            ButtonTooltipPosition::Below
+        })
         .with_style(UiComponentStyles {
             font_color: Some(icon_color),
             height: Some(24.),

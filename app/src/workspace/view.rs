@@ -16747,11 +16747,9 @@ impl Workspace {
                     .set_width(30.)
                     .set_height(30.)
                     .set_padding(Coords::uniform(7.));
-            }
-            button = button.with_style(style);
-            if matches!(icon_type, icons::Icon::Gear) {
                 button = button.with_tooltip_position(ButtonTooltipPosition::BelowRight);
             }
+            button = button.with_style(style);
         }
         let overlay_open = crate::warp_lite::is_active()
             && (self.is_palette_open()

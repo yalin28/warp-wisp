@@ -10,6 +10,7 @@ use warpui::elements::{
 };
 use warpui::prelude::{ChildView, Container};
 use warpui::text_layout::ClipConfig;
+use warpui::ui_components::button::ButtonTooltipPosition;
 use warpui::ui_components::components::UiComponent;
 use warpui::{
     AppContext, Element, ModelHandle, SingletonEntity, TypedActionView, ViewContext,
@@ -585,6 +586,13 @@ impl TerminalView {
                         );
                         return;
                     }
+                    let tooltip_position = if pane.is_in_split_pane()
+                        && matches!(icon, icons::Icon::SplitRight | icons::Icon::SplitDown)
+                    {
+                        ButtonTooltipPosition::Below
+                    } else {
+                        ButtonTooltipPosition::BelowRight
+                    };
                     let builder = appearance.ui_builder().clone();
                     let button = icon_button_with_color(
                         appearance,
@@ -599,6 +607,7 @@ impl TerminalView {
                             .build()
                             .finish()
                     })
+                    .with_tooltip_position(tooltip_position)
                     .build()
                     .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
                     .finish();
