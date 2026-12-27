@@ -18,6 +18,7 @@ jobs:
     if: >-
       github.repository == 'yalin28/warp-wisp' &&
       github.event.pull_request.merged == true &&
+      !contains(github.event.pull_request.title, '[skip ci]') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.ref == 'dev'
     uses: ./.github/workflows/warp-wisp-build.yml

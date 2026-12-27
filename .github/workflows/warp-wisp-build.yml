@@ -69,6 +69,8 @@ jobs:
     timeout-minutes: 180
     env:
       CARGO_PROFILE_RELEASE_WISP_DEBUG: 0
+      # Keep host proc-macro dylibs loadable on macOS. The bundler strips the app before signing.
+      CARGO_PROFILE_RELEASE_WISP_STRIP: none
       ARTIFACT: WarpWisp-${{ inputs.release && 'release' || 'preflight' }}-${{ github.run_id }}-${{ github.run_attempt }}
     outputs:
       version: ${{ steps.stage.outputs.version }}

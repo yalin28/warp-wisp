@@ -1375,6 +1375,7 @@ impl TerminalManager<TerminalView> {
                     terminal_view.update(ctx, |view, ctx| {
                         view.submit_text_to_cli_agent_pty(request.prompt.clone(), ctx);
                     });
+                    #[cfg(any(test, feature = "server_transport"))]
                     return;
                 }
 

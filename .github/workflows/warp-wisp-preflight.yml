@@ -51,6 +51,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           cargo check --locked --profile release-wisp --target aarch64-apple-darwin \
             -p warp-wisp --bin warp-wisp --no-default-features --features "$FEATURES"
+          cargo clippy --locked --profile release-wisp --target aarch64-apple-darwin \
+            -p warp-wisp --bin warp-wisp --no-default-features --features "$FEATURES" \
+            --no-deps -- -D warnings
           git diff --exit-code -- Cargo.lock
 
   preflight:

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Report candidates without merging code or advancing the maintainer's review checkpoint.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+base=$(git rev-parse --verify --end-of-options "${1:-archive/upstream-base}^{commit}")
+git fetch --no-tags upstream refs/heads/master:refs/remotes/upstream/master
+head=$(git rev-parse --verify refs/remotes/upstream/master)
+if ! git merge-base --is-ancestor "$base" "$head"; then
+    echo "The review checkpoint is not an ancestor of upstream/master." >&2
+    exit 1
+fi
+
+printf 'Review range  %s..%s\n\n' "$base" "$head"
+echo 'Published Warp advisories, most recently updated first'
+gh api --paginate 'repos/warpdotdev/warp/security-advisories?state=published&per_page=100' \
+    --jq '.[] | [.updated_at, .severity, .html_url] | @tsv' | LC_ALL=C sort -r
+
+printf '\nSecurity and dependency candidates across the repository\n'
+git --no-pager log --format='%as %h %s' --extended-regexp --regexp-ignore-case \
+    --grep='CVE-|GHSA-|RUSTSEC-|security|vulnerabilit|advisor(y|ies)|^fix\(deps\)' "$base..$head"
+
+printf '\nChanges to local terminal, shell, UI, storage and macOS distribution\n'
+git --no-pager log --format='%as %h %s' "$base..$head" -- \
+    app/src/terminal app/src/platform/mac app/src/persistence app/src/settings/privacy.rs \
+    crates/warp_terminal crates/warp_completer crates/warpui crates/warpui_core \
+    crates/editor crates/persistence script/macos

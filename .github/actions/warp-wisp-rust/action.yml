@@ -4,6 +4,9 @@ inputs:
   target:
     description: Rust compilation target
     required: true
+  core-tests:
+    description: Prepare the native core test suite with its own cache
+    default: 'false'
 
 runs:
   using: composite
@@ -33,7 +36,7 @@ runs:
       id: rust-cache
       uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
       with:
-        shared-key: warp-wisp-${{ runner.arch }}-${{ inputs.target }}
+        shared-key: warp-wisp-${{ runner.arch }}-${{ inputs.target }}${{ inputs.core-tests == 'true' && '-tests' || '' }}
         env-vars: CARGO CC CFLAGS CXX CMAKE RUST WISP_XCODE
         cache-bin: false
         cache-workspace-crates: true
@@ -47,8 +50,15 @@ runs:
         echo "CARGO_NET_RETRY=5" >> "$GITHUB_ENV"
         echo "CARGO_HTTP_TIMEOUT=60" >> "$GITHUB_ENV"
 
+    - name: Install the test runner
+      if: inputs.core-tests == 'true'
+      shell: bash
+      run: |
+        ./script/install_cargo_binstall
+        cargo binstall --secure --no-confirm --no-discover-github-token cargo-nextest@0.9.154
+
     - name: Check the shipping dependency graph and licenses
-      if: inputs.target == 'aarch64-apple-darwin'
+      if: inputs.target == 'aarch64-apple-darwin' && inputs.core-tests != 'true'
       shell: bash
       run: |
         ./script/install_cargo_binstall

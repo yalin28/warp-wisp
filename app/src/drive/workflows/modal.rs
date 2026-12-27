@@ -572,17 +572,15 @@ impl WorkflowModal {
     }
 
     fn open_overflow_menu(&mut self, ctx: &mut ViewContext<Self>) {
-        let mut menu_items = Vec::new();
-
-        // Add "Copy workflow text" to menu
-        menu_items.push(
+        let menu_items = vec![
             MenuItemFields::new("Copy workflow text")
                 .with_on_select_action(WorkflowModalAction::CopyObjectToClipboard)
                 .with_icon(Icon::CopyMenuItem)
                 .into_item(),
-        );
+        ];
 
-        // Add "Trash" to menu
+        #[cfg(any(test, feature = "cloud_sync"))]
+        let mut menu_items = menu_items;
         #[cfg(any(test, feature = "cloud_sync"))]
         if self.is_online(ctx) {
             menu_items.push(

@@ -26434,11 +26434,8 @@ impl Drop for TerminalView {
                 "Session abandoned before bootstrap for shell {pending_shell:?} on ssh {has_pending_ssh_session}"
             );
 
-            if crate::warp_wisp::is_active() {
-                return;
-            }
             #[cfg(any(test, feature = "server_transport"))]
-            {
+            if !crate::warp_wisp::is_active() {
                 let was_ever_visible = self.was_ever_visible;
                 let duration_since_start =
                     self.bootstrap_start.unwrap_or_else(Instant::now).elapsed();

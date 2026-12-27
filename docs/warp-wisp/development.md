@@ -29,11 +29,17 @@ cargo build -p warp-wisp --bin warp-wisp --no-default-features --features gui,wa
 
 ### 常用检查
 
+在仓库根目录运行与 [Rust 质量检查](../../.github/workflows/warp-wisp-quality.yml)相同的命令。首次运行需安装 `cargo-nextest`，CI 使用 `0.9.154`。
+
 ```bash
-./script/format
-cargo check -p warpui
-./script/presubmit
+./script/format --check
+cargo nextest run --locked --no-fail-fast -p warp_terminal -p warp_completer --lib
+cargo clippy --locked -p warp_terminal -p warp_completer --all-targets -- -D warnings
 ```
+
+推送 Rust 源码、依赖或相关检查配置到 `dev` 时，自动检查格式并运行终端和补全单测。手动运行 Rust 质量检查或提出本仓库的 `dev → release` 非草稿 PR 时，加跑两个核心库的 Clippy。PR 还会在 [macOS 预检](../../.github/workflows/warp-wisp-preflight.yml)中使用正式功能开关检查应用和 Clippy。质量检查本身不会生成安装包，完整预检的触发条件见[发布流程](#发布-macos-版本)。
+
+用 `./script/format` 修复格式，`cargo check -p warpui` 单独检查 UI 库。全仓检查见 `./script/presubmit`。
 
 ### 在 Apple Silicon Mac 上安装或更新
 
@@ -100,26 +106,24 @@ WarpWisp 使用独立的应用图标。macOS 直接打包 [WarpWisp.icns](../../
 
 仓库仅保留一个归档标签 `archive/upstream-base`，用于标记 WarpWisp 与官方 Warp 的分叉点。
 
-### 同步上游
+### 跟踪上游和移植修复
 
-新克隆只需添加一次官方远端。已有 `upstream` 时跳过第一行。
+优先按需移植。每周、每次发版前检查安全公告，每月复查终端和 macOS 相关变更。收到高风险告警时立即评估。详见[上游安全维护流程](upstream.md)。
+
+首次克隆时添加官方远端，已有 `upstream` 时跳过第一行。脚本需要已登录的 GitHub CLI，默认从分叉点开始，也可以传入上次复核的上游提交。
 
 ```bash
 git remote add -t master upstream https://github.com/warpdotdev/warp.git
-git switch dev
-git pull --ff-only origin dev
-git fetch --no-tags upstream
-git switch -c chore/sync-upstream
-git merge upstream/master
+./script/review_warp_wisp_upstream
 ```
 
-解决冲突并验证终端启动、补全、标签页和会话恢复后，将同步分支合并回 `dev`。不要将上游分支直接合入 `release`。
+如需完整同步，先在 `dev` 上运行 `git merge-tree --write-tree --name-only upstream/master` 预估冲突，再单独开分支处理。不要将上游分支直接合入 `release`。
 
 ### 发布 macOS 版本
 
 1. 需要试装或验证打包改动时，在 [WarpWisp macOS Preflight](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-preflight.yml) 选择 `dev` 完整预检，或运行 `gh workflow run warp-wisp-preflight.yml --ref dev -f intel_runner=true`。登录 GitHub 后下载 `WarpWisp-preflight-*` 产物，保留 7 天。预检只有仓库读取权限，不创建标签或 Release。
-2. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，复核[许可与品牌](#许可证版权与品牌)。本仓库的 `dev → release` 非草稿拉取请求对预合并提交进行依赖、许可和 arm64 `cargo check` 检查，不打包。推送新提交或将目标分支改为 `release` 会重新检查，仅修改标题或描述不会中断检查。
-3. 合并该请求后，[发布工作流](../../.github/workflows/warp-wisp-release.yml) 才会为合并提交重新构建。预检和发布共用 [macOS 构建步骤](../../.github/workflows/warp-wisp-build.yml)，校验依赖、许可原文、应用签名、架构、安装与 DMG 内容。推送到 `dev` 或关闭未合并的请求都不会发版。
+2. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，复核[安全修复](upstream.md)和[许可与品牌](#许可证版权与品牌)。本仓库的 `dev → release` 非草稿拉取请求对预合并提交运行[质量检查](#常用检查)、依赖和许可校验及 arm64 `cargo check`，不打包。推送新提交或将目标分支改为 `release` 会重新检查，仅修改标题或描述不会中断检查。
+3. 合并该请求后，[发布工作流](../../.github/workflows/warp-wisp-release.yml) 才会为合并提交重新构建。预检和发布共用 [macOS 构建步骤](../../.github/workflows/warp-wisp-build.yml)，校验依赖、许可原文、应用签名、架构、安装与 DMG 内容。推送到 `dev` 或关闭未合并的请求都不会发版。仅本地发版时，在推送的末次提交和合并提交中写入 `[skip ci]`，并在 PR 标题加上同一标记，明确跳过合并后的自动打包。仍需在本机完成等效检查并核对发布附件。
 4. 仅正式发布任务有仓库写权限。它把 DMG、`SHA256SUMS.txt`、`FORK_NOTICE.md` 和 `THIRD_PARTY_LICENSES.txt` 上传到草稿，核对四份附件的远端 SHA-256 后才公开。上传最多尝试三次。若仍失败，在同一次[发布运行](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)选择「Re-run failed jobs」，可在产物有效期内续传，跳过已核验的附件。遇到其他运行的草稿、已有标签或摘要不一致时会停止。
 
 完整预检和正式发布默认使用两台标准 `macos-26-intel` 构建机。一台交叉编译 arm64 应用，另一台从同一提交生成设置和依赖许可声明。辅助产物不可用时主机构建所需资源。手动预检可指定 `-f intel_runner=false`，在标准 `macos-26` 上原生编译并导出设置。若构建机无法分配，选择「Re-run all jobs」切换到另一种架构。两条路径都只分发 arm64 应用。
@@ -191,7 +195,6 @@ style(settings): 调整设置页侧栏间距
 - [ ] 对照 ChatGPT 桌面端，改善设置页触控板慢滚的跟手性、快速滑动的流畅度和边界回弹的一致性。见[复测步骤与验收标准](../../WARP_WISP_PLAN.md#设置页触控板滚动)。
 - [ ] 补测整机睡眠唤醒、断网重连和长时间空闲后的后台请求。
 - [ ] 继续清理已确认不再使用的共享依赖和资源，保留旧数据库的读取与迁移能力。
-- [ ] 固定上游同步周期，同步后复测启动、终端、标签页、分屏、会话恢复和中文界面。
 
 ## 项目链接
 
