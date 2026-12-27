@@ -36,6 +36,7 @@ use super::color::blend::Blend;
 use super::color::contrast::MinimumAllowedContrast;
 use super::theme::color::internal_colors::{self, text_main};
 use super::theme::{Fill, WarpTheme};
+use crate::features::FeatureFlag;
 
 const CLOSE_SVG_PATH: &str = "bundled/svg/close.svg";
 const COPY_SVG_PATH: &str = "bundled/svg/copy.svg";
@@ -140,6 +141,25 @@ impl UiBuilder {
     }
 
     pub fn default_tool_tip_styles(&self) -> UiComponentStyles {
+        if FeatureFlag::WarpLite.is_enabled() {
+            let theme = self.warp_theme();
+            return UiComponentStyles {
+                background: Some(
+                    theme
+                        .background()
+                        .blend(&theme.foreground().with_opacity(88))
+                        .into(),
+                ),
+                font_color: Some(theme.background().into_solid()),
+                foreground: Some(theme.background().with_opacity(76).into()),
+                font_family_id: Some(self.ui_font_family),
+                font_size: Some(12.),
+                padding: Some(Coords::uniform(5.).left(10.).right(10.)),
+                margin: Some(Coords::uniform(0.).left(8.).right(8.)),
+                border_radius: Some(CornerRadius::with_all(Radius::Pixels(7.))),
+                ..Default::default()
+            };
+        }
         UiComponentStyles {
             background: Some(self.warp_theme().tooltip_background().into()),
             font_color: Some(self.warp_theme.background().into_solid()),

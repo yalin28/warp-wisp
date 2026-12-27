@@ -1,6 +1,6 @@
 use pathfinder_color::ColorU;
 
-use crate::elements::{Border, Container, Element, Flex, ParentElement, Text};
+use crate::elements::{Border, Container, Element, Fill, Flex, ParentElement, Text};
 use crate::ui_components::components::{UiComponent, UiComponentStyles};
 
 pub struct Tooltip {
@@ -94,12 +94,16 @@ impl UiComponent for TooltipWithSublabel {
         .finish();
 
         let label_font_color = styles.font_color.unwrap_or_default();
-        let sublabel_font_color = ColorU::new(
-            label_font_color.r,
-            label_font_color.g,
-            label_font_color.b,
-            FORTY_PERCENT_OPACITY,
-        );
+        let sublabel_font_color = if let Some(Fill::Solid(color)) = styles.foreground {
+            color
+        } else {
+            ColorU::new(
+                label_font_color.r,
+                label_font_color.g,
+                label_font_color.b,
+                FORTY_PERCENT_OPACITY,
+            )
+        };
         let sublabel_text = Container::new(
             Text::new_inline(
                 self.sublabel,

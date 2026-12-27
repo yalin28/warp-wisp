@@ -1868,12 +1868,24 @@ impl BackingView for SettingsView {
         }
     }
 
+    fn should_render_header(&self, ctx: &AppContext) -> bool {
+        !crate::warp_lite::is_active()
+            || self
+                .focus_handle
+                .as_ref()
+                .is_some_and(|handle| handle.is_in_split_pane(ctx))
+    }
+
     fn render_header_content(
         &self,
         _ctx: &view::HeaderRenderContext<'_>,
         _app: &AppContext,
     ) -> view::HeaderContent {
-        view::HeaderContent::simple(crate::localization::text_owned("Settings"))
+        view::HeaderContent::simple(if crate::warp_lite::is_active() {
+            String::new()
+        } else {
+            crate::localization::text_owned("Settings")
+        })
     }
 
     fn set_focus_handle(&mut self, focus_handle: PaneFocusHandle, _ctx: &mut ViewContext<Self>) {

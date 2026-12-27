@@ -106,6 +106,7 @@ use warpui::platform::{
 use warpui::text_layout::ClipConfig;
 #[cfg(not(feature = "warp_lite"))]
 use warpui::ui_components::button::Button;
+use warpui::ui_components::button::ButtonTooltipPosition;
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::windowing::state::ApplicationStage;
 use warpui::windowing::{StateEvent, WindowManager};
@@ -1652,9 +1653,14 @@ impl Workspace {
         // `with_safe_triangle` lets the move-to-group sidecar suppress hover
         // on intermediate items as the cursor moves toward it.
         let tab_right_click_menu = ctx.add_typed_action_view(|_| {
-            Menu::new()
+            let menu = Menu::new()
                 .with_safe_triangle()
-                .prevent_interaction_with_other_elements()
+                .prevent_interaction_with_other_elements();
+            if crate::warp_lite::is_active() {
+                menu.with_width(242.).with_menu_variant(MenuVariant::Inset)
+            } else {
+                menu
+            }
         });
         ctx.subscribe_to_view(&tab_right_click_menu, move |me, _, event, ctx| {
             me.handle_tab_right_click_menu_event(event, ctx);
@@ -7134,11 +7140,17 @@ impl Workspace {
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            MenuEvent::Close { via_select_item: _ } => {
+            MenuEvent::Close { via_select_item } => {
                 self.show_tab_right_click_menu = None;
                 self.show_tab_group_right_click_menu = None;
                 self.show_tab_selection_right_click_menu = None;
                 self.hide_move_to_group_sidecar(ctx);
+                if crate::warp_lite::is_active()
+                    && !via_select_item
+                    && self.tab_right_click_menu.is_focused(ctx)
+                {
+                    self.focus_active_tab(ctx);
+                }
                 ctx.notify();
             }
             MenuEvent::ItemHovered | MenuEvent::ItemSelected => {
@@ -14912,6 +14924,18 @@ impl Workspace {
                 TabBarHoverIndex::BeforeTab { .. } => false,
             });
 
+        let show_leading_divider = crate::warp_lite::uses_capsule_tab_bar()
+            && !tab_bar_state.is_any_tab_dragging
+            && tab_index > 0
+            && tab_bar_state.active_tab_index != Some(tab_index - 1)
+            && !self.is_tab_in_multi_tab_selection(tab_index - 1)
+            && self.tabs[tab_index - 1].group_id.is_none()
+            && !self.tabs[tab_index - 1]
+                .tab_mouse_state
+                .lock()
+                .expect("lock acquired")
+                .is_hovered();
+
         TabComponent::new(
             tab_index,
             tab_bar_state,
@@ -14921,6 +14945,7 @@ impl Workspace {
             is_drag_target,
             ctx,
         )
+        .with_leading_divider(show_leading_divider)
         .with_multi_tab_selection(self.is_tab_in_multi_tab_selection(tab_index))
         .build()
         .finish()
@@ -15446,6 +15471,7 @@ impl Workspace {
                 tab_count: self.tabs.len(),
                 active_tab_index: Some(tab_index),
                 is_any_tab_renaming: false,
+                is_menu_open: false,
                 is_any_tab_dragging: false,
                 hover_fixed_width: None,
             };
@@ -16020,6 +16046,9 @@ impl Workspace {
                 tab_count: self.tabs.len(),
                 active_tab_index,
                 is_any_tab_renaming: self.current_workspace_state.is_tab_being_renamed(),
+                is_menu_open: self.show_tab_right_click_menu.is_some()
+                    || self.show_tab_selection_right_click_menu.is_some()
+                    || self.show_tab_group_right_click_menu.is_some(),
                 is_any_tab_dragging: self.current_workspace_state.is_tab_being_dragged
                     || drag_model.is_active()
                     || is_any_group_dragging,
@@ -16720,10 +16749,14 @@ impl Workspace {
                     .set_padding(Coords::uniform(7.));
             }
             button = button.with_style(style);
+            if matches!(icon_type, icons::Icon::Gear) {
+                button = button.with_tooltip_position(ButtonTooltipPosition::BelowRight);
+            }
         }
         let overlay_open = crate::warp_lite::is_active()
             && (self.is_palette_open()
                 || self.current_workspace_state.is_command_search_open
+                || self.show_tab_right_click_menu.is_some()
                 || self.show_new_session_dropdown_menu.is_some());
         if !overlay_open {
             button = button.with_tooltip(self.render_tab_bar_icon_button_tooltip(
@@ -20808,6 +20841,11 @@ impl View for Workspace {
             self.maybe_render_traffic_lights(&mut stack, app);
         }
 
+        let horizontal_menu_bounds = if crate::warp_lite::is_active() {
+            ParentOffsetBounds::WindowByPosition
+        } else {
+            ParentOffsetBounds::Unbounded
+        };
         // Conditionally render tab bar menus. These must be added after the tab bar itself
         // (whether stacked inside panels or as an overlay) so that tab bar button save
         // positions are committed to the position cache before these menus read them.
@@ -20850,7 +20888,7 @@ impl View for Workspace {
                         TabContextMenuAnchor::Pointer(position) => {
                             Some(OffsetPositioning::offset_from_parent(
                                 position,
-                                ParentOffsetBounds::Unbounded,
+                                horizontal_menu_bounds,
                                 ParentAnchor::TopLeft,
                                 ChildAnchor::TopLeft,
                             ))
@@ -20883,12 +20921,10 @@ impl View for Workspace {
                     // The selection menu is never opened via the kebab button.
                     TabContextMenuAnchor::VerticalTabsKebab => Vector2F::zero(),
                 };
-                // Vertical-tabs anchors against the window; the horizontal tab
-                // bar uses unbounded positioning to match the single-tab menu.
                 let bounds = if is_vertical {
                     ParentOffsetBounds::WindowByPosition
                 } else {
-                    ParentOffsetBounds::Unbounded
+                    horizontal_menu_bounds
                 };
                 stack.add_positioned_overlay_child(
                     ChildView::new(&self.tab_right_click_menu).finish(),
@@ -20941,7 +20977,7 @@ impl View for Workspace {
                     tab_bar_mode.has_tab_bar().then(|| {
                         OffsetPositioning::offset_from_parent(
                             position,
-                            ParentOffsetBounds::Unbounded,
+                            horizontal_menu_bounds,
                             ParentAnchor::TopLeft,
                             ChildAnchor::TopLeft,
                         )

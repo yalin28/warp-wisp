@@ -38,6 +38,7 @@ use crate::util::time_format::format_approx_duration_from_now_sentence_case;
 pub const CHEVRON_RIGHT_ALIGN_SVG_PATH: &str = "bundled/svg/chevron-right-align.svg";
 
 const SUBMENU_OVERLAP: f32 = 8.;
+const INSET_MENU_PADDING: f32 = 5.;
 pub(crate) const MENU_VERTICAL_PADDING: f32 = 9.;
 pub const MENU_ITEM_VERTICAL_PADDING: f32 = 5.;
 pub const MENU_ITEM_HORIZONTAL_PADDING: f32 = 14.;
@@ -138,6 +139,7 @@ pub struct Menu<A: Action + Clone = ()> {
 pub enum MenuVariant {
     #[default]
     Fixed,
+    Inset,
     Scrollable(ClippedScrollStateHandle),
 }
 
@@ -145,12 +147,20 @@ impl std::fmt::Debug for MenuVariant {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Fixed => write!(f, "Fixed"),
+            Self::Inset => write!(f, "Inset"),
             Self::Scrollable(_) => write!(f, "Scrollable"),
         }
     }
 }
 
 impl MenuVariant {
+    fn background(&self, appearance: &Appearance) -> Fill {
+        match self {
+            Self::Inset => appearance.theme().background(),
+            Self::Fixed | Self::Scrollable(_) => appearance.theme().surface_2(),
+        }
+    }
+
     pub fn scrollable() -> Self {
         Self::Scrollable(Default::default())
     }
@@ -1193,7 +1203,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
     #[allow(clippy::too_many_arguments)]
     fn render(
         &self,
-        menu_background_color: Fill,
+        variant: &MenuVariant,
         depth: usize,
         row_index: usize,
         item_index: usize,
@@ -1209,6 +1219,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
         app: &AppContext,
     ) -> Box<dyn Element> {
         let theme = appearance.theme();
+        let inset = matches!(variant, MenuVariant::Inset);
         let vertical_padding = self.vertical_padding_override.unwrap_or(vertical_padding);
         let horizontal_padding = self
             .horizontal_padding_override
@@ -1238,9 +1249,10 @@ impl<A: Action + Clone> MenuItemFields<A> {
                 } else {
                     None
                 };
+            let menu_background = variant.background(appearance);
             let text_background_color = match background_color {
-                Some(overlay) => menu_background_color.blend(&overlay),
-                None => menu_background_color,
+                Some(overlay) => menu_background.blend(&overlay),
+                None => menu_background,
             };
 
             let primary_color = if self.disabled {
@@ -1250,9 +1262,13 @@ impl<A: Action + Clone> MenuItemFields<A> {
             } else {
                 theme.main_text_color(text_background_color)
             };
-            let secondary_color = appearance
-                .theme()
-                .disabled_text_color(text_background_color);
+            let secondary_color = if !inset || self.disabled {
+                theme.disabled_text_color(text_background_color)
+            } else if is_hovered_or_selected {
+                primary_color
+            } else {
+                theme.sub_text_color(text_background_color)
+            };
 
             let mut label_row = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
 
@@ -1263,9 +1279,13 @@ impl<A: Action + Clone> MenuItemFields<A> {
             let font_family = self
                 .override_font_family
                 .unwrap_or_else(|| appearance.ui_builder().ui_font_family());
-            let font_size = self
-                .override_font_size
-                .unwrap_or_else(|| appearance.ui_builder().ui_font_size());
+            let font_size = self.override_font_size.unwrap_or_else(|| {
+                if inset {
+                    13.
+                } else {
+                    appearance.ui_builder().ui_font_size()
+                }
+            });
 
             let label_element = self.element.render(
                 primary_color,
@@ -1368,6 +1388,11 @@ impl<A: Action + Clone> MenuItemFields<A> {
             .with_padding_left(left_padding)
             .with_padding_right(horizontal_padding);
 
+            let container = if inset {
+                container.with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+            } else {
+                container
+            };
             let container_element = if let Some(background_color) = background_color {
                 container.with_background(background_color).finish()
             } else {
@@ -1566,7 +1591,7 @@ impl<A: Action + Clone> MenuItem<A> {
     #[allow(clippy::too_many_arguments)]
     fn render(
         &self,
-        menu_background_color: Fill,
+        variant: &MenuVariant,
         depth: usize,
         row_index: usize,
         selected_item_in_row: Option<usize>,
@@ -1581,7 +1606,7 @@ impl<A: Action + Clone> MenuItem<A> {
     ) -> Box<dyn Element> {
         match self {
             MenuItem::Item(fields) => fields.render(
-                menu_background_color,
+                variant,
                 depth,
                 row_index,
                 0, // there's only 1 item
@@ -1604,7 +1629,7 @@ impl<A: Action + Clone> MenuItem<A> {
                 let items_row = Flex::row()
                     .with_children(items.iter().enumerate().map(|(item_idx, fields)| {
                         fields.render(
-                            menu_background_color,
+                            variant,
                             depth,
                             row_index,
                             item_idx,
@@ -1630,23 +1655,28 @@ impl<A: Action + Clone> MenuItem<A> {
                     .with_padding_right(MENU_ITEM_HORIZONTAL_PADDING)
                     .finish()
             }
-            MenuItem::Separator => Container::new(
-                ConstrainedBox::new(
-                    Rect::new()
-                        .with_background(appearance.theme().disabled_ui_text_color())
+            MenuItem::Separator => {
+                let (color, height, padding) = if matches!(variant, MenuVariant::Inset) {
+                    (appearance.theme().foreground().with_opacity(14), 0.5, 9.)
+                } else {
+                    (
+                        appearance.theme().disabled_ui_text_color(),
+                        1.,
+                        MENU_ITEM_HORIZONTAL_PADDING,
+                    )
+                };
+                Container::new(
+                    ConstrainedBox::new(Rect::new().with_background(color).finish())
+                        .with_height(height)
                         .finish(),
                 )
-                .with_height(1.)
-                .finish(),
-            )
-            .with_margin_top(SEPARATOR_VERTICAL_MARGIN)
-            .with_margin_bottom(SEPARATOR_VERTICAL_MARGIN)
-            .with_padding_left(MENU_ITEM_HORIZONTAL_PADDING)
-            .with_padding_right(MENU_ITEM_HORIZONTAL_PADDING)
-            .finish(),
+                .with_vertical_margin(SEPARATOR_VERTICAL_MARGIN)
+                .with_horizontal_padding(padding)
+                .finish()
+            }
             MenuItem::Submenu { fields, .. } => {
                 fields.render(
-                    menu_background_color,
+                    variant,
                     depth,
                     row_index,
                     0, // there's only 1 item
@@ -1681,7 +1711,7 @@ impl<A: Action + Clone> MenuItem<A> {
                         .with_main_axis_size(MainAxisSize::Max)
                         .with_children([
                             ConstrainedBox::new(fields.render(
-                                menu_background_color,
+                                variant,
                                 depth,
                                 row_index,
                                 0, // there's only 1 item
@@ -1699,7 +1729,7 @@ impl<A: Action + Clone> MenuItem<A> {
                             .with_max_width(menu_width / 2.)
                             .finish(),
                             ConstrainedBox::new(right_side_fields.render(
-                                menu_background_color,
+                                variant,
                                 depth,
                                 row_index,
                                 0, // there's only 1 item
@@ -1720,7 +1750,7 @@ impl<A: Action + Clone> MenuItem<A> {
                         .finish()
                 } else {
                     fields.render(
-                        menu_background_color,
+                        variant,
                         depth,
                         row_index,
                         0, // there's only 1 item
@@ -2146,7 +2176,7 @@ impl<A: Action + Clone> SubMenu<A> {
     fn render_submenus(
         &self,
         submenu_width: f32,
-        menu_background_color: Fill,
+        variant: &MenuVariant,
         selected_row: Option<usize>,
         selected_item: Option<usize>,
         dispatch_item_actions: bool,
@@ -2159,7 +2189,7 @@ impl<A: Action + Clone> SubMenu<A> {
         let height = self.height;
         let depth = self.depth;
         match &self.menu_variant {
-            MenuVariant::Fixed => {
+            MenuVariant::Fixed | MenuVariant::Inset => {
                 let mut menus = vec![
                     Flex::column()
                         .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
@@ -2174,7 +2204,7 @@ impl<A: Action + Clone> SubMenu<A> {
                                 let submenu_being_shown_for_item =
                                     submenu_being_shown_for_item_index == Some(index);
                                 let item = item.render(
-                                    menu_background_color,
+                                    variant,
                                     depth,
                                     index,
                                     selected_item,
@@ -2207,7 +2237,7 @@ impl<A: Action + Clone> SubMenu<A> {
 
                 menus.extend(menu.render_submenus(
                     submenu_width,
-                    menu_background_color,
+                    variant,
                     menu.selected_row_index,
                     menu.selected_item_index,
                     dispatch_item_actions,
@@ -2231,7 +2261,7 @@ impl<A: Action + Clone> SubMenu<A> {
                         let submenu_being_shown_for_item =
                             submenu_being_shown_for_item_index == Some(index);
                         let item = item.render(
-                            menu_background_color,
+                            variant,
                             depth,
                             index,
                             selected_item,
@@ -2774,10 +2804,16 @@ impl<A: Action + Clone> SubMenu<A> {
         let selected_row_index = self.selected_row_index;
         let selected_item_index = self.selected_item_index;
 
-        let background_color = appearance.theme().surface_2();
+        let inset = matches!(self.menu_variant, MenuVariant::Inset);
+        let background_color = self.menu_variant.background(appearance);
+        let content_width = if inset {
+            submenu_width - 2. * INSET_MENU_PADDING
+        } else {
+            submenu_width
+        };
         let submenus = self.render_submenus(
-            submenu_width,
-            background_color,
+            content_width,
+            &self.menu_variant,
             selected_row_index,
             selected_item_index,
             dispatch_item_actions,
@@ -2800,7 +2836,9 @@ impl<A: Action + Clone> SubMenu<A> {
             .into_iter()
             .enumerate()
             .for_each(|(depth, submenu)| {
-                let corner_radius = if flatten_bottom_corners && depth == 0 {
+                let corner_radius = if inset {
+                    CornerRadius::with_all(Radius::Pixels(11.))
+                } else if flatten_bottom_corners && depth == 0 {
                     CornerRadius::with_top(Radius::Pixels(5.))
                 } else {
                     CornerRadius::with_all(Radius::Pixels(5.))
@@ -2853,6 +2891,24 @@ impl<A: Action + Clone> SubMenu<A> {
                     .with_background(background_color)
                     .with_corner_radius(corner_radius);
 
+                if inset {
+                    container = container
+                        .with_uniform_padding(INSET_MENU_PADDING)
+                        .with_foreground_border(
+                            Border::all(0.5)
+                                .with_border_fill(appearance.theme().foreground().with_opacity(18)),
+                        )
+                        .with_drop_shadow(DropShadow {
+                            offset: vec2f(0., 4.),
+                            blur_radius: 8.,
+                            spread_radius: 24.,
+                            color: appearance
+                                .theme()
+                                .foreground()
+                                .with_opacity(17)
+                                .into_solid(),
+                        });
+                }
                 if let Some(border) = border {
                     container = container.with_border(border);
                 }
@@ -2863,6 +2919,9 @@ impl<A: Action + Clone> SubMenu<A> {
                         .finish(),
                 );
 
+                if inset {
+                    menu = menu.with_uniform_margin(8.);
+                }
                 if with_drop_shadow {
                     menu = menu.with_drop_shadow(DropShadow::new_with_standard_offset_and_spread(
                         DROP_SHADOW_COLOR,

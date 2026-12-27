@@ -1648,6 +1648,29 @@ pub fn test_lite_tab_close() -> Builder {
     let point = std::rc::Rc::new(std::cell::Cell::new(Vector2F::zero()));
     let saved = point.clone();
     builder
+        .with_step(
+            TestStep::new("Open the last tab's context menu")
+                .with_right_click_on_saved_position(tab_position_id(9))
+                .add_named_assertion("Close tab fits inside the window", |app, window_id| {
+                    let width = app.window_bounds(&window_id).unwrap().width();
+                    let presenter = app.presenter(window_id).unwrap();
+                    let row = presenter
+                        .borrow()
+                        .position_cache()
+                        .get_position("Close tab");
+                    async_assert!(row.is_some_and(|bounds| bounds.max_x() <= width - 8.))
+                }),
+        )
+        .with_step(
+            TestStep::new("Highlight move left").with_hover_over_saved_position("Move Tab Left"),
+        )
+        .with_step(TestStep::new("Capture tab menu").with_take_screenshot("tab-menu.png"))
+        .with_step(
+            TestStep::new("Dismiss the menu without changing tabs")
+                .with_keystrokes(&["escape"])
+                .add_assertion(assert_focused_tab_index(9))
+                .add_assertion(assert_focused_editor_in_tab(9)),
+        )
         .with_step(TestStep::new("Reveal close").with_hover_over_saved_position(tab_position_id(1)))
         .with_step(TestStep::new("Capture tab hover").with_take_screenshot("tab.png"))
         .with_step(

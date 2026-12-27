@@ -64,9 +64,8 @@ use crate::workspace::{
 
 pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
 pub(crate) const TAB_INDICATOR_HEIGHT: f32 = 14.0;
-const TERMINAL_BADGE_WIDTH: f32 = 21.;
-const TERMINAL_CARD_WIDTH: f32 = 24.;
-const TERMINAL_BADGE_OFFSET: f32 = 5.5;
+const TERMINAL_BADGE_WIDTH: f32 = 24.;
+const COMPACT_BADGE_WIDTH: f32 = 15.;
 const TERMINAL_BADGE_GAP: f32 = 8.;
 const TAB_SHORTCUT_HINT_REVEAL_DELAY: Duration = Duration::from_millis(750);
 
@@ -483,18 +482,26 @@ impl TabData {
     ) -> Vec<MenuItem<WorkspaceAction>> {
         let appearance = Appearance::as_ref(ctx);
         let terminal_colors = appearance.theme().terminal_colors().normal;
-        let mut menu_items = vec![];
+        let mut pin = self.pin_menu_items(index, ctx);
+        let group = self.tab_group_menu_items(index, tab_groups, is_only_member_of_group, ctx);
+        let sharing = self.session_sharing_menu_items(index, ctx);
+        let mut copy = self.copy_metadata_menu_items(pane_name_target, ctx);
+        let modify =
+            self.modify_tab_menu_items(index, can_move_left, can_move_right, pane_name_target, ctx);
+        let close = self.close_tab_menu_items(index, tabs_len, ctx);
+        let save = Self::save_config_menu_items(index);
+        let colors = self.color_option_menu_items(index, terminal_colors);
+        let sections = if crate::warp_lite::is_active() {
+            pin.extend(group);
+            copy.extend(modify);
+            copy.extend(save);
+            vec![pin, sharing, copy, colors, close]
+        } else {
+            vec![pin, group, sharing, copy, modify, close, save, colors]
+        };
 
-        for section_items in [
-            self.pin_menu_items(index),
-            self.tab_group_menu_items(index, tab_groups, is_only_member_of_group),
-            self.session_sharing_menu_items(index, ctx),
-            self.copy_metadata_menu_items(pane_name_target, ctx),
-            self.modify_tab_menu_items(index, can_move_left, can_move_right, pane_name_target, ctx),
-            self.close_tab_menu_items(index, tabs_len, ctx),
-            Self::save_config_menu_items(index),
-            self.color_option_menu_items(index, terminal_colors),
-        ] {
+        let mut menu_items = vec![];
+        for section_items in sections {
             // Skip empty sections so we don't emit a trailing separator (e.g.
             // when a grouped tab hides the color picker).
             if section_items.is_empty() {
@@ -717,13 +724,12 @@ impl TabData {
         // rows are shown), so skip tab rename/reset and rely on the pane name
         // items below instead.
         if !self.tab_name_hidden_in_grouped_pane_view(ctx) {
-            // TODO add option to show the keybinding once we figure out a nice API to retrieve
-            // the actual keybinding (based on the user's preferences etc.)
-            menu_items.append(&mut vec![
+            menu_items.push(
                 MenuItemFields::new("Rename tab")
+                    .with_key_shortcut_label(tab_menu_shortcut("workspace:rename_active_tab", ctx))
                     .with_on_select_action(WorkspaceAction::RenameTab(index))
                     .into_item(),
-            ]);
+            );
             // Group together with rename option (note, resetting doesn't make
             // sense unless you're able to rename a tab).
             let title = self.pane_group.as_ref(ctx).custom_title(ctx);
@@ -748,6 +754,7 @@ impl TabData {
                 } else {
                     "Move Tab Right"
                 })
+                .with_key_shortcut_label(tab_menu_shortcut("workspace:move_tab_right", ctx))
                 .with_on_select_action(WorkspaceAction::MoveTabRight(index))
                 .into_item(),
             );
@@ -759,6 +766,7 @@ impl TabData {
                 } else {
                     "Move Tab Left"
                 })
+                .with_key_shortcut_label(tab_menu_shortcut("workspace:move_tab_left", ctx))
                 .with_on_select_action(WorkspaceAction::MoveTabLeft(index))
                 .into_item(),
             );
@@ -786,6 +794,7 @@ impl TabData {
 
         let mut menu_items = vec![
             MenuItemFields::new(target.rename_label)
+                .with_key_shortcut_label(tab_menu_shortcut("workspace:rename_active_pane", ctx))
                 .with_on_select_action(WorkspaceAction::RenamePane(target.locator))
                 .into_item(),
         ];
@@ -809,8 +818,17 @@ impl TabData {
         let uses_vertical_tabs = uses_vertical_tabs(ctx);
 
         if ContextFlag::CloseWindow.is_enabled() || tabs_len != 1 {
+            let mut shortcut = tab_menu_shortcut("workspace:close_active_tab", ctx);
+            if crate::warp_lite::is_active()
+                && shortcut.is_none()
+                && self.pane_group.as_ref(ctx).pane_count() == 1
+            {
+                shortcut =
+                    keybinding_name_to_display_string("pane_group:close_current_session", ctx);
+            }
             menu_items.push(
                 MenuItemFields::new("Close tab")
+                    .with_key_shortcut_label(shortcut)
                     .with_on_select_action(WorkspaceAction::CloseTab(index))
                     .into_item(),
             );
@@ -818,6 +836,7 @@ impl TabData {
         if tabs_len > 1 {
             menu_items.push(
                 MenuItemFields::new("Close other tabs")
+                    .with_key_shortcut_label(tab_menu_shortcut("workspace:close_other_tabs", ctx))
                     .with_on_select_action(WorkspaceAction::CloseOtherTabs(index))
                     .into_item(),
             );
@@ -830,6 +849,10 @@ impl TabData {
                 } else {
                     "Close Tabs to the Right"
                 })
+                .with_key_shortcut_label(tab_menu_shortcut(
+                    "workspace:close_tabs_right_active_tab",
+                    ctx,
+                ))
                 .with_on_select_action(WorkspaceAction::CloseTabsRight(index))
                 .into_item(),
             );
@@ -849,18 +872,27 @@ impl TabData {
     }
 
     /// Pin/unpin entry for the per-tab right-click menu.
-    fn pin_menu_items(&self, index: usize) -> Vec<MenuItem<WorkspaceAction>> {
+    fn pin_menu_items(&self, index: usize, ctx: &AppContext) -> Vec<MenuItem<WorkspaceAction>> {
         if !FeatureFlag::PinnedTabs.is_enabled() {
             return vec![];
         }
 
-        let (label, action) = if self.pinned {
-            ("Unpin tab", WorkspaceAction::UnpinTab(index))
+        let (label, binding, action) = if self.pinned {
+            (
+                "Unpin tab",
+                "workspace:unpin_active_tab",
+                WorkspaceAction::UnpinTab(index),
+            )
         } else {
-            ("Pin tab", WorkspaceAction::PinTab(index))
+            (
+                "Pin tab",
+                "workspace:pin_active_tab",
+                WorkspaceAction::PinTab(index),
+            )
         };
         vec![
             MenuItemFields::new(label)
+                .with_key_shortcut_label(tab_menu_shortcut(binding, ctx))
                 .with_on_select_action(action)
                 .into_item(),
         ]
@@ -879,6 +911,7 @@ impl TabData {
         index: usize,
         tab_groups: &HashMap<TabGroupId, TabGroup>,
         is_only_member_of_group: bool,
+        ctx: &AppContext,
     ) -> Vec<MenuItem<WorkspaceAction>> {
         if !FeatureFlag::GroupedTabs.is_enabled() {
             return vec![];
@@ -889,6 +922,10 @@ impl TabData {
         if show_new_group {
             menu_items.push(
                 MenuItemFields::new("New group with tab")
+                    .with_key_shortcut_label(tab_menu_shortcut(
+                        "workspace:new_tab_group_from_active_or_selected_tabs",
+                        ctx,
+                    ))
                     .with_on_select_action(WorkspaceAction::NewTabGroupFromTab(index))
                     .into_item(),
             );
@@ -899,6 +936,10 @@ impl TabData {
         if show_remove_from_group {
             menu_items.push(
                 MenuItemFields::new("Remove from group")
+                    .with_key_shortcut_label(tab_menu_shortcut(
+                        "workspace:remove_active_or_selected_tabs_from_group",
+                        ctx,
+                    ))
                     .with_on_select_action(WorkspaceAction::RemoveTabFromGroup(index))
                     .into_item(),
             );
@@ -950,6 +991,14 @@ impl TabData {
                 })
                 .collect(),
         }]
+    }
+}
+
+fn tab_menu_shortcut(binding: &str, ctx: &AppContext) -> Option<String> {
+    if crate::warp_lite::is_active() {
+        keybinding_name_to_display_string(binding, ctx)
+    } else {
+        None
     }
 }
 
@@ -1055,6 +1104,7 @@ pub struct TabBarState {
     pub tab_count: usize,
     pub active_tab_index: Option<usize>,
     pub is_any_tab_renaming: bool,
+    pub is_menu_open: bool,
     pub is_any_tab_dragging: bool,
     pub hover_fixed_width: Option<f32>,
 }
@@ -1103,6 +1153,7 @@ pub struct TabComponent<'a> {
     ui_builder: UiBuilder,
     indicator: Indicator,
     terminal_layers: usize,
+    show_leading_divider: bool,
     close_button_position: TabCloseButtonPosition,
     appearance: &'a Appearance,
     tooltip_message: Option<String>,
@@ -1191,76 +1242,44 @@ impl TabStyles {
     }
 }
 
-pub(crate) fn terminal_badge(compact: bool) -> Box<dyn Element> {
-    ConstrainedBox::new(
-        Container::new(
-            Icon::Terminal
-                .to_warpui_icon(ThemeFill::Solid(ColorU::from_u32(0xA9F0C7FF)))
-                .finish(),
-        )
-        .with_horizontal_padding(if compact { 1. } else { 3. })
-        .with_background(ThemeFill::VerticalGradient(VerticalGradient::new(
-            ColorU::from_u32(0x444951FF),
-            ColorU::from_u32(0x22252AFF),
-        )))
-        .with_border(Border::all(1.).with_border_color(ColorU::new(255, 255, 255, 110)))
-        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(if compact {
-            3.
-        } else {
-            4.
-        })))
-        .finish(),
-    )
-    .with_width(if compact {
-        TAB_INDICATOR_HEIGHT
+fn terminal_stack_width(layers: usize, compact: bool) -> f32 {
+    let (width, offset) = if compact {
+        (COMPACT_BADGE_WIDTH, 3.)
     } else {
-        TERMINAL_BADGE_WIDTH
-    })
-    .with_height(if compact { 12. } else { 16. })
-    .finish()
+        (TERMINAL_BADGE_WIDTH, 4.)
+    };
+    width + layers.saturating_sub(1) as f32 * offset
 }
 
-fn terminal_stack_width(layers: usize) -> f32 {
-    if layers > 1 {
-        TERMINAL_CARD_WIDTH + (layers - 1) as f32 * TERMINAL_BADGE_OFFSET
-    } else {
-        TERMINAL_BADGE_WIDTH
-    }
+pub(crate) fn terminal_badge(compact: bool) -> Box<dyn Element> {
+    let width = terminal_stack_width(1, compact);
+    ConstrainedBox::new(
+        Image::new(
+            AssetSource::Bundled {
+                path: "bundled/svg/terminal-card.svg",
+            },
+            CacheOption::BySize,
+        )
+        .finish(),
+    )
+    .with_width(width)
+    .with_height(width * 2. / 3.)
+    .finish()
 }
 
 fn terminal_stack(layers: usize, compact: bool) -> Box<dyn Element> {
     if layers <= 1 {
         return terminal_badge(compact);
     }
-    let width = terminal_stack_width(layers);
-    let scale = if compact {
-        TAB_INDICATOR_HEIGHT / width
-    } else {
-        1.
-    };
+    let width = terminal_stack_width(layers, compact);
     let mut stack = Stack::new();
     for layer in (0..layers).rev() {
-        let depth = layer as f32;
-        let card = Image::new(
-            AssetSource::Bundled {
-                path: "bundled/svg/terminal-card.svg",
-            },
-            CacheOption::BySize,
-        );
-        let w = (TERMINAL_CARD_WIDTH - depth * 1.2) * scale;
-        let h = (20. - depth) * scale;
-        let right = (layers - layer - 1) as f32 * TERMINAL_BADGE_OFFSET * scale;
+        let right_edge = terminal_stack_width(layer + 1, compact);
         stack.add_child(
-            Container::new(
-                ConstrainedBox::new(card.finish())
-                    .with_width(w)
-                    .with_height(h)
-                    .finish(),
-            )
-            .with_margin_left(width * scale - w - right)
-            .with_margin_right(right)
-            .with_vertical_margin(depth * scale / 2.)
-            .finish(),
+            Container::new(terminal_badge(compact))
+                .with_margin_left(right_edge - terminal_stack_width(1, compact))
+                .with_margin_right(width - right_edge)
+                .finish(),
         );
     }
     stack.finish()
@@ -1333,11 +1352,12 @@ impl<'a> TabComponent<'a> {
 
         // Reading an original title locks the PTY model. Only the delayed hover needs it.
         let tooltip_message = if !lite
-            || tab
-                .tooltip_mouse_state
-                .lock()
-                .expect("lock acquired")
-                .is_hovered()
+            || !tab_bar.is_menu_open
+                && tab
+                    .tooltip_mouse_state
+                    .lock()
+                    .expect("lock acquired")
+                    .is_hovered()
         {
             Self::get_tooltip_message(&indicator, tab, ctx)
         } else {
@@ -1363,6 +1383,7 @@ impl<'a> TabComponent<'a> {
             has_custom_title,
             tab_index,
             styles: TabStyles::default(appearance, tab.color()),
+            show_leading_divider: false,
             ui_builder: appearance.ui_builder().clone(),
             terminal_layers: if lite
                 && pane_id.is_terminal_pane()
@@ -1422,6 +1443,11 @@ impl<'a> TabComponent<'a> {
     /// dispatch the multi-tab selection menu instead of the single-tab menu.
     pub fn with_multi_tab_selection(mut self, is_in_multi_tab_selection: bool) -> Self {
         self.is_in_multi_tab_selection = is_in_multi_tab_selection;
+        self
+    }
+
+    pub(crate) fn with_leading_divider(mut self, show: bool) -> Self {
+        self.show_leading_divider = show;
         self
     }
 
@@ -2081,6 +2107,11 @@ impl<'a> TabComponent<'a> {
             container.finish()
         };
 
+        let compact_width = if self.terminal_layers > 0 {
+            terminal_stack_width(self.terminal_layers, true)
+        } else {
+            TAB_INDICATOR_HEIGHT
+        };
         let compact_icon = {
             match self.render_indicator(true) {
                 Some(indicator) => indicator,
@@ -2105,7 +2136,7 @@ impl<'a> TabComponent<'a> {
                 .with_cross_axis_alignment(warpui::elements::CrossAxisAlignment::Center)
                 .with_child(
                     ConstrainedBox::new(compact_icon)
-                        .with_max_width(TAB_INDICATOR_HEIGHT)
+                        .with_max_width(compact_width)
                         .with_max_height(TAB_INDICATOR_HEIGHT)
                         .finish(),
                 )
@@ -2224,12 +2255,12 @@ impl<'a> TabComponent<'a> {
         let stack = if lite || self.show_pin_indicator() {
             let compact_threshold = if lite {
                 // Keep the indicator clear of the close target and its padding.
-                10. + TAB_INDICATOR_HEIGHT + 6. + 28.
+                10. + compact_width + 6. + 28.
             } else {
                 COMPACT_TAB_WIDTH_THRESHOLD
             };
             let title_threshold = if self.terminal_layers > 0 {
-                let width = terminal_stack_width(self.terminal_layers);
+                let width = terminal_stack_width(self.terminal_layers, false);
                 TAB_PIN_VANISH_THRESHOLD.max(10. + width + TERMINAL_BADGE_GAP + 28.)
             } else {
                 TAB_PIN_VANISH_THRESHOLD
@@ -2310,7 +2341,29 @@ impl<'a> TabComponent<'a> {
                 (false, true) => CornerRadius::with_right(radius),
                 (false, false) => CornerRadius::with_all(Radius::Pixels(0.)),
             };
-            tab = Container::new(tab.finish())
+            let mut capsule = Stack::new().with_child(tab.finish());
+            if self.show_leading_divider && !is_active && !is_hovered && !is_in_multi_tab_selection
+            {
+                let divider = ConstrainedBox::new(
+                    Rect::new()
+                        .with_background(theme.foreground().with_opacity(14))
+                        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(0.5)))
+                        .finish(),
+                )
+                .with_width(1.)
+                .with_height(16.)
+                .finish();
+                capsule.add_positioned_child(
+                    divider,
+                    OffsetPositioning::offset_from_parent(
+                        vec2f(0., 0.),
+                        ParentOffsetBounds::ParentByPosition,
+                        ParentAnchor::MiddleLeft,
+                        ChildAnchor::MiddleLeft,
+                    ),
+                );
+            }
+            tab = Container::new(capsule.finish())
                 .with_vertical_margin(4.)
                 .with_corner_radius(corners)
                 .with_background(theme.foreground().with_opacity(4));
@@ -2409,6 +2462,22 @@ impl UiComponent for TabComponent<'_> {
                     && !is_tab_being_renamed
                     && !is_any_tab_dragging
                 {
+                    if crate::warp_lite::uses_capsule_tab_bar() {
+                        let tooltip = appearance.ui_builder().tool_tip(tooltip_text).build();
+                        let mut stack = Stack::new().with_child(base_tab);
+                        stack.add_positioned_overlay_child(
+                            ConstrainedBox::new(tooltip.finish())
+                                .with_max_width(360.)
+                                .finish(),
+                            OffsetPositioning::offset_from_parent(
+                                vec2f(0., 2.),
+                                ParentOffsetBounds::WindowByPosition,
+                                ParentAnchor::BottomLeft,
+                                ChildAnchor::TopLeft,
+                            ),
+                        );
+                        return stack.finish();
+                    }
                     let font_color = appearance.theme().background().into_solid();
 
                     let title_text = Text::new(
