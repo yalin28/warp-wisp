@@ -21,6 +21,8 @@ pub struct Scene {
     active_layer_index_stack: Vec1<ZIndex>,
     layers: Vec1<Layer>,
     overlay_layers: Vec<Layer>,
+    /// Continue an interactive animation at the display refresh rate.
+    pub animation_frame_requested: bool,
     #[cfg(debug_assertions)]
     /// Custom panic location, set with [`Scene::set_location_for_panic_logging`]
     panic_location: Option<&'static std::panic::Location<'static>>,
@@ -375,6 +377,7 @@ impl Scene {
             active_layer_index_stack: vec1![ZIndex::Normal(0)],
             layers: vec1![Layer::default()],
             overlay_layers: Vec::new(),
+            animation_frame_requested: false,
             #[cfg(debug_assertions)]
             panic_location: None,
         }

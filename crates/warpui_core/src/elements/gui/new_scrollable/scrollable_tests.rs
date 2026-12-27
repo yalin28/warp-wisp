@@ -14,7 +14,7 @@ use crate::elements::{
     ParentElement, Point, Rect, SavePosition, ScrollData, ScrollStateHandle, ScrollTarget,
     ScrollToPositionMode, ScrollbarWidth, SelectableElement, SelectionFragment, Stack, ZIndex,
 };
-use crate::event::DispatchedEvent;
+use crate::event::{DispatchedEvent, ScrollPhase};
 use crate::platform::{TerminationMode, WindowStyle};
 use crate::text::word_boundaries::WordBoundariesPolicy;
 use crate::text::{IsRect, SelectionDirection, SelectionType};
@@ -305,6 +305,7 @@ enum ScrollBehavior {
 }
 
 struct BasicScrollableView {
+    smooth_scrolling: bool,
     horizontal_axis: Option<ScrollBehavior>,
     vertical_axis: Option<ScrollBehavior>,
     // maps view id to number of mouse downs
@@ -330,6 +331,7 @@ impl BasicScrollableView {
         Self {
             horizontal_axis,
             vertical_axis,
+            smooth_scrolling: false,
             scroll_left: 0.,
             scroll_top: 0.,
             mouse_downs: Default::default(),
@@ -540,6 +542,11 @@ impl View for BasicScrollableView {
             (None, None) => panic!("Invalid test configuration"),
         };
 
+        let element = if self.smooth_scrolling {
+            element.with_smooth_scrolling()
+        } else {
+            element
+        };
         let constrained = ConstrainedBox::new(element.finish())
             .with_height(SCROLLABLE_VIEWPORT_SIZE)
             .with_width(SCROLLABLE_VIEWPORT_SIZE);
@@ -680,7 +687,7 @@ fn clearing_scroll_anchor_treats_same_viewport_selection_as_new_content() {
 
     handle.scroll_to(Pixels::new(96.0));
     let scrollable = test_clipped_horizontal_scrollable_with_probe_handle(probe.clone(), handle);
-    scrollable.clear_selection_scroll_anchor();
+    scrollable.for_each_clipped_handle(ClippedScrollStateHandle::clear_selection_scroll_anchor);
     scrollable
         .get_selection(selection.start, selection.end, selection.is_rect)
         .expect("selection after anchor clear should use current viewport coordinates");
@@ -689,6 +696,42 @@ fn clearing_scroll_anchor_treats_same_viewport_selection_as_new_content() {
         probe.get_selection_args.borrow().last().copied(),
         Some((selection.start, selection.end, selection.is_rect))
     );
+}
+
+#[test]
+fn smooth_scrolling_repaints_without_rebuilding_and_accepts_zero_delta_release() {
+    App::test((), |mut app| async move {
+        for dual in [false, true] {
+            let (window_id, _view) = app.add_window(WindowStyle::NotStealFocus, |_| {
+                let mut view = BasicScrollableView::new(
+                    dual.then(|| ScrollBehavior::Clipped(Default::default())),
+                    Some(ScrollBehavior::Clipped(Default::default())),
+                );
+                view.smooth_scrolling = true;
+                view
+            });
+            let mut presenter = Presenter::new(window_id);
+            let view_id = app.root_view_id(window_id).unwrap();
+            app.update(|ctx| {
+                render(&mut presenter, view_id, ctx);
+                let wheel = |delta, phase| Event::ScrollWheel {
+                    position: vec2f(50., 50.),
+                    delta: vec2f(0., delta),
+                    precise: true,
+                    phase,
+                    modifiers: Default::default(),
+                };
+                let pull = presenter.dispatch_event(wheel(80., ScrollPhase::Tracking), ctx);
+                assert!(pull.handled && pull.animation_frame_requested && pull.notified.is_empty());
+                let scene = presenter.build_scene(vec2f(1000., 1000.), 1., None, ctx);
+                assert!(!scene.animation_frame_requested);
+                let release = presenter.dispatch_event(wheel(0., ScrollPhase::Ended), ctx);
+                assert!(release.animation_frame_requested && release.notified.is_empty());
+                let scene = presenter.build_scene(vec2f(1000., 1000.), 1., None, ctx);
+                assert_eq!(scene.animation_frame_requested, cfg!(target_os = "macos"));
+            });
+        }
+    });
 }
 
 #[test]

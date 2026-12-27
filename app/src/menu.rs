@@ -141,6 +141,7 @@ pub enum MenuVariant {
     Fixed,
     Inset,
     Scrollable(ClippedScrollStateHandle),
+    InsetScrollable(ClippedScrollStateHandle),
 }
 
 impl std::fmt::Debug for MenuVariant {
@@ -149,14 +150,19 @@ impl std::fmt::Debug for MenuVariant {
             Self::Fixed => write!(f, "Fixed"),
             Self::Inset => write!(f, "Inset"),
             Self::Scrollable(_) => write!(f, "Scrollable"),
+            Self::InsetScrollable(_) => write!(f, "InsetScrollable"),
         }
     }
 }
 
 impl MenuVariant {
+    fn is_inset(&self) -> bool {
+        matches!(self, Self::Inset | Self::InsetScrollable(_))
+    }
+
     fn background(&self, appearance: &Appearance) -> Fill {
         match self {
-            Self::Inset => appearance.theme().background(),
+            Self::Inset | Self::InsetScrollable(_) => appearance.theme().background(),
             Self::Fixed | Self::Scrollable(_) => appearance.theme().surface_2(),
         }
     }
@@ -1219,7 +1225,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
         app: &AppContext,
     ) -> Box<dyn Element> {
         let theme = appearance.theme();
-        let inset = matches!(variant, MenuVariant::Inset);
+        let inset = variant.is_inset();
         let vertical_padding = self.vertical_padding_override.unwrap_or(vertical_padding);
         let horizontal_padding = self
             .horizontal_padding_override
@@ -1227,7 +1233,9 @@ impl<A: Action + Clone> MenuItemFields<A> {
         let mut ret = Hoverable::new(self.mouse_state.clone(), |state| {
             let is_hovered = state.is_hovered() && !safe_zone_suppresses_hover;
             let is_hovered_or_selected = is_hovered || is_selected;
-            let default_hover_background = if self.highlight_on_hover {
+            let default_hover_background = if matches!(variant, MenuVariant::InsetScrollable(_)) {
+                theme.foreground().with_opacity(7)
+            } else if self.highlight_on_hover {
                 theme.accent_button_color()
             } else {
                 theme.dark_overlay()
@@ -1656,7 +1664,7 @@ impl<A: Action + Clone> MenuItem<A> {
                     .finish()
             }
             MenuItem::Separator => {
-                let (color, height, padding) = if matches!(variant, MenuVariant::Inset) {
+                let (color, height, padding) = if variant.is_inset() {
                     (appearance.theme().foreground().with_opacity(14), 0.5, 9.)
                 } else {
                     (
@@ -2005,7 +2013,8 @@ impl<A: Action + Clone> SubMenu<A> {
         if matches!(
             selection_source,
             MenuSelectionSource::KeyboardOrProgrammatic
-        ) && let MenuVariant::Scrollable(scroll_state) = &self.menu_variant
+        ) && let MenuVariant::Scrollable(scroll_state)
+        | MenuVariant::InsetScrollable(scroll_state) = &self.menu_variant
         {
             scroll_state.scroll_to_position(ScrollTarget {
                 position_id: Self::save_position_id(self.depth),
@@ -2249,7 +2258,7 @@ impl<A: Action + Clone> SubMenu<A> {
                 ));
                 menus
             }
-            MenuVariant::Scrollable(scroll_state) => {
+            MenuVariant::Scrollable(scroll_state) | MenuVariant::InsetScrollable(scroll_state) => {
                 let items = self.items.clone();
                 // TODO(asweet): handle scrollable, or make scrollable nested items invalid
                 let column_of_items = Flex::column()
@@ -2288,7 +2297,11 @@ impl<A: Action + Clone> SubMenu<A> {
                         ClippedScrollable::vertical(
                             scroll_state.clone(),
                             column_of_items.finish(),
-                            ScrollbarWidth::Auto,
+                            if variant.is_inset() {
+                                ScrollbarWidth::Custom(5.)
+                            } else {
+                                ScrollbarWidth::Auto
+                            },
                             appearance.theme().nonactive_ui_detail().into(),
                             appearance.theme().active_ui_detail().into(),
                             warpui::elements::Fill::None,
@@ -2804,7 +2817,7 @@ impl<A: Action + Clone> SubMenu<A> {
         let selected_row_index = self.selected_row_index;
         let selected_item_index = self.selected_item_index;
 
-        let inset = matches!(self.menu_variant, MenuVariant::Inset);
+        let inset = self.menu_variant.is_inset();
         let background_color = self.menu_variant.background(appearance);
         let content_width = if inset {
             submenu_width - 2. * INSET_MENU_PADDING
@@ -2919,8 +2932,10 @@ impl<A: Action + Clone> SubMenu<A> {
                         .finish(),
                 );
 
-                if inset {
+                if matches!(self.menu_variant, MenuVariant::Inset) {
                     menu = menu.with_uniform_margin(8.);
+                } else if inset {
+                    menu = menu.with_vertical_margin(4.);
                 }
                 if with_drop_shadow {
                     menu = menu.with_drop_shadow(DropShadow::new_with_standard_offset_and_spread(

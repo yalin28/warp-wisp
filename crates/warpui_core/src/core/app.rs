@@ -3921,6 +3921,12 @@ impl AppContext {
             self.notify_tasks.remove(&timer_id);
         }
 
+        if dispatch_result.animation_frame_requested
+            && let Some(window) = self.windows().platform_window(window_id)
+        {
+            window.request_animation_frame();
+        }
+
         for view_id in dispatch_result.notified {
             self.notify_view_observers(window_id, view_id)
         }

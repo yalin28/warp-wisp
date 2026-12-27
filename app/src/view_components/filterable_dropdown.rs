@@ -90,14 +90,17 @@ where
     A: DropdownItemAction,
 {
     pub fn new(ctx: &mut ViewContext<Self>) -> Self {
-        let theme = Appearance::as_ref(ctx).theme();
-        let border = Border::all(1.).with_border_fill(theme.outline());
-        let dropdown = ctx.add_typed_action_view(|_ctx| {
-            Menu::new()
-                .with_menu_variant(MenuVariant::scrollable())
-                .with_border(border)
-                .prevent_interaction_with_other_elements()
-        });
+        let menu = Menu::new()
+            .with_menu_variant(MenuVariant::scrollable())
+            .with_border(
+                Border::all(1.).with_border_fill(Appearance::as_ref(ctx).theme().outline()),
+            );
+        Self::new_with_menu(menu, ctx)
+    }
+
+    pub(crate) fn new_with_menu(menu: Menu<DropdownAction>, ctx: &mut ViewContext<Self>) -> Self {
+        let dropdown =
+            ctx.add_typed_action_view(|_| menu.prevent_interaction_with_other_elements());
         ctx.subscribe_to_view(&dropdown, move |me, _, event, ctx| {
             me.handle_menu_event(event, ctx);
         });
@@ -163,6 +166,10 @@ where
 
     pub fn set_style(&mut self, style: UiComponentStyles) {
         self.style_override = Some(style);
+    }
+
+    pub fn set_vertical_margin(&mut self, margin: f32) {
+        self.vertical_margin = margin;
     }
 
     pub fn set_orientation(&mut self, orientation: FilterableDropdownOrientation) {
@@ -491,7 +498,11 @@ where
             .with_border(
                 Border::all(1.).with_border_fill(appearance.theme().foreground().with_opacity(20)),
             )
-            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+            .with_corner_radius(
+                self.style_override
+                    .and_then(|style| style.border_radius)
+                    .unwrap_or(CornerRadius::with_all(Radius::Pixels(4.))),
+            )
             .finish()
     }
 

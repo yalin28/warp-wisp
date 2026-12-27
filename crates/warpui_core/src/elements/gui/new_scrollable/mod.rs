@@ -5,6 +5,7 @@ mod single_axis_config;
 pub(crate) mod util;
 
 pub use dual_axis_config::*;
+use instant::Instant;
 use pathfinder_color::ColorU;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{Vector2F, vec2f};
@@ -16,7 +17,7 @@ use super::{
     ScrollbarWidth, SelectableElement, SelectionFragment, ZIndex, scrollbar_size,
 };
 use crate::elements::Vector2FExt;
-use crate::event::{DispatchedEvent, ModifiersState};
+use crate::event::{DispatchedEvent, ModifiersState, ScrollPhase};
 use crate::text::word_boundaries::WordBoundariesPolicy;
 use crate::text::{IsRect, SelectionDirection, SelectionType};
 use crate::units::{IntoPixels, Pixels};
@@ -118,6 +119,12 @@ impl ScrollableAppearance {
             self.scrollbar_size.as_f32()
         }
     }
+}
+
+#[derive(Clone, Copy)]
+enum ScrollInput {
+    Immediate,
+    Wheel { phase: Option<ScrollPhase> },
 }
 
 /// Internal state of the scrollable configuration.
@@ -731,7 +738,7 @@ impl ScrollableState {
     fn mousewheel(
         &mut self,
         mut delta: Vector2F,
-        precise: bool,
+        input: ScrollInput,
         scrollable_size: Vector2F,
         propagate_if_not_handled: bool,
         ctx: &mut EventContext,
@@ -774,10 +781,6 @@ impl ScrollableState {
                     return false;
                 }
 
-                if !precise {
-                    delta *= NUM_PIXELS_PER_LINE;
-                }
-
                 // If there would be no change from the scroll, don't handle it
                 // so that other parent elements in the tree can handle it.
                 if propagate_if_not_handled && !config.can_scroll_delta(viewport_size, delta, app) {
@@ -789,12 +792,14 @@ impl ScrollableState {
                     viewport_size,
                     delta.along(Axis::Horizontal).into_pixels(),
                     Axis::Horizontal,
+                    input,
                     ctx,
                 );
                 config.scroll_to(
                     viewport_size,
                     delta.along(Axis::Vertical).into_pixels(),
                     Axis::Vertical,
+                    input,
                     ctx,
                 );
             }
@@ -816,10 +821,6 @@ impl ScrollableState {
                     return !propagate_if_not_handled;
                 }
 
-                if !precise {
-                    delta *= NUM_PIXELS_PER_LINE;
-                }
-
                 // If there would be no change from the scroll, don't handle it
                 // so that other parent elements in the tree can handle it.
                 if propagate_if_not_handled
@@ -828,7 +829,13 @@ impl ScrollableState {
                     return false;
                 }
 
-                config.scroll_to(viewport_size, delta.along(*axis).into_pixels(), *axis, ctx);
+                config.scroll_to(
+                    viewport_size,
+                    delta.along(*axis).into_pixels(),
+                    *axis,
+                    input,
+                    ctx,
+                );
             }
         }
         true
@@ -879,12 +886,20 @@ impl ScrollableState {
         let adjusted_delta = delta / scrollbar_size_percentage_before_resize;
 
         match self {
-            Self::BothAxes { config, .. } => {
-                config.scroll_to(viewport_size, adjusted_delta, axis, ctx)
-            }
-            Self::SingleAxis { config, .. } => {
-                config.scroll_to(viewport_size, adjusted_delta, axis, ctx)
-            }
+            Self::BothAxes { config, .. } => config.scroll_to(
+                viewport_size,
+                adjusted_delta,
+                axis,
+                ScrollInput::Immediate,
+                ctx,
+            ),
+            Self::SingleAxis { config, .. } => config.scroll_to(
+                viewport_size,
+                adjusted_delta,
+                axis,
+                ScrollInput::Immediate,
+                ctx,
+            ),
         }
     }
 }
@@ -1085,6 +1100,7 @@ pub struct NewScrollable {
     // If true, remap a single-axis scrollable's cross-axis wheel deltas
     // onto its main axis before dispatching them. Opt-in.
     remap_cross_axis_wheel_to_main_axis: bool,
+    smooth_scrolling: bool,
 }
 
 impl NewScrollable {
@@ -1107,6 +1123,7 @@ impl NewScrollable {
             propagate_mousewheel_if_not_handled: false,
             always_handle_events_first,
             remap_cross_axis_wheel_to_main_axis: false,
+            smooth_scrolling: false,
         }
     }
 
@@ -1145,11 +1162,11 @@ impl NewScrollable {
         }
     }
 
-    fn clear_selection_scroll_anchor(&self) {
+    fn for_each_clipped_handle(&self, mut f: impl FnMut(&ClippedScrollStateHandle)) {
         match &self.state {
             ScrollableState::SingleAxis { config, .. } => {
                 if let SingleAxisConfig::Clipped { handle, .. } = config {
-                    handle.clear_selection_scroll_anchor();
+                    f(handle);
                 }
             }
             ScrollableState::BothAxes { config, .. } => {
@@ -1159,8 +1176,8 @@ impl NewScrollable {
                     ..
                 } = config
                 {
-                    horizontal.handle.clear_selection_scroll_anchor();
-                    vertical.handle.clear_selection_scroll_anchor();
+                    f(&horizontal.handle);
+                    f(&vertical.handle);
                 }
             }
         }
@@ -1290,6 +1307,12 @@ impl NewScrollable {
         self
     }
 
+    /// Ease wheel steps and allow elastic overscroll on clipped content.
+    pub fn with_smooth_scrolling(mut self) -> Self {
+        self.smooth_scrolling = true;
+        self
+    }
+
     pub fn with_propagate_mousewheel_if_not_handled(mut self, propagate: bool) -> Self {
         self.propagate_mousewheel_if_not_handled = propagate;
         self
@@ -1344,6 +1367,7 @@ impl NewScrollable {
             Event::ScrollWheel {
                 delta,
                 precise,
+                phase,
                 position,
                 modifiers: ModifiersState { ctrl: false, .. },
             } => {
@@ -1379,9 +1403,20 @@ impl NewScrollable {
                     } else {
                         *delta
                     };
+                    let input = if self.smooth_scrolling {
+                        ScrollInput::Wheel {
+                            phase: precise.then_some(*phase),
+                        }
+                    } else {
+                        ScrollInput::Immediate
+                    };
                     self.state.mousewheel(
-                        delta,
-                        *precise,
+                        if *precise {
+                            delta
+                        } else {
+                            delta * NUM_PIXELS_PER_LINE
+                        },
+                        input,
                         self.scrollable_size.expect("Size should exist"),
                         self.propagate_mousewheel_if_not_handled,
                         ctx,
@@ -1475,6 +1510,24 @@ impl Element for NewScrollable {
             return false;
         };
 
+        // AppKit sends a zero-delta release, possibly after the pointer has left the viewport.
+        if self.smooth_scrolling
+            && matches!(
+                event.raw_event(),
+                Event::ScrollWheel {
+                    phase: ScrollPhase::Ended,
+                    ..
+                }
+            )
+        {
+            let now = Instant::now();
+            self.for_each_clipped_handle(|handle| {
+                if handle.release_pull(now) {
+                    ctx.request_animation_frame();
+                }
+            });
+        }
+
         if self.always_handle_events_first {
             // Different from other elements, scrollable always tries to handle the event first. It only
             // dispatches event to its child if the event is not handled by scrollable. This ensures we
@@ -1486,7 +1539,9 @@ impl Element for NewScrollable {
 
             if !handled_by_scrollbar {
                 if matches!(event.raw_event(), Event::LeftMouseDown { .. }) {
-                    self.clear_selection_scroll_anchor();
+                    self.for_each_clipped_handle(
+                        ClippedScrollStateHandle::clear_selection_scroll_anchor,
+                    );
                 }
                 self.state.dispatch_event_to_child(event, ctx, app)
             } else {
@@ -1578,7 +1633,7 @@ impl SelectableElement for NewScrollable {
 impl ClippedScrollStateHandle {
     fn scroll_data(&self, viewport_size: Vector2F, child_size: Vector2F, axis: Axis) -> ScrollData {
         ScrollData {
-            scroll_start: self.scroll_start(),
+            scroll_start: self.scrollbar_start(),
             visible_px: (viewport_size.along(axis)).into_pixels(),
             total_size: child_size.along(axis).into_pixels(),
         }

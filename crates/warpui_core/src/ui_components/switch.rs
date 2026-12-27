@@ -51,6 +51,7 @@ pub struct Switch {
     checked_styles: Option<UiComponentStyles>,
     disabled_styles: Option<UiComponentStyles>,
     hover_border_size: Option<f32>,
+    thumb_inset: f32,
     mouse_state: SwitchStateHandle,
     tooltip: Option<TooltipConfig>,
 }
@@ -138,6 +139,7 @@ impl UiComponent for Switch {
             disabled_styles: Some(self.disabled_styles.unwrap_or(self.styles).merge(styles)),
             mouse_state: self.mouse_state,
             hover_border_size: self.hover_border_size,
+            thumb_inset: self.thumb_inset,
             tooltip: self.tooltip,
         }
     }
@@ -161,8 +163,15 @@ impl Switch {
             disabled_styles,
             mouse_state,
             hover_border_size: None,
+            thumb_inset: 0.,
             tooltip: None,
         }
+    }
+
+    /// Adds space inside the track around the thumb.
+    pub fn with_thumb_inset(mut self, inset: f32) -> Self {
+        self.thumb_inset = inset;
+        self
     }
 
     /// Sets the a circular hover border on the thumb of size `border_size`.
@@ -295,7 +304,7 @@ impl Switch {
         let track = Container::new(
             ConstrainedBox::new(Empty::new().finish())
                 .with_width(thumb_height * 2.)
-                .with_height(thumb_height)
+                .with_height(thumb_height + 2. * self.thumb_inset)
                 .finish(),
         )
         .with_corner_radius(CornerRadius::with_all(Radius::Percentage(50.)));
@@ -307,24 +316,17 @@ impl Switch {
 
         let thumb = self.render_thumb(styles, thumb_height);
 
-        // If checked, render the thumb's right corner on the right corner of the track. If
-        // unchecked, render the thumb's left corner on the left corner of the track.
+        let inset = self.thumb_inset;
         let positioning = if self.checked {
-            OffsetPositioning::from_axes(
-                PositioningAxis::relative_to_parent(
-                    ParentOffsetBounds::Unbounded,
-                    OffsetType::Pixel(0.),
-                    AnchorPair::new(XAxisAnchor::Right, XAxisAnchor::Right),
-                ),
-                PositioningAxis::relative_to_parent(
-                    ParentOffsetBounds::Unbounded,
-                    OffsetType::Pixel(0.),
-                    AnchorPair::new(YAxisAnchor::Top, YAxisAnchor::Top),
-                ),
+            OffsetPositioning::offset_from_parent(
+                vec2f(-inset, inset),
+                ParentOffsetBounds::Unbounded,
+                ParentAnchor::TopRight,
+                ChildAnchor::TopRight,
             )
         } else {
             OffsetPositioning::offset_from_parent(
-                vec2f(0., 0.),
+                vec2f(inset, inset),
                 ParentOffsetBounds::Unbounded,
                 ParentAnchor::TopLeft,
                 ChildAnchor::TopLeft,

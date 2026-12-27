@@ -36,10 +36,10 @@ use super::keybindings::KeyBindingModifyingState;
 use super::settings_page::render_sub_sub_header;
 use super::settings_page::{
     AdditionalInfo, CONTENT_FONT_SIZE, Category, HEADER_PADDING, LocalOnlyIconState, MatchData,
-    PageType, SettingsPageMeta, SettingsPageViewHandle, SettingsWidget,
+    PageTitle, PageType, SettingsPageMeta, SettingsPageViewHandle, SettingsWidget,
     TOGGLE_BUTTON_RIGHT_PADDING, ToggleState, add_setting, build_reset_button,
     build_toggle_element, render_body_item, render_body_item_label, render_dropdown_item,
-    render_local_only_icon,
+    render_group, render_local_only_icon, value_row,
 };
 use super::{
     DisplayCount, SettingsAction, SettingsSection, ToggleSettingActionPair, features, flags,
@@ -69,6 +69,7 @@ use crate::settings::{
     TabBehavior, UserNativeRedirectPreference, VimModeEnabled, VimStatusBar,
     VimUnnamedSystemClipboard,
 };
+use crate::settings_view::controls::{self, SettingsSwitch as _, settings_dropdown};
 use crate::terminal::alt_screen_reporting::{
     AltScreenReporting, FocusReportingEnabled, MouseReportingEnabled, ScrollReportingEnabled,
 };
@@ -1139,6 +1140,7 @@ struct MouseStateHandles {
     quake_mode_cancel: MouseStateHandle,
     quake_mode_width_height_reset: MouseStateHandle,
     quake_mode_pin_window_check: MouseStateHandle,
+    quake_mode_pin_window_switch: SwitchStateHandle,
     long_running_notifications_checkbox: MouseStateHandle,
     agent_needs_attention_notifications_checkbox: MouseStateHandle,
     #[cfg(target_os = "macos")]
@@ -1977,7 +1979,7 @@ impl FeaturesPageView {
         });
 
         let pin_position_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
 
             let top = DropdownItem::new(
                 "Pin to top",
@@ -2017,7 +2019,7 @@ impl FeaturesPageView {
         });
 
         let pin_screen_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
             init_display_count_dropdown(
                 &KeysSettings::as_ref(ctx)
                     .quake_mode_settings
@@ -2030,10 +2032,10 @@ impl FeaturesPageView {
             dropdown
         });
 
-        let new_tab_placement_dropdown = ctx.add_typed_action_view(Dropdown::new);
+        let new_tab_placement_dropdown = ctx.add_typed_action_view(settings_dropdown);
         Self::update_new_tab_placement_dropdown(new_tab_placement_dropdown.clone(), ctx);
 
-        let osc52_clipboard_access_dropdown = ctx.add_typed_action_view(Dropdown::new);
+        let osc52_clipboard_access_dropdown = ctx.add_typed_action_view(settings_dropdown);
         Self::update_osc52_clipboard_access_dropdown(osc52_clipboard_access_dropdown.clone(), ctx);
 
         ctx.subscribe_to_model(&TabSettings::handle(ctx), |me, _, event, ctx| {
@@ -2046,18 +2048,18 @@ impl FeaturesPageView {
         let global_hotkey_mode =
             KeysSettings::handle(ctx).read(ctx, |settings, ctx| settings.global_hotkey_mode(ctx));
         let global_hotkey_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
             init_global_hotkey_dropdown(global_hotkey_mode, &mut dropdown, ctx);
             dropdown
         });
 
         // The state for this dropdown is initialized by `refresh_tab_behavior_state`.
-        let tab_behavior_dropdown = ctx.add_typed_action_view(Dropdown::new);
+        let tab_behavior_dropdown = ctx.add_typed_action_view(settings_dropdown);
 
-        let ctrl_tab_behavior_dropdown = ctx.add_typed_action_view(Dropdown::new);
+        let ctrl_tab_behavior_dropdown = ctx.add_typed_action_view(settings_dropdown);
         Self::update_ctrl_tab_behavior_dropdown(ctrl_tab_behavior_dropdown.clone(), ctx);
 
-        let right_click_behavior_dropdown = ctx.add_typed_action_view(Dropdown::new);
+        let right_click_behavior_dropdown = ctx.add_typed_action_view(settings_dropdown);
         Self::update_right_click_behavior_dropdown(right_click_behavior_dropdown.clone(), ctx);
 
         ctx.subscribe_to_model(&KeysSettings::handle(ctx), |me, _, event, ctx| {
@@ -2080,7 +2082,7 @@ impl FeaturesPageView {
             ctx.notify();
         });
 
-        let graphics_backend_dropdown = ctx.add_typed_action_view(Dropdown::new);
+        let graphics_backend_dropdown = ctx.add_typed_action_view(settings_dropdown);
 
         #[cfg(feature = "local_tty")]
         let working_directory_view = ctx.add_typed_action_view(features::WorkingDirectoryView::new);
@@ -2093,7 +2095,7 @@ impl FeaturesPageView {
         let appearance_handle = Appearance::handle(ctx);
 
         let width_and_height_editor_options = SingleLineEditorOptions {
-            text: TextOptions::ui_font_size(appearance_handle.as_ref(ctx)),
+            text: controls::editor_text(appearance_handle.as_ref(ctx)),
             ..Default::default()
         };
 
@@ -2576,7 +2578,10 @@ impl FeaturesPageView {
             Category::new("System", system_widgets),
         ];
 
-        PageType::new_categorized(categories, None)
+        PageType::new_categorized(
+            categories,
+            crate::warp_lite::is_active().then(|| PageTitle::new("Terminal features")),
+        )
     }
 
     fn update_ctrl_tab_behavior_dropdown(
@@ -3272,88 +3277,62 @@ impl FeaturesPageView {
     ) -> Box<dyn Element> {
         let theme = appearance.theme();
         let editor_style = UiComponentStyles {
-            width: Some(40.),
+            width: Some(controls::control_width(40.)),
             padding: Some(Coords::uniform(5.)),
             background: Some(theme.surface_2().into()),
             ..Default::default()
         };
+        let dimension = |label: &str, editor, action: FeaturesPageAction, padding| {
+            let field = Dismiss::new(
+                settings_text_input(editor, appearance, editor_style, app)
+                    .build()
+                    .finish(),
+            )
+            .on_dismiss(move |ctx, _| ctx.dispatch_typed_action(action.clone()))
+            .finish();
+            if crate::warp_lite::is_active() {
+                return value_row(label, field, appearance);
+            }
+            Container::new(
+                Flex::row()
+                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                    .with_child(
+                        Container::new(
+                            Text::new_inline(
+                                crate::localization::text_owned(label),
+                                appearance.ui_font_family(),
+                                appearance.ui_font_size(),
+                            )
+                            .with_color(theme.active_ui_text_color().into())
+                            .finish(),
+                        )
+                        .with_padding_right(padding)
+                        .finish(),
+                    )
+                    .with_child(field)
+                    .finish(),
+            )
+            .with_padding_top(5.)
+            .finish()
+        };
         Flex::column()
-            .with_child(
-                Container::new(
-                    Flex::row()
-                        .with_child(
-                            Container::new(
-                                Text::new_inline(
-                                    crate::localization::text_owned("Width %"),
-                                    appearance.ui_font_family(),
-                                    appearance.ui_font_size(),
-                                )
-                                .with_color(theme.active_ui_text_color().into())
-                                .finish(),
-                            )
-                            .with_padding_right(8.5)
-                            .finish(),
-                        )
-                        .with_child(
-                            Dismiss::new(
-                                settings_text_input(&self.quake_mode_width_editor, appearance, app)
-                                    .with_style(editor_style)
-                                    .build()
-                                    .finish(),
-                            )
-                            .on_dismiss(|ctx, _app| {
-                                ctx.dispatch_typed_action(
-                                    FeaturesPageAction::QuakeEditorSetWidthPercentage,
-                                )
-                            })
-                            .finish(),
-                        )
-                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                        .finish(),
-                )
-                .with_padding_top(5.)
-                .finish(),
-            )
-            .with_child(
-                Container::new(
-                    Flex::row()
-                        .with_child(
-                            Container::new(
-                                Text::new_inline(
-                                    crate::localization::text_owned("Height %"),
-                                    appearance.ui_font_family(),
-                                    appearance.ui_font_size(),
-                                )
-                                .with_color(theme.active_ui_text_color().into())
-                                .finish(),
-                            )
-                            .with_padding_right(5.)
-                            .finish(),
-                        )
-                        .with_child(
-                            Dismiss::new(
-                                settings_text_input(
-                                    &self.quake_mode_height_editor,
-                                    appearance,
-                                    app,
-                                )
-                                .with_style(editor_style)
-                                .build()
-                                .finish(),
-                            )
-                            .on_dismiss(|ctx, _app| {
-                                ctx.dispatch_typed_action(
-                                    FeaturesPageAction::QuakeEditorSetHeightPercentage,
-                                )
-                            })
-                            .finish(),
-                        )
-                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                        .finish(),
-                )
-                .with_padding_top(5.)
-                .finish(),
-            )
+            .with_spacing(if crate::warp_lite::is_active() {
+                12.
+            } else {
+                0.
+            })
+            .with_child(dimension(
+                "Width %",
+                &self.quake_mode_width_editor,
+                FeaturesPageAction::QuakeEditorSetWidthPercentage,
+                8.5,
+            ))
+            .with_child(dimension(
+                "Height %",
+                &self.quake_mode_height_editor,
+                FeaturesPageAction::QuakeEditorSetHeightPercentage,
+                5.,
+            ))
             .with_child({
                 let button = build_reset_button(
                     appearance,
@@ -3379,6 +3358,17 @@ impl FeaturesPageView {
         quake_mode_settings: &QuakeModeSettings,
         appearance: &Appearance,
     ) -> Box<dyn Element> {
+        if crate::warp_lite::is_active() {
+            return lite_switch_row(
+                "Autohides on loss of keyboard focus",
+                self.button_mouse_states
+                    .quake_mode_pin_window_switch
+                    .clone(),
+                quake_mode_settings.hide_window_when_unfocused,
+                FeaturesPageAction::QuakeEditorTogglePinWindow,
+                appearance,
+            );
+        }
         Container::new(
             Flex::row()
                 .with_child(
@@ -3420,6 +3410,26 @@ impl FeaturesPageView {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
+        if crate::warp_lite::is_active() {
+            return Flex::column()
+                .with_spacing(12.)
+                .with_child(value_row(
+                    "Window position",
+                    ChildView::new(&self.quake_mode_pin_position_dropdown).finish(),
+                    appearance,
+                ))
+                .with_child(value_row(
+                    "Display",
+                    ChildView::new(&self.quake_mode_pin_screen_dropdown).finish(),
+                    appearance,
+                ))
+                .with_child(self.render_quake_width_height_editor(
+                    quake_mode_settings,
+                    appearance,
+                    app,
+                ))
+                .finish();
+        }
         Flex::row()
             .with_child(
                 Container::new(
@@ -3461,13 +3471,30 @@ impl FeaturesPageView {
         };
 
         let editor_style = UiComponentStyles {
-            width: Some(appearance.ui_font_size() * 3.),
+            width: Some(controls::control_width(appearance.ui_font_size() * 3.)),
             height: Some(appearance.ui_font_size() * 2.),
             padding: Some(Coords::uniform(5.)),
             background: Some(theme.surface_2().into()),
             ..Default::default()
         };
 
+        let threshold = Dismiss::new(
+            settings_text_input(
+                &self.notifications_long_running_threshold_editor,
+                appearance,
+                editor_style,
+                app,
+            )
+            .build()
+            .finish(),
+        )
+        .on_dismiss(|ctx, _app| {
+            ctx.dispatch_typed_action(FeaturesPageAction::SetLongRunningNotificationThreshold)
+        })
+        .finish();
+        if crate::warp_lite::is_active() {
+            return value_row("Minimum duration (seconds)", threshold, appearance);
+        }
         Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_child(
@@ -3512,27 +3539,10 @@ impl FeaturesPageView {
                 .finish(),
             )
             .with_child(
-                Container::new(
-                    Dismiss::new(
-                        settings_text_input(
-                            &self.notifications_long_running_threshold_editor,
-                            appearance,
-                            app,
-                        )
-                        .with_style(editor_style)
-                        .build()
-                        .finish(),
-                    )
-                    .on_dismiss(|ctx, _app| {
-                        ctx.dispatch_typed_action(
-                            FeaturesPageAction::SetLongRunningNotificationThreshold,
-                        )
-                    })
+                Container::new(threshold)
+                    .with_margin_right(NOTIFICATION_EDITOR_MARGIN)
+                    .with_margin_left(NOTIFICATION_EDITOR_MARGIN)
                     .finish(),
-                )
-                .with_margin_right(NOTIFICATION_EDITOR_MARGIN)
-                .with_margin_left(NOTIFICATION_EDITOR_MARGIN)
-                .finish(),
             )
             .with_child(
                 Container::new(
@@ -3900,36 +3910,6 @@ impl From<ViewHandle<FeaturesPageView>> for SettingsPageViewHandle {
     }
 }
 
-pub(super) fn render_group(
-    children: impl IntoIterator<Item = Box<dyn Element>>,
-    appearance: &Appearance,
-) -> Box<dyn Element> {
-    let bar = Container::new(
-        ConstrainedBox::new(Empty::new().finish())
-            .with_width(4.)
-            .finish(),
-    )
-    .with_background(appearance.theme().outline())
-    .with_corner_radius(CornerRadius::with_all(Radius::Percentage(50.)))
-    .with_margin_right(8.)
-    .with_margin_left(8.)
-    .finish();
-
-    Container::new(
-        Flex::row()
-            .with_main_axis_size(MainAxisSize::Max)
-            .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-            .with_child(bar)
-            .with_child(
-                Shrinkable::new(1., Flex::column().with_children(children).finish()).finish(),
-            )
-            .finish(),
-    )
-    .with_margin_top(-4.)
-    .with_margin_bottom(HEADER_PADDING)
-    .finish()
-}
-
 fn init_global_hotkey_dropdown(
     hotkey_mode: GlobalHotkeyMode,
     dropdown: &mut Dropdown<FeaturesPageAction>,
@@ -4033,7 +4013,7 @@ impl SettingsWidget for NativeRedirectWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(matches!(
                     NativePreferenceSettings::as_ref(app)
                         .user_native_redirect_preference
@@ -4073,7 +4053,7 @@ impl SettingsWidget for SessionRestorationWidget {
         let ui_builder = appearance.ui_builder();
 
         let switch = ui_builder
-            .switch(self.switch_state.clone())
+            .settings_switch(self.switch_state.clone())
             .check(*GeneralSettings::as_ref(app).restore_session)
             .build()
             .on_click(move |ctx, _, _| {
@@ -4188,7 +4168,7 @@ impl SettingsWidget for SnackbarHeaderWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*BlockListSettings::as_ref(app).snackbar_enabled)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4234,7 +4214,7 @@ impl SettingsWidget for LinkTooltipWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*GeneralSettings::as_ref(app).link_tooltip)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4281,7 +4261,7 @@ impl SettingsWidget for QuitWarningModalWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*general_settings.show_warning_before_quitting)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4340,7 +4320,7 @@ impl SettingsWidget for LoginItemWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*general_settings.add_app_as_login_item)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4387,7 +4367,7 @@ impl SettingsWidget for QuitWhenAllWindowsClosedWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*general_settings.quit_on_last_window_closed)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4421,9 +4401,11 @@ impl SettingsWidget for MouseScrollMultiplierWidget {
             false => Some(themes::theme::Fill::error().into()),
             true => None,
         };
-        let input_field = settings_text_input(&view.mouse_scroll_input_editor, appearance, app)
-            .with_style(UiComponentStyles {
-                width: Some(MOUSE_SCROLL_EDITOR_WIDTH),
+        let input_field = settings_text_input(
+            &view.mouse_scroll_input_editor,
+            appearance,
+            UiComponentStyles {
+                width: Some(controls::control_width(MOUSE_SCROLL_EDITOR_WIDTH)),
                 padding: Some(Coords {
                     top: 4.,
                     bottom: 4.,
@@ -4433,9 +4415,11 @@ impl SettingsWidget for MouseScrollMultiplierWidget {
                 background: Some(appearance.theme().surface_2().into()),
                 border_color,
                 ..Default::default()
-            })
-            .build()
-            .finish();
+            },
+            app,
+        )
+        .build()
+        .finish();
         let input_column = Flex::column()
             .with_children([
                 input_field,
@@ -4561,9 +4545,11 @@ impl SettingsWidget for BlockLimitWidget {
             false => Some(themes::theme::Fill::error().into()),
             true => Default::default(),
         };
-        let input_field = settings_text_input(&view.max_block_size_input_editor, appearance, app)
-            .with_style(UiComponentStyles {
-                width: Some(MAX_BLOCK_SIZE_INPUT_BOX_WIDTH),
+        let input_field = settings_text_input(
+            &view.max_block_size_input_editor,
+            appearance,
+            UiComponentStyles {
+                width: Some(controls::control_width(MAX_BLOCK_SIZE_INPUT_BOX_WIDTH)),
                 padding: Some(Coords {
                     top: 4.,
                     bottom: 4.,
@@ -4573,9 +4559,11 @@ impl SettingsWidget for BlockLimitWidget {
                 background: Some(appearance.theme().surface_2().into()),
                 border_color,
                 ..Default::default()
-            })
-            .build()
-            .finish();
+            },
+            app,
+        )
+        .build()
+        .finish();
 
         render_body_item::<FeaturesPageAction>(
             "Maximum rows in a block".into(),
@@ -4597,8 +4585,29 @@ impl SettingsWidget for BlockLimitWidget {
     }
 }
 
+fn lite_switch_row(
+    label: &str,
+    state: SwitchStateHandle,
+    checked: bool,
+    action: FeaturesPageAction,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let switch = appearance
+        .ui_builder()
+        .settings_switch(state)
+        .check(checked)
+        .build()
+        .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
+        .finish();
+    value_row(label, switch, appearance)
+}
+
 #[derive(Default)]
 struct DesktopNotificationsWidget {
+    long_running_switch: SwitchStateHandle,
+    attention_switch: SwitchStateHandle,
+    #[cfg(target_os = "macos")]
+    sound_switch: SwitchStateHandle,
     additional_info_link: MouseStateHandle,
     switch_state: SwitchStateHandle,
 }
@@ -4644,7 +4653,7 @@ impl SettingsWidget for DesktopNotificationsWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(matches!(
                     session_settings.notifications.mode,
                     NotificationsMode::Enabled
@@ -4661,6 +4670,37 @@ impl SettingsWidget for DesktopNotificationsWidget {
             session_settings.notifications.mode,
             NotificationsMode::Enabled
         ) {
+            if crate::warp_lite::is_active() {
+                let notifications = &session_settings.notifications;
+                let toggles = [
+                    lite_switch_row(
+                        "Notify when long-running commands finish",
+                        self.long_running_switch.clone(),
+                        notifications.is_long_running_enabled,
+                        FeaturesPageAction::ToggleLongRunningNotifications,
+                        appearance,
+                    ),
+                    view.render_long_running_notifications_setting(notifications, appearance, app),
+                    lite_switch_row(
+                        "Notify when a command needs your attention to continue",
+                        self.attention_switch.clone(),
+                        notifications.is_needs_attention_enabled,
+                        FeaturesPageAction::ToggleNeedsAttentionNotifications,
+                        appearance,
+                    ),
+                    #[cfg(target_os = "macos")]
+                    lite_switch_row(
+                        "Play notification sounds",
+                        self.sound_switch.clone(),
+                        notifications.play_notification_sound,
+                        FeaturesPageAction::ToggleNotificationSound,
+                        appearance,
+                    ),
+                ];
+                return column
+                    .with_child(render_group(toggles, appearance))
+                    .finish();
+            }
             let toggles = vec![
                 view.render_long_running_notifications_setting(
                     &session_settings.notifications,
@@ -4669,11 +4709,7 @@ impl SettingsWidget for DesktopNotificationsWidget {
                 ),
                 view.render_notification_toggle(
                     session_settings.notifications.is_needs_attention_enabled,
-                    if crate::warp_lite::is_active() {
-                        "Notify when a command needs your attention to continue"
-                    } else {
-                        "Notify when a command or agent needs your attention to continue"
-                    },
+                    "Notify when a command or agent needs your attention to continue",
                     FeaturesPageAction::ToggleNeedsAttentionNotifications,
                     view.button_mouse_states
                         .agent_needs_attention_notifications_checkbox
@@ -4718,6 +4754,9 @@ impl SettingsWidget for StartupShellWidget {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
+        if crate::warp_lite::is_active() {
+            return ChildView::new(&view.startup_shell_view).finish();
+        }
         Flex::column()
             .with_children([
                 render_sub_sub_header(
@@ -4757,6 +4796,9 @@ impl SettingsWidget for WorkingDirectoryWidget {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
+        if crate::warp_lite::is_active() {
+            return ChildView::new(&view.working_directory_view).finish();
+        }
         Flex::column()
             .with_children([
                 render_sub_sub_header(
@@ -4824,6 +4866,11 @@ impl SettingsWidget for ExtraMetaKeysWidget {
             .local_only_icon_tooltip_states
             .borrow_mut();
         Flex::column()
+            .with_spacing(if crate::warp_lite::is_active() {
+                14.
+            } else {
+                0.
+            })
             .with_child(render_body_item::<FeaturesPageAction>(
                 EXTRA_META_KEYS_LEFT_TEXT.into(),
                 None,
@@ -4836,7 +4883,7 @@ impl SettingsWidget for ExtraMetaKeysWidget {
                 ToggleState::Enabled,
                 appearance,
                 ui_builder
-                    .switch(self.left_switch_state.clone())
+                    .settings_switch(self.left_switch_state.clone())
                     .check(key_settings.extra_meta_keys.left_alt)
                     .build()
                     .on_click(move |ctx, _, _| {
@@ -4857,7 +4904,7 @@ impl SettingsWidget for ExtraMetaKeysWidget {
                 ToggleState::Enabled,
                 appearance,
                 ui_builder
-                    .switch(self.right_switch_state.clone())
+                    .settings_switch(self.right_switch_state.clone())
                     .check(key_settings.extra_meta_keys.right_alt)
                     .build()
                     .on_click(move |ctx, _, _| {
@@ -5055,7 +5102,7 @@ impl SettingsWidget for AutocompleteSymbolsWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*AppEditorSettings::as_ref(app).autocomplete_symbols)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5101,7 +5148,7 @@ impl SettingsWidget for ErrorUnderliningWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*InputSettings::as_ref(app).error_underlining.value())
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5147,7 +5194,7 @@ impl SettingsWidget for SyntaxHighlightingWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*InputSettings::as_ref(app).syntax_highlighting.value())
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5193,7 +5240,7 @@ impl SettingsWidget for CompletionsMenuWhileTypingWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(
                     *InputSettings::as_ref(app)
                         .completions_open_while_typing
@@ -5243,7 +5290,7 @@ impl SettingsWidget for CommandCorrectionsWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*InputSettings::as_ref(app).command_corrections.value())
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5290,7 +5337,7 @@ impl SettingsWidget for AliasExpansionWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*alias_expansion_settings.alias_expansion_enabled)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5337,7 +5384,7 @@ impl SettingsWidget for MiddleClickPasteWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*selection_settings.middle_click_paste_enabled)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5436,7 +5483,7 @@ impl SettingsWidget for VimModeWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.enabled_switch_state.clone())
+                .settings_switch(self.enabled_switch_state.clone())
                 .check(vim_mode_enabled)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5451,7 +5498,7 @@ impl SettingsWidget for VimModeWidget {
                 *app_editor_settings.vim_unnamed_system_clipboard.value();
 
             let clipboard_switch = ui_builder
-                .switch(self.clipboard_switch_state.clone())
+                .settings_switch(self.clipboard_switch_state.clone())
                 .check(unnamed_system_clipboard)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5475,7 +5522,7 @@ impl SettingsWidget for VimModeWidget {
 
             let vim_status_bar = *app_editor_settings.vim_status_bar.value();
             let status_bar_switch = ui_builder
-                .switch(self.status_bar_switch_state.clone())
+                .settings_switch(self.status_bar_switch_state.clone())
                 .check(vim_status_bar)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5541,7 +5588,7 @@ impl SettingsWidget for PreserveInputFocusOnBlockSelectionWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*BlockListSettings::as_ref(app).preserve_input_focus_on_block_selection)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5594,7 +5641,7 @@ impl SettingsWidget for AutosuggestionKeybindingHintWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.enabled_switch_state.clone())
+                .settings_switch(self.enabled_switch_state.clone())
                 .check(autosuggestion_keybinding_hint)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5650,7 +5697,7 @@ impl SettingsWidget for AutosuggestionIgnoreButtonWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.enabled_switch_state.clone())
+                .settings_switch(self.enabled_switch_state.clone())
                 .check(show_autosuggestion_ignore_button)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5783,7 +5830,11 @@ impl SettingsWidget for TabKeyBehaviorWidget {
                     .ui_builder()
                     .span(crate::localization::text_owned("Tab key behavior"))
                     .with_style(UiComponentStyles {
-                        font_size: Some(CONTENT_FONT_SIZE + 1.),
+                        font_size: Some(if crate::warp_lite::is_active() {
+                            controls::LABEL_SIZE
+                        } else {
+                            CONTENT_FONT_SIZE + 1.
+                        }),
                         ..Default::default()
                     })
                     .build()
@@ -5908,7 +5959,7 @@ impl SettingsWidget for MouseReportingWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*reporting_settings.mouse_reporting_enabled.value())
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5960,7 +6011,7 @@ impl SettingsWidget for ScrollReportingWidget {
             appearance,
             {
                 let switch = ui_builder
-                    .switch(self.switch_state.clone())
+                    .settings_switch(self.switch_state.clone())
                     .check(*reporting_settings.scroll_reporting_enabled.value());
                 if *reporting_settings.mouse_reporting_enabled.value() {
                     switch
@@ -6013,7 +6064,7 @@ impl SettingsWidget for FocusReportingWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*reporting_settings.focus_reporting_enabled.value())
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -6060,7 +6111,7 @@ impl SettingsWidget for AudibleBellWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*terminal_settings.use_audible_bell)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -6088,32 +6139,20 @@ impl SmartSelectWidget {
         app: &AppContext,
     ) -> Box<dyn Element> {
         let ui_builder = appearance.ui_builder();
-        Flex::column()
-            .with_child(
-                ui_builder
-                    .label(crate::localization::text_owned(
-                        "Characters considered part of a word",
-                    ))
-                    .with_style(UiComponentStyles {
-                        margin: Some(Coords {
-                            top: 10.0,
-                            bottom: 5.0,
-                            ..Default::default()
-                        }),
-                        ..Default::default()
-                    })
-                    .build()
-                    .finish(),
-            )
+        let control = Flex::column()
             .with_child(
                 Dismiss::new(
-                    settings_text_input(&view.word_boundary_editor, appearance, app)
-                        .with_style(UiComponentStyles {
-                            width: Some(240.0),
+                    settings_text_input(
+                        &view.word_boundary_editor,
+                        appearance,
+                        UiComponentStyles {
+                            width: Some(controls::control_width(240.)),
                             ..Default::default()
-                        })
-                        .build()
-                        .finish(),
+                        },
+                        app,
+                    )
+                    .build()
+                    .finish(),
                 )
                 .on_dismiss(|ctx, _app| {
                     ctx.dispatch_typed_action(FeaturesPageAction::SetWordCharAllowlist)
@@ -6132,6 +6171,23 @@ impl SmartSelectWidget {
                 })
                 .finish(),
             )
+            .finish();
+        let label = "Characters considered part of a word";
+        if crate::warp_lite::is_active() {
+            return value_row(label, control, appearance);
+        }
+        Flex::column()
+            .with_child(
+                ui_builder
+                    .label(crate::localization::text_owned(label))
+                    .with_style(UiComponentStyles {
+                        margin: Some(Coords::default().top(10.).bottom(5.)),
+                        ..Default::default()
+                    })
+                    .build()
+                    .finish(),
+            )
+            .with_child(control)
             .finish()
     }
 }
@@ -6174,7 +6230,7 @@ impl SettingsWidget for SmartSelectWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(selection.smart_select_enabled())
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -6235,7 +6291,7 @@ impl SettingsWidget for CopyOnSelectWidget {
             ToggleState::Enabled,
             appearance,
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(copy_on_select_enabled)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -6363,7 +6419,7 @@ impl SettingsWidget for LinuxSelectionClipboardWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(SelectionSettings::as_ref(app).linux_selection_clipboard_enabled())
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -6410,7 +6466,7 @@ impl SettingsWidget for GPUWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*gpu_settings.prefer_low_power_gpu)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -6485,7 +6541,7 @@ impl SettingsWidget for WindowSystemWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(!force_x11)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -6642,7 +6698,7 @@ impl SettingsWidget for AsyncFindWidget {
             .finish();
 
         let switch = ui_builder
-            .switch(self.switch_state.clone())
+            .settings_switch(self.switch_state.clone())
             .check(*TerminalSettings::as_ref(app).async_find_enabled)
             .build()
             .on_click(move |ctx, _, _| {

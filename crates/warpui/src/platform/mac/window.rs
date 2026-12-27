@@ -970,6 +970,10 @@ impl Window {
 }
 
 impl platform::Window for Window {
+    fn request_animation_frame(&self) {
+        self.0.schedule_animation_frame();
+    }
+
     fn minimize(&self) {
         self.0.window().miniaturize(None);
     }
@@ -1089,6 +1093,14 @@ impl WindowState {
             .handled;
         self.dispatching_input.set(previous);
         handled
+    }
+
+    fn schedule_animation_frame(&self) {
+        self.next_scene.borrow_mut().take();
+        if let Some(view) = self.window().contentView() {
+            // SAFETY: Both WarpWindow and WarpPanel use a WarpHostView.
+            let _: () = unsafe { msg_send![&*view, scheduleAnimationFrame] };
+        }
     }
 
     fn schedule_display(&self, interactive: bool) {
@@ -1491,6 +1503,10 @@ extern "C-unwind" fn warp_update_layer(this: &Object) {
         app::callback_dispatcher()
             .for_window(&Window(window.clone()))
             .frame_drawn();
+
+        if scene.animation_frame_requested {
+            window.schedule_animation_frame();
+        }
     }
 }
 

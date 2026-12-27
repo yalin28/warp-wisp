@@ -79,6 +79,7 @@ pub struct DispatchResult {
 
     /// All views to notify as a result of the event being handled
     pub notified: EntityIdSet,
+    pub(crate) animation_frame_requested: bool,
 
     /// Views that need to be notified after a delay
     pub notify_timers_to_set: HashMap<TaskId, ViewToNotify>,
@@ -228,6 +229,7 @@ pub struct EventContext<'a> {
     position_cache: &'a PositionCache,
     view_stack: Vec<EntityId>,
     notified: EntityIdSet,
+    animation_frame_requested: bool,
     /// A map of timer ids to (view_id, duration) pairs for delayed notification
     notify_timers_to_set: HashMap<TaskId, ViewToNotify>,
     notify_timers_to_clear: HashSet<TaskId>,
@@ -484,6 +486,7 @@ impl Presenter {
             text_layout_cache: &self.text_layout_cache,
             view_stack: Default::default(),
             notified: Default::default(),
+            animation_frame_requested: false,
             notify_timers_to_set: Default::default(),
             notify_timers_to_clear: Default::default(),
             cursor_update: Default::default(),
@@ -511,6 +514,7 @@ impl Presenter {
             handled,
             actions: event_ctx.actions,
             notified: event_ctx.notified,
+            animation_frame_requested: event_ctx.animation_frame_requested,
             notify_timers_to_set: event_ctx.notify_timers_to_set,
             notify_timers_to_clear: event_ctx.notify_timers_to_clear,
             cursor_update: event_ctx.cursor_update,
@@ -666,6 +670,11 @@ impl EventContext<'_> {
             view_id: *self.view_stack.last().unwrap(),
             kind: DispatchedActionKind::Typed(Box::new(action)),
         });
+    }
+
+    /// Repaint the existing elements without rebuilding their owning view.
+    pub(crate) fn request_animation_frame(&mut self) {
+        self.animation_frame_requested = true;
     }
 
     pub fn notify(&mut self) {

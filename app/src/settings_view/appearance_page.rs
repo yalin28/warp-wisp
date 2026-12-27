@@ -35,9 +35,9 @@ use warpui::{
 use super::directory_color_add_picker::{DirectoryColorAddPicker, DirectoryColorAddPickerEvent};
 use super::settings_page::{
     AdditionalInfo, CONTENT_FONT_SIZE, Category, HEADER_PADDING, LocalOnlyIconState, MatchData,
-    PageType, SettingsPageEvent, SettingsPageMeta, SettingsPageViewHandle, SettingsWidget,
-    ToggleState, build_reset_button, render_body_item, render_body_item_label,
-    render_dropdown_item,
+    PageTitle, PageType, SettingsPageEvent, SettingsPageMeta, SettingsPageViewHandle,
+    SettingsWidget, ToggleState, build_reset_button, render_body_item, render_body_item_label,
+    render_dropdown_item, render_group, value_row,
 };
 use super::{SettingsAction, SettingsSection, ToggleSettingActionPair, flags, settings_text_input};
 use crate::appearance::{Appearance, AppearanceEvent};
@@ -64,6 +64,7 @@ use crate::settings::{
     ShouldDimInactivePanes, ThemeSettings, UseSystemTheme, UseThinStrokes, active_theme_kind,
     respect_system_theme,
 };
+use crate::settings_view::controls::{self, SettingsSwitch as _, settings_dropdown};
 use crate::terminal::block_list_viewport::InputMode;
 use crate::terminal::blockgrid_element::BlockGridElement;
 use crate::terminal::general_settings::{GeneralSettings, Language};
@@ -831,9 +832,13 @@ impl AppearanceSettingsPageView {
     {
         let editor = ctx.add_typed_action_view(|ctx| {
             let options = SingleLineEditorOptions {
-                text: TextOptions {
-                    font_size_override: Some(ui_font_size),
-                    ..Default::default()
+                text: if crate::warp_lite::is_active() {
+                    controls::editor_text(Appearance::as_ref(ctx))
+                } else {
+                    TextOptions {
+                        font_size_override: Some(ui_font_size),
+                        ..Default::default()
+                    }
                 },
                 ..Default::default()
             };
@@ -1120,9 +1125,7 @@ impl AppearanceSettingsPageView {
         );
 
         let font_family_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = FilterableDropdown::new(ctx);
-            dropdown.set_top_bar_max_width(FONT_FAMILY_DROPDOWN_WIDTH);
-            dropdown.set_menu_width(FONT_FAMILY_DROPDOWN_WIDTH, ctx);
+            let mut dropdown = controls::filterable_dropdown(FONT_FAMILY_DROPDOWN_WIDTH, ctx);
 
             // Initialize dropdown with the default font in case system fonts failed to load.
             dropdown.add_items(vec![Self::default_font_item(ctx, false)], ctx);
@@ -1142,9 +1145,11 @@ impl AppearanceSettingsPageView {
         });
 
         let font_weight_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
-            dropdown.set_top_bar_max_width(FONT_WEIGHT_DROPDOWN_WIDTH);
-            dropdown.set_menu_width(FONT_WEIGHT_DROPDOWN_WIDTH, ctx);
+            let mut dropdown = settings_dropdown(ctx);
+            if !crate::warp_lite::is_active() {
+                dropdown.set_top_bar_max_width(FONT_WEIGHT_DROPDOWN_WIDTH);
+                dropdown.set_menu_width(FONT_WEIGHT_DROPDOWN_WIDTH, ctx);
+            }
 
             let selectable_weights = [Weight::Normal, Weight::Bold];
             let items = selectable_weights
@@ -1163,7 +1168,7 @@ impl AppearanceSettingsPageView {
         });
 
         let thin_strokes_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
 
             let values = vec![
                 ThinStrokes::Never,
@@ -1202,9 +1207,11 @@ impl AppearanceSettingsPageView {
         });
 
         let input_mode_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
-            dropdown.set_top_bar_max_width(INPUT_MODE_DROPDOWN_WIDTH);
-            dropdown.set_menu_width(INPUT_MODE_DROPDOWN_WIDTH, ctx);
+            let mut dropdown = settings_dropdown(ctx);
+            if !crate::warp_lite::is_active() {
+                dropdown.set_top_bar_max_width(INPUT_MODE_DROPDOWN_WIDTH);
+                dropdown.set_menu_width(INPUT_MODE_DROPDOWN_WIDTH, ctx);
+            }
 
             let values = vec![
                 InputMode::PinnedToBottom,
@@ -1242,9 +1249,11 @@ impl AppearanceSettingsPageView {
         });
 
         let app_icon_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
-            dropdown.set_top_bar_max_width(INPUT_MODE_DROPDOWN_WIDTH);
-            dropdown.set_menu_width(INPUT_MODE_DROPDOWN_WIDTH, ctx);
+            let mut dropdown = settings_dropdown(ctx);
+            if !crate::warp_lite::is_active() {
+                dropdown.set_top_bar_max_width(INPUT_MODE_DROPDOWN_WIDTH);
+                dropdown.set_menu_width(INPUT_MODE_DROPDOWN_WIDTH, ctx);
+            }
 
             let values: Vec<AppIcon> = all::<AppIcon>().collect();
             let current_value = *AppIconSettings::as_ref(ctx).app_icon;
@@ -1275,9 +1284,11 @@ impl AppearanceSettingsPageView {
         });
 
         let language_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
-            dropdown.set_top_bar_max_width(180.);
-            dropdown.set_menu_width(180., ctx);
+            let mut dropdown = settings_dropdown(ctx);
+            if !crate::warp_lite::is_active() {
+                dropdown.set_top_bar_max_width(180.);
+                dropdown.set_menu_width(180., ctx);
+            }
 
             let language = *GeneralSettings::as_ref(ctx).language;
             dropdown.add_items(
@@ -1297,7 +1308,7 @@ impl AppearanceSettingsPageView {
         });
 
         let enforce_min_contrast_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
 
             let values = vec![
                 EnforceMinimumContrast::Always,
@@ -1329,7 +1340,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
 
         let alt_screen_padding_editor = {
             let width_and_height_editor_options = SingleLineEditorOptions {
-                text: TextOptions::ui_font_size(appearance_handle.as_ref(ctx)),
+                text: controls::editor_text(appearance_handle.as_ref(ctx)),
                 ..Default::default()
             };
             ctx.add_typed_action_view(|ctx| {
@@ -1418,7 +1429,16 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
     }
 
     fn build_page(ctx: &mut ViewContext<Self>) -> PageType<Self> {
-        let mut categories = vec![Category::new("Language", vec![Box::new(LanguageWidget)])];
+        let lite = crate::warp_lite::is_active();
+        let mut general: Vec<Box<dyn SettingsWidget<View = Self>>> = vec![Box::new(LanguageWidget)];
+        let supports_icon = AppIconSettings::as_ref(ctx).is_supported_on_current_platform();
+        if lite && supports_icon {
+            general.push(Box::new(CustomAppIconWidget::default()));
+        }
+        let mut categories = vec![Category::new(
+            if lite { "General" } else { "Language" },
+            general,
+        )];
         if !crate::warp_lite::is_active() {
             categories.push(Category::new(
                 "Themes",
@@ -1429,7 +1449,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             ));
         }
 
-        if AppIconSettings::as_ref(ctx).is_supported_on_current_platform() {
+        if !lite && supports_icon {
             categories.push(Category::new(
                 "Icon",
                 vec![Box::new(CustomAppIconWidget::default())],
@@ -1628,7 +1648,10 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             vec![Box::new(AltScreenPaddingWidget::default())],
         ));
 
-        PageType::new_categorized(categories, None)
+        PageType::new_categorized(
+            categories,
+            crate::warp_lite::is_active().then(|| PageTitle::new("Style & layout")),
+        )
     }
 
     fn set_alt_screen_padding_editor_text(&mut self, ctx: &mut ViewContext<Self>) {
@@ -2663,7 +2686,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         ctx: &mut ViewContext<Self>,
     ) -> ViewHandle<Dropdown<AppearancePageAction>> {
         ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
 
             let values = [
                 WorkspaceDecorationVisibility::AlwaysShow,
@@ -2691,7 +2714,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         ctx: &mut ViewContext<Self>,
     ) -> ViewHandle<Dropdown<AppearancePageAction>> {
         ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
 
             let values = [
                 TabCloseButtonPosition::Right,
@@ -2718,7 +2741,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         ctx: &mut ViewContext<Self>,
     ) -> ViewHandle<Dropdown<AppearancePageAction>> {
         ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
 
             dropdown.set_items(
                 crate::window_settings::ZoomLevel::VALUES
@@ -2831,36 +2854,6 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         );
         ctx.notify();
     }
-}
-
-fn render_group(
-    children: impl IntoIterator<Item = Box<dyn Element>>,
-    appearance: &Appearance,
-) -> Box<dyn Element> {
-    let bar = Container::new(
-        ConstrainedBox::new(Empty::new().finish())
-            .with_width(4.)
-            .finish(),
-    )
-    .with_background(appearance.theme().outline())
-    .with_corner_radius(CornerRadius::with_all(Radius::Percentage(50.)))
-    .with_margin_right(8.)
-    .with_margin_left(8.)
-    .finish();
-
-    Container::new(
-        Flex::row()
-            .with_main_axis_size(MainAxisSize::Max)
-            .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-            .with_child(bar)
-            .with_child(
-                Shrinkable::new(1., Flex::column().with_children(children).finish()).finish(),
-            )
-            .finish(),
-    )
-    .with_margin_top(-4.)
-    .with_margin_bottom(HEADER_PADDING)
-    .finish()
 }
 
 #[derive(Default)]
@@ -3090,7 +3083,7 @@ impl SettingsWidget for ThemeSelectWidget {
                 appearance,
                 appearance
                     .ui_builder()
-                    .switch(self.sync_os_switch_state.clone())
+                    .settings_switch(self.sync_os_switch_state.clone())
                     .check(matches!(
                         respect_system_theme(ThemeSettings::as_ref(app)),
                         RespectSystemTheme::On { .. }
@@ -3184,7 +3177,7 @@ impl SettingsWidget for CustomAppIconWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.show_dock_icon_switch_state.clone())
+                .settings_switch(self.show_dock_icon_switch_state.clone())
                 .check(*AppIconSettings::as_ref(app).show_dock_icon)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -3234,7 +3227,13 @@ impl SettingsWidget for CustomAppIconWidget {
             }
         }
 
-        let column = Flex::column().with_child(dropdown);
+        let column = Flex::column()
+            .with_spacing(if crate::warp_lite::is_active() {
+                16.
+            } else {
+                0.
+            })
+            .with_child(dropdown);
         let column = if show_dock_icon_is_supported {
             column.with_child(show_dock_icon_toggle)
         } else {
@@ -3280,7 +3279,7 @@ impl SettingsWidget for CustomWindowSizeWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*window_settings.open_windows_at_custom_size.value())
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -3290,6 +3289,9 @@ impl SettingsWidget for CustomWindowSizeWidget {
             None,
         ));
         if *window_settings.open_windows_at_custom_size.value() {
+            if crate::warp_lite::is_active() {
+                column = column.with_spacing(12.);
+            }
             column.add_child(
                 Container::new(render_body_item::<AppearancePageAction>(
                     "Columns".into(),
@@ -3299,9 +3301,11 @@ impl SettingsWidget for CustomWindowSizeWidget {
                     ToggleState::Enabled,
                     appearance,
                     Dismiss::new(
-                        settings_text_input(&view.new_window_columns_editor, appearance, app)
-                            .with_style(UiComponentStyles {
-                                width: Some(60.),
+                        settings_text_input(
+                            &view.new_window_columns_editor,
+                            appearance,
+                            UiComponentStyles {
+                                width: Some(controls::control_width(60.)),
                                 padding: Some(Coords {
                                     top: 4.,
                                     bottom: 4.,
@@ -3311,9 +3315,11 @@ impl SettingsWidget for CustomWindowSizeWidget {
                                 background: Some(appearance.theme().surface_2().into()),
                                 border_color: column_border_color,
                                 ..Default::default()
-                            })
-                            .build()
-                            .finish(),
+                            },
+                            app,
+                        )
+                        .build()
+                        .finish(),
                     )
                     .on_dismiss(|ctx, _app| {
                         ctx.dispatch_typed_action(AppearancePageAction::SetNewWindowsCustomColumns)
@@ -3333,9 +3339,11 @@ impl SettingsWidget for CustomWindowSizeWidget {
                     ToggleState::Enabled,
                     appearance,
                     Dismiss::new(
-                        settings_text_input(&view.new_window_rows_editor, appearance, app)
-                            .with_style(UiComponentStyles {
-                                width: Some(60.),
+                        settings_text_input(
+                            &view.new_window_rows_editor,
+                            appearance,
+                            UiComponentStyles {
+                                width: Some(controls::control_width(60.)),
                                 padding: Some(Coords {
                                     top: 4.,
                                     bottom: 4.,
@@ -3345,9 +3353,11 @@ impl SettingsWidget for CustomWindowSizeWidget {
                                 background: Some(appearance.theme().surface_2().into()),
                                 border_color: row_border_color,
                                 ..Default::default()
-                            })
-                            .build()
-                            .finish(),
+                            },
+                            app,
+                        )
+                        .build()
+                        .finish(),
                     )
                     .on_dismiss(|ctx, _app| {
                         ctx.dispatch_typed_action(AppearancePageAction::SetNewWindowsCustomRows)
@@ -3430,13 +3440,11 @@ impl SettingsWidget for WindowOpacityWidget {
             ),
             ToggleState::Enabled,
             appearance,
-            appearance
-                .ui_builder()
-                .slider(self.slider_state.clone())
+            controls::settings_slider(appearance, self.slider_state.clone())
                 .with_range(BackgroundOpacity::MIN as f32..BackgroundOpacity::MAX as f32)
                 .with_default_value(opacity_value as f32)
                 .with_style(UiComponentStyles {
-                    width: Some(OPACITY_SLIDER_WIDTH),
+                    width: Some(controls::control_width(OPACITY_SLIDER_WIDTH)),
                     // Margin is 3. to add up with 7. padding on slider for a total of 10.
                     margin: Some(Coords::default().top(3.).bottom(3.)),
                     ..Default::default()
@@ -3537,13 +3545,11 @@ impl SettingsWidget for WindowBlurWidget {
                 ),
                 ToggleState::Enabled,
                 appearance,
-                appearance
-                    .ui_builder()
-                    .slider(self.slider_state.clone())
+                controls::settings_slider(appearance, self.slider_state.clone())
                     .with_range(BackgroundBlurRadius::MIN as f32..BackgroundBlurRadius::MAX as f32)
                     .with_default_value(blur_value as f32)
                     .with_style(UiComponentStyles {
-                        width: Some(OPACITY_SLIDER_WIDTH),
+                        width: Some(controls::control_width(OPACITY_SLIDER_WIDTH)),
                         // Margin is 3. to add up with 7. padding on slider
                         // for a total of 10.
                         margin: Some(Coords::default().top(3.).bottom(3.)),
@@ -3596,7 +3602,7 @@ impl SettingsWidget for WindowBlurTextureWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(use_blur_texture)
                 .build()
                 .on_click(|evt_ctx, _app, _v2f| {
@@ -3666,7 +3672,7 @@ impl SettingsWidget for ToolsPanelStateScopeWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(is_enabled)
                 .build()
                 .on_click(|evt_ctx, _app, _v2f| {
@@ -3708,7 +3714,7 @@ impl SettingsWidget for ToolsPanelProjectExplorerWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*CodeSettings::as_ref(app).show_project_explorer)
                 .build()
                 .on_click(|evt_ctx, _app, _v2f| {
@@ -3755,7 +3761,7 @@ impl SettingsWidget for ToolsPanelConversationHistoryWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*AISettings::as_ref(app).show_conversation_history)
                 .build()
                 .on_click(|evt_ctx, _app, _v2f| {
@@ -3795,7 +3801,7 @@ impl SettingsWidget for ToolsPanelGlobalSearchWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*CodeSettings::as_ref(app).show_global_search)
                 .build()
                 .on_click(|evt_ctx, _app, _v2f| {
@@ -3841,7 +3847,7 @@ impl SettingsWidget for ToolsPanelWarpDriveWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*WarpDriveSettings::as_ref(app).enable_warp_drive)
                 .build()
                 .on_click(|evt_ctx, _app, _v2f| {
@@ -4072,7 +4078,7 @@ impl SettingsWidget for DimInactivePanesWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*PaneSettings::as_ref(app).should_dim_inactive_panes)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4115,7 +4121,7 @@ impl SettingsWidget for FocusFollowsMouseWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*PaneSettings::as_ref(app).focus_panes_on_hover)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4163,7 +4169,7 @@ impl SettingsWidget for CompactModeWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(is_compact_mode)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4210,7 +4216,7 @@ impl SettingsWidget for JumpToBottomOfBlockWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*enabled)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4257,7 +4263,7 @@ impl SettingsWidget for ShowBlockDividersWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*enabled)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4342,9 +4348,78 @@ impl SettingsWidget for AIFontWidget {
 struct TerminalFontWidget {
     line_height_button_state: MouseStateHandle,
     fonts_checkbox_state: MouseStateHandle,
+    fonts_switch_state: SwitchStateHandle,
 }
 
 impl TerminalFontWidget {
+    fn render_lite(
+        &self,
+        view: &AppearanceSettingsPageView,
+        appearance: &Appearance,
+        app: &AppContext,
+    ) -> Box<dyn Element> {
+        let row = |label: &str, control| value_row(label, control, appearance);
+        let input = |editor| {
+            settings_text_input(
+                editor,
+                appearance,
+                UiComponentStyles::default().set_width(controls::CONTROL_WIDTH),
+                app,
+            )
+            .build()
+            .finish()
+        };
+        let size = Dismiss::new(
+            SavePosition::new(input(&view.font_size_editor), "settings_font_size")
+                .for_single_frame()
+                .finish(),
+        )
+        .on_dismiss(|ctx, _| ctx.dispatch_typed_action(AppearancePageAction::SetFontSize))
+        .finish();
+        let line_height = Dismiss::new(input(&view.line_height_editor))
+            .on_dismiss(|ctx, _| ctx.dispatch_typed_action(AppearancePageAction::SetLineHeight))
+            .finish();
+        let reset = build_reset_button(
+            appearance,
+            self.line_height_button_state.clone(),
+            appearance.line_height_ratio() != DEFAULT_UI_LINE_HEIGHT_RATIO,
+        )
+        .build()
+        .on_click(|ctx, _, _| {
+            ctx.dispatch_typed_action(AppearancePageAction::LineHeightEditorResetRatio)
+        })
+        .finish();
+        let all_fonts = appearance
+            .ui_builder()
+            .settings_switch(self.fonts_switch_state.clone())
+            .check(view.view_font_type == FontType::Any)
+            .build()
+            .on_click(|ctx, _, _| {
+                ctx.dispatch_typed_action(AppearancePageAction::ToggleAllAvailableFonts)
+            })
+            .finish();
+        Flex::column()
+            .with_spacing(14.)
+            .with_child(row(
+                "Terminal font",
+                ChildView::new(&view.font_family_dropdown).finish(),
+            ))
+            .with_child(row("View all available system fonts", all_fonts))
+            .with_child(row(
+                "Font weight",
+                ChildView::new(&view.font_weight_dropdown).finish(),
+            ))
+            .with_child(row("Font size (px)", size))
+            .with_child(row(
+                "Line height",
+                Flex::column()
+                    .with_child(line_height)
+                    .with_child(reset)
+                    .finish(),
+            ))
+            .finish()
+    }
+
     fn render_line_height_editor(
         &self,
         view: &AppearanceSettingsPageView,
@@ -4371,8 +4446,10 @@ impl TerminalFontWidget {
         line_height.add_child(
             Container::new(
                 Dismiss::new(
-                    settings_text_input(&view.line_height_editor, appearance, app)
-                        .with_style(UiComponentStyles {
+                    settings_text_input(
+                        &view.line_height_editor,
+                        appearance,
+                        UiComponentStyles {
                             width: Some(LINE_HEIGHT_INPUT_BOX_WIDTH),
                             padding: Some(Coords {
                                 top: 7.,
@@ -4387,9 +4464,11 @@ impl TerminalFontWidget {
                             }),
                             background: Some(appearance.theme().surface_2().into()),
                             ..Default::default()
-                        })
-                        .build()
-                        .finish(),
+                        },
+                        app,
+                    )
+                    .build()
+                    .finish(),
                 )
                 .on_dismiss(|ctx, _app| {
                     ctx.dispatch_typed_action(AppearancePageAction::SetLineHeight)
@@ -4447,6 +4526,9 @@ impl SettingsWidget for TerminalFontWidget {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
+        if crate::warp_lite::is_active() {
+            return self.render_lite(view, appearance, app);
+        }
         let mut terminal_font_row = Flex::row();
 
         // Terminal Font
@@ -4551,8 +4633,10 @@ impl SettingsWidget for TerminalFontWidget {
                 .build()
                 .finish(),
         );
-        let font_size_input = settings_text_input(&view.font_size_editor, appearance, app)
-            .with_style(UiComponentStyles {
+        let font_size_input = settings_text_input(
+            &view.font_size_editor,
+            appearance,
+            UiComponentStyles {
                 width: Some(FONT_SIZE_INPUT_BOX_WIDTH),
                 padding: Some(Coords {
                     top: 7.,
@@ -4567,9 +4651,11 @@ impl SettingsWidget for TerminalFontWidget {
                 }),
                 background: Some(appearance.theme().surface_2().into()),
                 ..Default::default()
-            })
-            .build()
-            .finish();
+            },
+            app,
+        )
+        .build()
+        .finish();
         font_size.add_child(
             Container::new(
                 Dismiss::new(
@@ -4659,8 +4745,10 @@ impl SettingsWidget for NotebookFontSizeWidget {
                 .with_child(
                     Container::new(
                         Dismiss::new(
-                            settings_text_input(&view.notebook_font_size_editor, appearance, app)
-                                .with_style(UiComponentStyles {
+                            settings_text_input(
+                                &view.notebook_font_size_editor,
+                                appearance,
+                                UiComponentStyles {
                                     width: Some(NOTEBOOK_FONT_SIZE_INPUT_BOX_WIDTH),
                                     padding: Some(Coords {
                                         top: 7.,
@@ -4670,9 +4758,11 @@ impl SettingsWidget for NotebookFontSizeWidget {
                                     }),
                                     background: Some(appearance.theme().surface_2().into()),
                                     ..Default::default()
-                                })
-                                .build()
-                                .finish(),
+                                },
+                                app,
+                            )
+                            .build()
+                            .finish(),
                         )
                         .on_dismiss(|ctx, _app| {
                             ctx.dispatch_typed_action(AppearancePageAction::SetNotebookFontSize)
@@ -4794,7 +4884,7 @@ impl SettingsWidget for LigaturesWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*ligature_rendering_enabled)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -4927,7 +5017,7 @@ impl SettingsWidget for BlinkingCursorWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(cursor_blink.value() == &CursorBlink::Enabled)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5005,7 +5095,7 @@ impl SettingsWidget for TabIndicatorWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*tab_settings.show_indicators)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5050,7 +5140,7 @@ impl SettingsWidget for PreserveActiveTabColorWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*tab_settings.preserve_active_tab_color)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5095,7 +5185,7 @@ impl SettingsWidget for VerticalTabsWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*tab_settings.use_vertical_tabs)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5140,7 +5230,7 @@ impl SettingsWidget for ShowVerticalTabPanelInRestoredWindowsWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*tab_settings.show_vertical_tab_panel_in_restored_windows)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5190,7 +5280,7 @@ impl SettingsWidget for HideTitleBarSearchBarInVerticalTabsWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*tab_settings.hide_title_bar_search_bar_in_vertical_tabs)
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -5240,7 +5330,7 @@ impl SettingsWidget for UseLatestUserPromptAsConversationTitleInTabNamesWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(
                     *tab_settings
                         .use_latest_user_prompt_as_conversation_title_in_tab_names,
@@ -5378,7 +5468,22 @@ impl SettingsWidget for DirectoryTabColorsWidget {
         let theme = appearance.theme();
 
         let mut content = Flex::column().with_spacing(8.);
-        let header_text = Flex::column()
+        let picker = ChildView::new(&self.add_picker).finish();
+        if crate::warp_lite::is_active() {
+            content.add_child(render_body_item::<AppearancePageAction>(
+                "Directory tab colors".into(),
+                None,
+                LocalOnlyIconState::Hidden,
+                ToggleState::Enabled,
+                appearance,
+                picker,
+                Some(
+                    "Automatically color tabs based on the directory or repo you're working in."
+                        .into(),
+                ),
+            ));
+        } else {
+            let header_text = Flex::column()
             .with_spacing(4.)
             .with_child(
                 Text::new(
@@ -5402,15 +5507,16 @@ impl SettingsWidget for DirectoryTabColorsWidget {
                 .finish(),
             )
             .finish();
-        content.add_child(
-            Flex::row()
-                .with_main_axis_size(MainAxisSize::Max)
-                .with_cross_axis_alignment(CrossAxisAlignment::Start)
-                .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
-                .with_child(Shrinkable::new(1., header_text).finish())
-                .with_child(ChildView::new(&self.add_picker).finish())
-                .finish(),
-        );
+            content.add_child(
+                Flex::row()
+                    .with_main_axis_size(MainAxisSize::Max)
+                    .with_cross_axis_alignment(CrossAxisAlignment::Start)
+                    .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                    .with_child(Shrinkable::new(1., header_text).finish())
+                    .with_child(picker)
+                    .finish(),
+            );
+        }
 
         let home_dir =
             dirs::home_dir().and_then(|home_dir| home_dir.to_str().map(|s| s.to_owned()));
@@ -5511,7 +5617,11 @@ impl SettingsWidget for DirectoryTabColorsWidget {
         }
 
         Container::new(content.finish())
-            .with_padding_bottom(HEADER_PADDING)
+            .with_padding_bottom(if crate::warp_lite::is_active() {
+                0.
+            } else {
+                HEADER_PADDING
+            })
             .finish()
     }
 }
@@ -5590,7 +5700,7 @@ impl SettingsWidget for AltScreenPaddingWidget {
             appearance,
             appearance
                 .ui_builder()
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(matches!(
                     terminal_settings.alt_screen_padding.value(),
                     AltScreenPaddingMode::Custom { .. }
@@ -5617,39 +5727,46 @@ impl SettingsWidget for AltScreenPaddingWidget {
             };
 
             let editor_style = UiComponentStyles {
-                width: Some(40.),
+                width: Some(controls::control_width(40.)),
                 padding: Some(Coords::uniform(5.)),
                 background: Some(theme.surface_2().into()),
                 border_color,
                 ..Default::default()
             };
 
-            let editor_row = Flex::row()
-                .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
-                .with_main_axis_size(MainAxisSize::Max)
-                .with_child(
-                    Container::new(
-                        Align::new(
-                            Text::new(
-                                localization::text_owned("Uniform padding (px)"),
-                                appearance.ui_font_family(),
-                                appearance.ui_font_size(),
+            let input = settings_text_input(
+                &view.alt_screen_padding_editor,
+                appearance,
+                editor_style,
+                app,
+            )
+            .build()
+            .finish();
+            let editor_row = if crate::warp_lite::is_active() {
+                value_row("Uniform padding (px)", input, appearance)
+            } else {
+                Flex::row()
+                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                    .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                    .with_main_axis_size(MainAxisSize::Max)
+                    .with_child(
+                        Container::new(
+                            Align::new(
+                                Text::new(
+                                    localization::text_owned("Uniform padding (px)"),
+                                    appearance.ui_font_family(),
+                                    appearance.ui_font_size(),
+                                )
+                                .with_color(theme.active_ui_text_color().into())
+                                .finish(),
                             )
-                            .with_color(theme.active_ui_text_color().into())
                             .finish(),
                         )
                         .finish(),
                     )
-                    .finish(),
-                )
-                .with_child(
-                    settings_text_input(&view.alt_screen_padding_editor, appearance, app)
-                        .with_style(editor_style)
-                        .build()
-                        .finish(),
-                )
-                .finish();
+                    .with_child(input)
+                    .finish()
+            };
 
             column.add_child(render_group([editor_row], appearance));
         }

@@ -2,7 +2,7 @@ use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::Vector2F;
 
 use super::util::{scroll_clipped_scrollable_handle_with_delta, scroll_delta_for_axis};
-use super::{NewScrollableElement, ScrollableAxis};
+use super::{NewScrollableElement, ScrollInput, ScrollableAxis};
 use crate::elements::new_scrollable::util::child_constraint_for_axis;
 use crate::elements::{
     Axis, ClippedScrollStateHandle, F32Ext, ScrollData, ScrollStateHandle, ScrollTarget,
@@ -290,6 +290,7 @@ impl SingleAxisConfig {
         viewport_size: Vector2F,
         delta: Pixels,
         axis: Axis,
+        input: ScrollInput,
         ctx: &mut EventContext,
     ) {
         // Early return if scroll delta is below sensitivity threshold.
@@ -306,6 +307,7 @@ impl SingleAxisConfig {
                     child_size.along(axis).into_pixels(),
                     viewport_size.along(axis).into_pixels(),
                     delta,
+                    input,
                     ctx,
                 )
             }
@@ -359,7 +361,7 @@ fn paint_clipped_internal(
     ctx: &mut PaintContext,
     app: &AppContext,
 ) {
-    let offset = scroll_state.scroll_start().as_f32().along(axis);
+    let offset = scroll_state.paint_scroll_start(ctx).along(axis);
     let child_origin = origin - offset;
 
     // It's possible that children elements of this ClippedScrollable are not a part

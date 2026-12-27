@@ -102,9 +102,13 @@ pub fn render_open_settings_file_button(
     } else {
         "Open settings file"
     });
-    let button = outlined_file_button(appearance, mouse_state, label)
-        .on_click(|ctx, _, _| ctx.dispatch_typed_action(WorkspaceAction::OpenSettingsFile))
-        .finish();
+    let button = if crate::warp_lite::is_active() {
+        super::controls::action_button(appearance, mouse_state, Icon::Code2, label)
+    } else {
+        outlined_file_button(appearance, mouse_state, label)
+    }
+    .on_click(|ctx, _, _| ctx.dispatch_typed_action(WorkspaceAction::OpenSettingsFile))
+    .finish();
     SavePosition::new(button, "open_settings_file")
         .for_single_frame()
         .finish()

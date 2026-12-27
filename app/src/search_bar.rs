@@ -161,6 +161,11 @@ impl SearchBar {
         }
     }
 
+    pub fn with_style(mut self, styles: UiComponentStyles) -> Self {
+        self.custom_styles = styles;
+        self
+    }
+
     pub fn focus_search_bar(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.focus(&self.editor);
         ctx.notify();

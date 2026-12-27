@@ -1,5 +1,7 @@
 use std::sync::Arc;
+use std::time::Duration;
 
+use instant::Instant;
 use parking_lot::Mutex;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::Vector2F;
@@ -9,7 +11,7 @@ use super::{
     Axis, F32Ext, Fill, Point, ScrollData, ScrollStateHandle, Scrollable, ScrollableElement,
     ScrollbarWidth, Selection, Vector2FExt,
 };
-use crate::event::DispatchedEvent;
+use crate::event::{DispatchedEvent, ScrollPhase};
 use crate::scene::ClipBounds;
 use crate::units::{IntoPixels, Pixels};
 use crate::{
@@ -38,8 +40,34 @@ pub struct ScrollTarget {
 #[derive(Clone, Default)]
 pub struct ClippedScrollData {
     scroll_start_px: Pixels,
+    motion: Option<ScrollMotion>,
+    suppress_momentum: bool,
     pub(super) scroll_to_position: Option<ScrollTarget>,
     selection_scroll_anchor: Option<ClippedSelectionScrollAnchor>,
+}
+
+/// The destination stays in bounds so jumps, selection and thumb geometry never use overscroll.
+#[derive(Clone, Copy)]
+struct ScrollMotion {
+    // No clock runs while the fingers are holding the document beyond its edge.
+    started: Option<Instant>,
+    remaining: f32,
+    stretch: f32,
+    impulse: f32,
+}
+
+impl ScrollMotion {
+    fn sample(self, now: Instant) -> (f32, f32) {
+        let Some(started) = self.started else {
+            return (0., self.stretch);
+        };
+        let elapsed = now.saturating_duration_since(started).as_secs_f32();
+        let remaining = self.remaining * (1. - elapsed / 0.14).max(0.).powi(3);
+        // Critically damped spring, with an initial velocity only when inertia hits an edge.
+        let t = elapsed * 19.;
+        let stretch = (self.stretch * (1. + t) + self.impulse * t) * (-t).exp();
+        (remaining, stretch)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -70,11 +98,105 @@ impl ClippedScrollStateHandle {
     }
 
     pub fn scroll_to(&self, start: Pixels) {
-        self.clipped_scroll_data.lock().scroll_start_px = start.max(Pixels::zero());
+        let mut data = self.clipped_scroll_data.lock();
+        data.motion = None;
+        data.suppress_momentum = false;
+        data.scroll_start_px = start.max(Pixels::zero());
     }
 
     pub fn scroll_start(&self) -> Pixels {
         self.clipped_scroll_data.lock().scroll_start_px
+    }
+
+    pub(super) fn scrollbar_start(&self) -> Pixels {
+        let data = self.clipped_scroll_data.lock();
+        match data.motion {
+            Some(motion) => {
+                let (remaining, _) = motion.sample(Instant::now());
+                data.scroll_start_px + remaining.into_pixels()
+            }
+            None => data.scroll_start_px,
+        }
+    }
+
+    pub(super) fn release_pull(&self, now: Instant) -> bool {
+        let mut data = self.clipped_scroll_data.lock();
+        if let Some(motion) = &mut data.motion
+            && motion.started.is_none()
+        {
+            motion.started = Some(now);
+            data.suppress_momentum = true;
+            return true;
+        }
+        false
+    }
+
+    pub(super) fn scroll_with_motion(
+        &self,
+        delta: Pixels,
+        max_scroll: Pixels,
+        viewport: Pixels,
+        phase: Option<ScrollPhase>,
+        now: Instant,
+    ) -> bool {
+        let mut data = self.clipped_scroll_data.lock();
+        let momentum = phase == Some(ScrollPhase::Momentum);
+        if momentum && data.suppress_momentum {
+            return false;
+        }
+        let (remaining, stretch) = data.motion.map(|m| m.sample(now)).unwrap_or_default();
+        let start = data.scroll_start_px.as_f32();
+        const ELASTICITY: f32 = 0.55;
+        let limit = (viewport.as_f32() * 0.2).clamp(1., 96.);
+        // Invert the rubber-band curve before applying the next delta. This makes a pull
+        // reversible and independent of how many events AppKit coalesced.
+        let pull = stretch * limit / (ELASTICITY * (limit - stretch.abs()).max(0.01));
+        let desired = start + pull - delta.as_f32();
+        let target = desired.clamp(0., max_scroll.as_f32());
+        let excess = desired - target;
+        let stretch = limit * ELASTICITY * excess / (limit + ELASTICITY * excess.abs());
+        // Precise deltas already include platform momentum. Only ease discrete wheel steps.
+        let remaining = if phase.is_some() {
+            0.
+        } else {
+            start + remaining - target
+        };
+        let impulse = if momentum {
+            stretch * 3. * (1. - stretch.abs() / limit)
+        } else {
+            0.
+        };
+        data.suppress_momentum = momentum && excess != 0.;
+        data.scroll_start_px = target.into_pixels();
+        data.motion = (remaining != 0. || stretch != 0.).then_some(ScrollMotion {
+            started: (phase != Some(ScrollPhase::Tracking)).then_some(now),
+            remaining,
+            stretch,
+            impulse,
+        });
+        true
+    }
+
+    pub(super) fn paint_scroll_start(&self, ctx: &mut PaintContext) -> f32 {
+        let mut data = self.clipped_scroll_data.lock();
+        let start = data.scroll_start_px.as_f32();
+        let Some(motion) = data.motion else {
+            return start;
+        };
+        let (remaining, stretch) = motion.sample(Instant::now());
+        if motion.started.is_none() {
+            return start + stretch;
+        }
+        if remaining.abs() + stretch.abs() < 0.1 {
+            data.motion = None;
+            return start;
+        }
+        if cfg!(target_os = "macos") {
+            ctx.scene.animation_frame_requested = true;
+        } else {
+            ctx.repaint_after(Duration::from_millis(8));
+        }
+        start + remaining + stretch
     }
 
     pub fn scroll_by(&self, delta: Pixels) {
@@ -148,7 +270,10 @@ impl ClippedScrollStateHandle {
     /// This is a no-op if the position is already in view or is not within
     /// the bounds of the `ClippedScrollable`.
     pub fn scroll_to_position(&self, target: ScrollTarget) {
-        self.clipped_scroll_data.lock().scroll_to_position = Some(target);
+        let mut data = self.clipped_scroll_data.lock();
+        data.motion = None;
+        data.suppress_momentum = false;
+        data.scroll_to_position = Some(target);
     }
 
     pub fn hovered(&self) -> bool {

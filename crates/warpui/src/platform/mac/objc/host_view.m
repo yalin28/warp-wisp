@@ -53,6 +53,8 @@ void warp_marked_text_cleared(WarpHostView *);
     // Whether to have resize event callback called asynchronously.
     BOOL asyncCallback;
     BOOL interactiveDisplay;
+    BOOL animationFramePending;
+    CADisplayLink *animationDisplayLink API_AVAILABLE(macos(14.0));
     CFTimeInterval queuedDisplayTime;
     CFTimeInterval nextInteractiveTime;
     CFTimeInterval nextDisplayTime;
@@ -152,7 +154,49 @@ void warp_marked_text_cleared(WarpHostView *);
     return interactiveDisplay ? nextInteractiveTime : nextDisplayTime;
 }
 
+- (void)scheduleAnimationFrame {
+    if (@available(macOS 14.0, *)) {
+        if (!self.inLiveResize && (self.window.occlusionState & NSWindowOcclusionStateVisible)) {
+            queuedDisplayTime = 0;
+            animationFramePending = YES;
+            if (!animationDisplayLink) {
+                animationDisplayLink = [self displayLinkWithTarget:self selector:@selector(drawAnimationFrame:)];
+                [animationDisplayLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+            }
+            return;
+        }
+    }
+    [self scheduleDisplayForInteraction:YES];
+}
+
+- (void)drawAnimationFrame:(CADisplayLink *)link API_AVAILABLE(macos(14.0)) {
+    // Allow one idle refresh between input events before releasing the run loop's link.
+    if (!animationFramePending) {
+        animationDisplayLink = nil;
+        [link invalidate];
+        return;
+    }
+    animationFramePending = NO;
+    interactiveDisplay = YES;
+    nextInteractiveTime = 0;
+    [self.layer setNeedsDisplay];
+    [self.layer displayIfNeeded];
+}
+
+- (void)viewWillMoveToWindow:(NSWindow *)window {
+    if (@available(macOS 14.0, *)) {
+        if (!window) {
+            [animationDisplayLink invalidate];
+            animationDisplayLink = nil;
+            animationFramePending = NO;
+        }
+    }
+    [super viewWillMoveToWindow:window];
+}
+
 - (void)scheduleDisplayForInteraction:(BOOL)interactive {
+    if (animationFramePending && !self.inLiveResize &&
+        (self.window.occlusionState & NSWindowOcclusionStateVisible)) return;
     interactiveDisplay |= interactive;
     CFTimeInterval now = CACurrentMediaTime();
     CFTimeInterval deadline = MAX(now, [self displayDeadline]);

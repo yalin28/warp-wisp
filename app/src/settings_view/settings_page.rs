@@ -24,19 +24,19 @@ use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::units::Pixels;
 use warpui::{Action, AppContext, SingletonEntity, ViewContext, ViewHandle};
 
-use super::SettingsSection;
 use super::about_page::AboutPageView;
 use super::appearance_page::AppearanceSettingsPageView;
 use super::features_page::FeaturesPageView;
 use super::keybindings::KeybindingsView;
 use super::privacy_page::PrivacyPageView;
+use super::{SettingsSection, controls};
 use crate::appearance::Appearance;
-use crate::localization;
 use crate::settings::CloudPreferencesSettings;
 use crate::themes::theme::Fill;
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
 use crate::view_components::{Dropdown, DropdownItemAction, SubmittableTextInput};
+use crate::{localization, warp_lite};
 
 pub const TOGGLE_BUTTON_RIGHT_PADDING: f32 = 5.;
 pub const HEADER_PADDING: f32 = 15.;
@@ -54,10 +54,10 @@ const INFO_TOOLTIP_MAX_WIDTH: f32 = 320.;
 
 /// Left margin for top-level sidebar nav items (pages and umbrella labels).
 pub(super) const NAV_ITEM_LEFT_MARGIN: f32 = 12.;
-pub(super) const LITE_NAV_HEIGHT: f32 = 32.;
-pub(super) const LITE_NAV_PADDING: f32 = 12.;
-pub(super) const LITE_NAV_ICON_SIZE: f32 = 18.;
-pub(super) const LITE_NAV_GAP: f32 = 10.;
+pub(super) const LITE_NAV_HEIGHT: f32 = 36.;
+pub(super) const LITE_NAV_PADDING: f32 = 11.;
+pub(super) const LITE_NAV_ICON_SIZE: f32 = 22.;
+pub(super) const LITE_NAV_GAP: f32 = 7.;
 
 pub struct SettingsPage {
     pub section: SettingsSection,
@@ -130,11 +130,20 @@ impl SettingsPage {
         selected: bool,
     ) -> Hoverable {
         let theme = appearance.theme();
-        let (icon, title) = match self.section {
-            SettingsSection::Appearance => (Icon::PaintBrush, "Style & layout"),
-            SettingsSection::Features => (Icon::Sliders, "Terminal features"),
-            SettingsSection::Keybindings => (Icon::Command, "Keyboard shortcuts"),
-            SettingsSection::Privacy | SettingsSection::About => (Icon::Gear, "About & privacy"),
+        // Account for the different view box insets and stroke weights in a fixed icon column.
+        let (icon, size, title) = match self.section {
+            SettingsSection::Appearance => ("bundled/svg/settings-sun.svg", 22., "Style & layout"),
+            SettingsSection::Features => (
+                "bundled/svg/settings-personalization.svg",
+                21.,
+                "Terminal features",
+            ),
+            SettingsSection::Keybindings => (Icon::Command.into(), 18., "Keyboard shortcuts"),
+            SettingsSection::Privacy | SettingsSection::About => (
+                "bundled/svg/settings-terminal-shield.svg",
+                21.,
+                "About & privacy",
+            ),
         };
         let mut label = localization::text_owned(title);
         label.push_str(&match_data.to_string());
@@ -142,20 +151,18 @@ impl SettingsPage {
             let tint = if selected || state.is_hovered() {
                 theme.active_ui_text_color()
             } else {
-                theme.nonactive_ui_text_color()
+                theme.foreground().with_opacity(75)
             };
-            let glyph = ConstrainedBox::new(icon.to_warpui_icon(tint).finish())
-                .with_width(LITE_NAV_ICON_SIZE)
-                .with_height(LITE_NAV_ICON_SIZE)
+            let glyph =
+                ConstrainedBox::new(warpui::elements::Icon::new(icon, tint.into_solid()).finish())
+                    .with_width(size)
+                    .with_height(size)
+                    .finish();
+            let glyph = Container::new(glyph)
+                .with_horizontal_padding((LITE_NAV_ICON_SIZE - size) / 2.)
                 .finish();
-            let weight = if selected {
-                Weight::Semibold
-            } else {
-                Weight::Normal
-            };
-            let title = Text::new_inline(label, appearance.ui_font_family(), 13.)
-                .with_style(Properties::default().weight(weight))
-                .with_color(theme.font_color(theme.background()).into())
+            let title = Text::new_inline(label, appearance.ui_font_family(), controls::LABEL_SIZE)
+                .with_color(theme.active_ui_text_color().into())
                 .with_clip(ClipConfig::ellipsis())
                 .finish();
             let row = Flex::row()
@@ -166,13 +173,13 @@ impl SettingsPage {
                 .with_child(Expanded::new(1., title).finish());
             let mut item = Container::new(row.finish())
                 .with_horizontal_padding(LITE_NAV_PADDING)
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)));
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(10.)));
             if state.is_clicked() {
-                item = item.with_background(internal_colors::fg_overlay_2(theme));
+                item = item.with_background(theme.foreground().with_opacity(11));
             } else if selected {
-                item = item.with_background(internal_colors::fg_overlay_1(theme));
+                item = item.with_background(theme.foreground().with_opacity(8));
             } else if state.is_hovered() {
-                item = item.with_background(theme.foreground().with_opacity(3));
+                item = item.with_background(theme.foreground().with_opacity(5));
             }
             ConstrainedBox::new(item.finish())
                 .with_height(LITE_NAV_HEIGHT)
@@ -187,7 +194,7 @@ impl SettingsPage {
         match_data: MatchData,
         clicked: bool,
     ) -> Hoverable {
-        if crate::warp_lite::is_active() {
+        if warp_lite::is_active() {
             return self.render_lite_button(appearance, match_data, clicked);
         }
         let mut label = localization::text_owned(&self.section.to_string());
@@ -227,7 +234,11 @@ pub fn render_sub_header(
             Shrinkable::new(
                 1.,
                 build_sub_header(appearance, text_name, None)
-                    .with_padding_bottom(HEADER_PADDING)
+                    .with_padding_bottom(if warp_lite::is_active() {
+                        6.
+                    } else {
+                        HEADER_PADDING
+                    })
                     .finish(),
             )
             .finish(),
@@ -265,7 +276,11 @@ pub fn build_sub_header(
                 appearance.ui_font_family(),
                 SUBHEADER_FONT_SIZE,
             )
-            .with_style(Properties::default().weight(Weight::Bold))
+            .with_style(Properties::default().weight(if warp_lite::is_active() {
+                Weight::Semibold
+            } else {
+                Weight::Bold
+            }))
             .with_color(color.into())
             .finish(),
         )
@@ -404,9 +419,7 @@ impl LocalOnlyIconState {
         mouse_states: &mut HashMap<String, MouseStateHandle>,
         app: &AppContext,
     ) -> Self {
-        if crate::warp_lite::is_active()
-            || !*CloudPreferencesSettings::as_ref(app).settings_sync_enabled
-        {
+        if warp_lite::is_active() || !*CloudPreferencesSettings::as_ref(app).settings_sync_enabled {
             // Only show the local-only icon if settings sync is enabled.
             return Self::Hidden;
         }
@@ -535,11 +548,17 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
             ToggleState::Disabled => appearance.theme().disabled_ui_text_color(),
         },
     };
-    let label_text = Text::new_inline(
+    let lite = warp_lite::is_active();
+    let label_text = Text::new(
         localization::text_owned(&label_text),
         appearance.ui_font_family(),
-        CONTENT_FONT_SIZE,
+        if lite {
+            controls::LABEL_SIZE
+        } else {
+            CONTENT_FONT_SIZE
+        },
     )
+    .soft_wrap(lite)
     .with_color(label_color.into());
     if let Some(icon) = label_icon {
         label.add_child(
@@ -553,9 +572,11 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
             .finish(),
         );
     }
-    label.add_child(label_text.finish());
-
-    let label = label.finish();
+    let label = if lite && label_icon.is_none() {
+        label_text.finish()
+    } else {
+        label.with_child(label_text.finish()).finish()
+    };
     if let Some(additional_info) = additional_info {
         // Construct a child element for the secondary text, if necessary, before
         // `additional_info` gets moved into `render_info_icon()`.
@@ -585,6 +606,11 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
                 None
             };
 
+        let label = if lite {
+            Shrinkable::new(1., label).finish()
+        } else {
+            label
+        };
         let mut row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_child(label)
@@ -625,9 +651,14 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
 
 fn render_title_text(text: &str, size: f32, appearance: &Appearance) -> Box<dyn Element> {
     let text = localization::text_owned(text);
+    let (size, weight) = if warp_lite::is_active() {
+        (28., Weight::Normal)
+    } else {
+        (size, Weight::Bold)
+    };
     Align::new(
         Text::new_inline(text, appearance.ui_font_family(), size)
-            .with_style(Properties::default().weight(Weight::Bold))
+            .with_style(Properties::default().weight(weight))
             .with_color(appearance.theme().active_ui_text_color().into())
             .finish(),
     )
@@ -637,7 +668,11 @@ fn render_title_text(text: &str, size: f32, appearance: &Appearance) -> Box<dyn 
 
 pub fn render_page_title(text: &str, size: f32, appearance: &Appearance) -> Box<dyn Element> {
     Container::new(render_title_text(text, size, appearance))
-        .with_margin_bottom(PAGE_TITLE_MARGIN_BOTTOM)
+        .with_margin_bottom(if warp_lite::is_active() {
+            24.
+        } else {
+            PAGE_TITLE_MARGIN_BOTTOM
+        })
         .finish()
 }
 
@@ -667,6 +702,85 @@ pub fn render_body_item<T: Clone + Action>(
     )
 }
 
+pub(super) fn render_group(
+    children: impl IntoIterator<Item = Box<dyn Element>>,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    if warp_lite::is_active() {
+        return Container::new(
+            Flex::column()
+                .with_spacing(12.)
+                .with_children(children)
+                .finish(),
+        )
+        .with_padding_left(16.)
+        .with_padding_top(12.)
+        .finish();
+    }
+    let bar = Container::new(
+        ConstrainedBox::new(Empty::new().finish())
+            .with_width(4.)
+            .finish(),
+    )
+    .with_background(appearance.theme().outline())
+    .with_corner_radius(CornerRadius::with_all(Radius::Percentage(50.)))
+    .with_margin_right(8.)
+    .with_margin_left(8.)
+    .finish();
+
+    Container::new(
+        Flex::row()
+            .with_main_axis_size(MainAxisSize::Max)
+            .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+            .with_child(bar)
+            .with_child(
+                Shrinkable::new(1., Flex::column().with_children(children).finish()).finish(),
+            )
+            .finish(),
+    )
+    .with_margin_top(-4.)
+    .with_margin_bottom(HEADER_PADDING)
+    .finish()
+}
+
+pub(super) fn value_row(
+    label: &str,
+    control: Box<dyn Element>,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let label = Text::new(
+        localization::text_owned(label),
+        appearance.ui_font_family(),
+        controls::LABEL_SIZE,
+    )
+    .with_color(appearance.theme().active_ui_text_color().into())
+    .finish();
+    settings_row(label, control)
+}
+
+pub(super) fn settings_row(label: Box<dyn Element>, control: Box<dyn Element>) -> Box<dyn Element> {
+    ConstrainedBox::new(
+        Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(24.)
+            .with_child(Expanded::new(1., Align::new(label).left().finish()).finish())
+            .with_child(control)
+            .finish(),
+    )
+    .with_min_height(controls::CONTROL_HEIGHT)
+    .finish()
+}
+
+fn detail_text(text: &str, appearance: &Appearance) -> Box<dyn Element> {
+    Text::new(
+        localization::text_owned(text),
+        appearance.ui_font_family(),
+        controls::DETAIL_SIZE,
+    )
+    .with_color(appearance.theme().nonactive_ui_text_color().into())
+    .finish()
+}
+
 /// Builds a custom toggle with a label on the left and a toggle on the right.
 pub fn build_toggle_element(
     name_element: Box<dyn Element>,
@@ -674,6 +788,13 @@ pub fn build_toggle_element(
     appearance: &Appearance,
     description_text: Option<String>,
 ) -> Box<dyn Element> {
+    if warp_lite::is_active() {
+        let mut label = Flex::column().with_spacing(3.).with_child(name_element);
+        if let Some(description) = description_text {
+            label.add_child(detail_text(&description, appearance));
+        }
+        return settings_row(label.finish(), toggle_element);
+    }
     let mut column = Flex::column();
     let header = Shrinkable::new(
         1.0,
@@ -733,6 +854,24 @@ pub fn render_dropdown_item_label(
     color_override: Option<Fill>,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
+    if warp_lite::is_active() {
+        let title = Text::new(
+            localization::text_owned(&label_text),
+            appearance.ui_font_family(),
+            controls::LABEL_SIZE,
+        )
+        .with_color(
+            color_override
+                .unwrap_or_else(|| appearance.theme().active_ui_text_color())
+                .into(),
+        )
+        .finish();
+        let mut label = Flex::column().with_spacing(3.).with_child(title);
+        if let Some(detail) = secondary_text {
+            label.add_child(detail_text(&detail, appearance));
+        }
+        return label.finish();
+    }
     let label = Text::new(
         localization::text_owned(&label_text),
         appearance.ui_font_family(),
@@ -819,6 +958,9 @@ pub(crate) fn render_dropdown_item<T: DropdownItemAction>(
         dropdown.add_child(dropdown_subtext);
     }
 
+    if warp_lite::is_active() {
+        return settings_row(dropdown_item_label, dropdown.finish());
+    }
     row.with_child(
         Shrinkable::new(
             1.0,
@@ -1174,7 +1316,11 @@ fn render_page_title_with_trailing<V: warpui::View>(
         app,
     );
     Container::new(title_row)
-        .with_margin_bottom(PAGE_TITLE_MARGIN_BOTTOM)
+        .with_margin_bottom(if warp_lite::is_active() {
+            24.
+        } else {
+            PAGE_TITLE_MARGIN_BOTTOM
+        })
         .finish()
 }
 
@@ -1434,17 +1580,29 @@ impl<V: warpui::View> PageType<V> {
     }
 
     pub(super) fn render_page(&self, view: &V, app: &AppContext) -> Box<dyn Element> {
+        let lite = warp_lite::is_active();
         let appearance = Appearance::as_ref(app);
         let page = match self.get_filtered() {
-            FilteredPageType::Monolith { widget, title, .. } => {
+            FilteredPageType::Monolith {
+                widget,
+                title,
+                vertical_scroll_state,
+                ..
+            } => {
                 let mut page = Empty::new().finish();
                 if let Some(widget) = widget
                     && widget.should_render(app)
                 {
                     if let Some(title) = title {
+                        let content = widget.render_widget(view, false, appearance, app);
+                        let content = if vertical_scroll_state.is_none() {
+                            Shrinkable::new(1., content).finish()
+                        } else {
+                            content
+                        };
                         let col = Flex::column()
                             .with_child(render_page_title(title, HEADER_FONT_SIZE, appearance))
-                            .with_child(widget.render_widget(view, false, appearance, app));
+                            .with_child(content);
                         page = col.finish();
                     } else {
                         page = widget.render_widget(view, false, appearance, app);
@@ -1498,7 +1656,7 @@ impl<V: warpui::View> PageType<V> {
                     // whitespace; categorized pages otherwise draw a rule between every
                     // pair of sections, so match that here between the title and the
                     // first category.
-                    if !categories.is_empty() {
+                    if !lite && !categories.is_empty() {
                         page.add_child(render_separator(appearance));
                     }
                 }
@@ -1518,19 +1676,38 @@ impl<V: warpui::View> PageType<V> {
                             app,
                         ));
                     }
-                    for widget in &category.widgets {
+                    let mut rows = Flex::column();
+                    for widget in category.widgets {
+                        if !widget.should_render(app) {
+                            continue;
+                        }
                         let highlighted =
                             highlighted_widget_id.is_some_and(|id| id == widget.widget_id());
-                        if widget.should_render(app) {
-                            page.add_child(widget.render_widget(
-                                view,
-                                highlighted,
-                                appearance,
-                                app,
-                            ));
+                        let row = widget.render_widget(view, highlighted, appearance, app);
+                        if lite {
+                            let mut row = Container::new(row).with_vertical_padding(12.);
+                            if !rows.is_empty() {
+                                row = row.with_border(Border::top(0.5).with_border_fill(
+                                    appearance.theme().foreground().with_opacity(10),
+                                ));
+                            }
+                            rows.add_child(row.finish());
+                        } else {
+                            page.add_child(row);
                         }
                     }
-                    if i < num_categories - 1 {
+                    if lite {
+                        page.add_child(
+                            Container::new(rows.finish())
+                                .with_horizontal_padding(16.)
+                                .with_border(Border::all(1.).with_border_fill(
+                                    appearance.theme().foreground().with_opacity(9),
+                                ))
+                                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(16.)))
+                                .with_margin_bottom(24.)
+                                .finish(),
+                        );
+                    } else if i < num_categories - 1 {
                         page.add_child(render_separator(appearance));
                     }
                 }
@@ -1547,7 +1724,8 @@ impl<V: warpui::View> PageType<V> {
             .top_center()
             .finish(),
         )
-        .with_uniform_padding(PAGE_PADDING)
+        .with_uniform_padding(if lite { 24. } else { PAGE_PADDING })
+        .with_padding_top(if lite { 40. } else { PAGE_PADDING })
         .finish()
     }
 
@@ -1569,46 +1747,70 @@ impl<V: warpui::View> PageType<V> {
         };
 
         // Use SizeConstraintSwitch to add horizontal scrolling only when width < min_width
-        let switch = SizeConstraintSwitch::new(
+        let lite = warp_lite::is_active();
+        let vertical_child = Align::new(self.render_page(view, app))
+            .top_center()
+            .finish();
+        let vertical = if lite {
+            controls::vertical_scroll(vertical_scroll_state.clone(), vertical_child, appearance)
+        } else {
             NewScrollable::vertical(
                 SingleAxisConfig::Clipped {
                     handle: vertical_scroll_state.clone(),
-                    child: Align::new(self.render_page(view, app))
-                        .top_center()
-                        .finish(),
+                    child: vertical_child,
                 },
                 theme.nonactive_ui_detail().into(),
                 theme.active_ui_detail().into(),
                 warpui::elements::Fill::None,
             )
-            .finish(),
+            .finish()
+        };
+        let dual = NewScrollable::horizontal_and_vertical(
+            DualAxisConfig::Clipped {
+                horizontal: ClippedAxisConfiguration {
+                    handle: horizontal_scroll_state,
+                    max_size: None,
+                    stretch_child: true,
+                },
+                vertical: ClippedAxisConfiguration {
+                    handle: vertical_scroll_state,
+                    max_size: None,
+                    stretch_child: false,
+                },
+                child: Align::new(
+                    ConstrainedBox::new(self.render_page(view, app))
+                        .with_max_width(min_width)
+                        .finish(),
+                )
+                .top_center()
+                .finish(),
+            },
+            if lite {
+                theme.foreground().with_opacity(20)
+            } else {
+                theme.nonactive_ui_detail()
+            }
+            .into(),
+            if lite {
+                theme.foreground().with_opacity(40)
+            } else {
+                theme.active_ui_detail()
+            }
+            .into(),
+            warpui::elements::Fill::None,
+        );
+        let dual = if lite {
+            dual.with_horizontal_scrollbar(controls::scrollbar())
+                .with_vertical_scrollbar(controls::scrollbar())
+                .with_smooth_scrolling()
+        } else {
+            dual
+        };
+        let switch = SizeConstraintSwitch::new(
+            vertical,
             vec![(
                 SizeConstraintCondition::WidthLessThan(min_width),
-                NewScrollable::horizontal_and_vertical(
-                    DualAxisConfig::Clipped {
-                        horizontal: ClippedAxisConfiguration {
-                            handle: horizontal_scroll_state,
-                            max_size: None,
-                            stretch_child: true,
-                        },
-                        vertical: ClippedAxisConfiguration {
-                            handle: vertical_scroll_state,
-                            max_size: None,
-                            stretch_child: false,
-                        },
-                        child: Align::new(
-                            ConstrainedBox::new(self.render_page(view, app))
-                                .with_max_width(min_width)
-                                .finish(),
-                        )
-                        .top_center()
-                        .finish(),
-                    },
-                    theme.nonactive_ui_detail().into(),
-                    theme.active_ui_detail().into(),
-                    warpui::elements::Fill::None,
-                )
-                .finish(),
+                dual.finish(),
             )],
         )
         .finish();
@@ -1808,8 +2010,16 @@ pub(super) fn build_reset_button(
             theme.disabled_text_color(theme.background()).into(),
         )
         .with_style(UiComponentStyles {
-            padding: Some(Coords::default().bottom(HEADER_PADDING).top(5.)),
-            font_size: Some(appearance.ui_font_size() * 0.8),
+            padding: Some(if warp_lite::is_active() {
+                Coords::default().top(5.)
+            } else {
+                Coords::default().bottom(HEADER_PADDING).top(5.)
+            }),
+            font_size: Some(if warp_lite::is_active() {
+                12.
+            } else {
+                appearance.ui_font_size() * 0.8
+            }),
             ..Default::default()
         })
         .with_text_label(localization::text_owned("Reset to default"))
