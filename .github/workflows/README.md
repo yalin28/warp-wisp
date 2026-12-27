@@ -15,7 +15,7 @@ artifact to download the verified installer.
 Only the publish job can write to the repository. It checks the draft's run ID, tag and commit
 before uploading and verifies all four asset digests before publishing. Rerun failed jobs in
 the same workflow run to resume a partial upload while the verified artifact is available.
-See the [release instructions](../../README.md#发布-macos-版本).
+See the [release instructions](../../docs/warp-wisp/development.md#发布-macos-版本).
 
 ## Upstream Warp release configurations
 
