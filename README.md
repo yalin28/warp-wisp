@@ -194,7 +194,9 @@ WarpWisp 是独立维护的非官方分支，与 Warp 官方没有隶属关系�
 
 [Warp 官方欢迎开源分支](https://github.com/warpdotdev/warp/blob/master/FAQ.md#can-someone-fork-warp)。仓库中未见单独的品牌授权。美国商标局收录了 Denver Technologies 的 [WARP 图文组合商标，注册号 6853290](https://tmsearch.uspto.gov/search/search-results/90342558)，涉及第 9 类软件。
 
-当前名称保留了 Warp，应用图标沿用了上游图形，Dock 默认图标还可能直接显示官方版本。两款产品都是终端，用户容易误认来源。公开分发前，建议采用独立名称和原创图标，或先取得覆盖名称、图标和分发方式的书面许可。参见 [USPTO 关于混淆可能性的说明](https://www.uspto.gov/trademarks/search/likelihood-confusion)。
+当前名称保留了 Warp，两款产品都是终端，用户容易误认来源。[OSS 应用图标](app/channels/oss/icon/no-padding/512x512.png) 与[官方图标](app/channels/stable/icon/no-padding/512x512.png) 使用相同的核心图形。Dock 在默认设置下沿用应用图标，插件还包含 [warp_2.png](app/DockTilePlugin/Resources/warp_2.png) 等上游图标。只换底色或只换 Finder 图标仍有风险。参见 [USPTO 关于混淆可能性的说明](https://www.uspto.gov/trademarks/search/likelihood-confusion)。
+
+公开分发前，建议采用独立名称和原创图标，同步处理应用、Dock、安装镜像及分发页面，或先取得覆盖名称、图标和分发方式的书面许可。介绍项目来源时可保留对 Warp 的事实性说明。
 
 本节是项目维护说明，不构成法律意见。
 

@@ -4,6 +4,8 @@
 
 **更名与分发**　2026-12-27 起，开发分支为 `dev`，发布分支为 `release`。旧数据导入、应用标识与发布流程见 [README](README.md)。下方历史记录中的命令和路径已按当前命名更新，原始测量值和截图来自更名前的构建。
 
+**许可复核**　2026-12-27 在隔离副本中将两条 `GPL-2.0` 解析错误分别定位到 `lzma-sys` 的 `xz-5.2/COPYING.GPLv2` 和 `zstd-sys` 的 `zstd/COPYING`。按构建使用的组件核验许可后，原文件全部保留，重新生成清单时这两条错误消失。Apple Silicon 运行时有 524 组包名和版本，计入 `difflib` 和 `core-graphics-types` 各自的 Git 与 crates.io 来源后共 526 项。下方涉及解析失败的记录均为历史结果。品牌风险见 [README](README.md#公开分发前的品牌核对)。
+
 **对照基线**　`26964bdb9`，安装包 `20261223.144922`。正式应用 299.40 MiB，主程序 293.31 MiB，其中可匹配的引导 PNG 占 39.74 MiB。macOS 本机 Cargo 正常与构建依赖按包名和版本去重，完整 GUI 938 个，WarpWisp 开发版与正式包均为 823 个。包体按文件字节统计，依赖数不代表运行性能。
 
 已有免登录启动、本地工作区、双语设置、[数据清单](docs/warp-wisp/p4-1.md)、[备份回退](docs/warp-wisp/p4-3.md)和[旧库双启动](docs/warp-wisp/p4-4.md)记录。历史截图见[初始界面](docs/warp-wisp/baseline/)、[双尺寸工作区](docs/warp-wisp/p2-4/)及[中文设置](docs/warp-wisp/p3-5/)。下面只跟踪本轮工作，代码验证与正式包实测分别记账。
