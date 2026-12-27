@@ -51,6 +51,14 @@ WarpWisp 是基于 [Warp](https://github.com/warpdotdev/warp) 的非官方个人
 - 设置分为「外观与布局」「终端功能」「键盘快捷键」「关于和隐私」。WarpWisp 固定使用浅色主题，保留终端字体、配色标签、分屏、提示符和 Shell（PS1）设置。旧主题偏好保留在原处。
 - 默认安装位置为 `/Applications/WarpWisp.app`。单独打包和隔离测试不会替换已安装的应用。目前只验证并发布 Apple Silicon 版。
 
+## 反馈与排障
+
+在「帮助」菜单中，选择「GitHub Issues…」查看已知问题，选择「许可与源码…」查看分支声明和源码获取方式。
+
+如果 Shell 启动慢或意外退出，请在系统终端运行 `echo "$SHELL"`，确认所用的 Shell 路径，并检查对应的启动文件是否有报错。例如，使用 zsh 时可以运行 `zsh -f`，对比跳过用户启动文件后的表现。
+
+仍有问题时，请[向 WarpWisp 提交反馈](https://github.com/yalin28/warp-wisp/issues/new/choose)，注明应用版本或提交、macOS 版本、Shell 和复现步骤。请勿上传完整日志或包含令牌、私人路径的截图。安全漏洞请使用[私密报告](https://github.com/yalin28/warp-wisp/security/advisories/new)。
+
 ## TODO
 
 - [ ] 对照 ChatGPT 桌面端，改善设置页触控板慢滚的跟手性、快速滑动的流畅度和边界回弹的一致性。见[复测步骤与验收标准](WARP_WISP_PLAN.md#设置页触控板滚动)。
@@ -85,18 +93,20 @@ git merge upstream/master
 
 ### 发布 macOS 版本
 
-1. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，复核[许可与品牌](#许可证版权与品牌)，选择本仓库的 `release` 为目标分支，`dev` 为来源分支。
-2. 合并拉取请求后，[发布工作流](.github/workflows/warp-wisp-release.yml) 才会在 GitHub 标准 `macos-26` 构建机上打包合并提交。推送到 `dev`、关闭未合并的请求或合并其他来源的分支都不会发版。
-3. 校验应用签名、资源、许可清单与 DMG 后，工作流为该提交创建 Git 标签和公开的 GitHub Release，上传 DMG、SHA-256 校验文件、`FORK_NOTICE.md` 和 `THIRD_PARTY_LICENSES.txt`。每版都可下载相应源码。构建失败时查看 [Actions 日志](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)。
+1. 在 [WarpWisp macOS Preflight](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-preflight.yml) 选择 `dev` 手动预检，或运行 `gh workflow run warp-wisp-preflight.yml --ref dev`。登录 GitHub 后可在运行页面下载预检产物，保留 7 天。预检只有仓库读取权限，不创建标签或 Release。
+2. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，复核[许可与品牌](#许可证版权与品牌)。创建本仓库的 `dev → release` 非草稿拉取请求时，预检会验证预合并提交。推送新提交后会重新检查。
+3. 合并该请求后，[发布工作流](.github/workflows/warp-wisp-release.yml) 才会为合并提交重新构建。预检和发布共用 [macos-26 构建步骤](.github/workflows/warp-wisp-build.yml)，校验依赖、许可原文、应用签名、安装与 DMG 内容。推送到 `dev` 或关闭未合并的请求都不会发版。
+4. 仅正式发布任务有仓库写权限。它核对校验和后创建 Git 标签和公开的 GitHub Release，上传 DMG、`SHA256SUMS.txt`、`FORK_NOTICE.md` 和 `THIRD_PARTY_LICENSES.txt`。每版都可下载相应源码。构建失败时查看 [Actions 日志](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)。
 
 公开版本按上海时区使用 `YY.MMDD.R`，读取当天已有的版本标签后递增序号，例如 `v26.1227.1`。本地安装版单独计数，不占用公开版本号。
 
 ## 开发与验证
 
-初始化环境：
+运行 `./script/bootstrap` 初始化环境。macOS 编译需要 `protoc`，制作 DMG 还需要 `create-dmg`。已初始化的环境可用 `brew install protobuf create-dmg` 补齐工具。
 
 ```bash
 ./script/bootstrap
+protoc --version
 ```
 
 运行应用：
@@ -196,7 +206,8 @@ Warp 名称与标志的相关权利归 Denver Technologies, Inc. 所有。WarpWi
 - Roboto 2.137 的五个字重和样式按字体内的 [Apache-2.0](app/assets/bundled/fonts/roboto/LICENSE-APACHE.txt) 声明分发。Roboto Flex Semibold 采用 [OFL-1.1](app/assets/bundled/fonts/roboto/LICENSE.txt)。六个文件均已移除上游私用区的标志字形。
 - `command-corrections` 锁定在 [上游将许可改为 MIT 的提交](https://github.com/warpdotdev/command-corrections/pull/78)。[README](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/README.md#license) 和 [许可原文](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/LICENSE.md) 一致，[Cargo 元数据](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/Cargo.toml) 仍写着 AGPL-3.0-only。打包时核验提交和原文校验和，保留 MIT 全文及两方版权声明。升级时需复核。
 - `lzma-sys` 使用 MIT 选项，另附 XZ 的许可说明。构建使用 liblzma，不编译 XZ 的 GPL 工具。`zstd-sys` 使用 MIT 包装层，保留生成绑定、[Zstandard 的 BSD 条款](https://github.com/facebook/zstd/blob/v1.5.7/LICENSE) 和 libdivsufsort 的 MIT 声明。
-- [打包脚本](script/macos/warp_wisp_licenses.py) 检查 [许可配置](about.toml) 选出的原文，并补入 [libgit2 的链接例外](https://github.com/libgit2/libgit2/blob/v1.9.2/COPYING) 等原生库声明。更新依赖时如检查失败，应先核对新版本原文，再更新校验值。
+- [打包脚本](script/macos/warp_wisp_licenses.py) 检查 [许可配置](about.toml) 选出的原文，并收录 [libgit2 的链接例外](https://github.com/libgit2/libgit2/blob/v1.9.2/COPYING)、内置 PCRE、Reachability、`regex-syntax` 和 `bstr` 的 Unicode 数据、`is-terminal` 中的 atty 代码及 `rust-stemmers` 算法声明。更新依赖时如检查失败，应先核对新版本原文，再更新校验值。
+- [补充声明](app/channels/oss/THIRD_PARTY_NOTICES.txt) 包含 Zsh 补全代码和 bat 的 Base16 主题来源及 MIT 许可。预检会将随包声明与仓库和锁定依赖中的原文对照。
 
 ### 应用图标
 

@@ -10,14 +10,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
 
-# The Rust wrappers and the native code they compile can have different terms.
-NATIVE_NOTICES = {
-    "arborium-tree-sitter": "src/unicode/LICENSE",
-    "bzip2-sys": "bzip2-1.0.8/LICENSE",
-    "libgit2-sys": "libgit2/COPYING",
-    "libz-sys": "src/zlib/LICENSE",
-    "lzma-sys": "xz-5.2/COPYING",
-    "onig_sys": "oniguruma/COPYING",
+# cargo-about selects a crate license, but vendored libraries and data have their own terms.
+COMPONENT_NOTICES = {
+    "arborium-tree-sitter": ("src/unicode/LICENSE",),
+    "bstr": ("src/unicode/data/LICENSE-UNICODE",),
+    "bzip2-sys": ("bzip2-1.0.8/LICENSE",),
+    "is-terminal": ("LICENSE-MIT-atty",),
+    "libgit2-sys": ("libgit2/COPYING", "libgit2/deps/pcre/LICENCE"),
+    "libz-sys": ("src/zlib/LICENSE",),
+    "lzma-sys": ("xz-5.2/COPYING",),
+    "onig_sys": ("oniguruma/COPYING",),
+    "regex-syntax": ("src/unicode_tables/LICENSE-UNICODE",),
+    "rust-stemmers": ("LICENSE", "algorithms/LICENSE"),
 }
 
 # cargo-about can fall back to the manifest even with --fail if a
@@ -88,6 +92,20 @@ def notice_text(license_info):
     return text
 
 
+def reachability_license():
+    directory = ROOT / "crates/warpui/src/platform/mac/objc"
+    notices = set()
+    for filename in ("reachability.h", "reachability.m"):
+        text = (directory / filename).read_text()
+        header, end, _ = text.partition("*/")
+        if not header.startswith("/*") or not end or "Tony Million" not in header:
+            raise SystemExit(f"Review the license in {filename}")
+        notices.add(header[2:].strip())
+    if len(notices) != 1:
+        raise SystemExit("Reachability license headers differ")
+    return notices.pop()
+
+
 def check_clarification(name, directory, texts):
     for filename in CLARIFIED_FILES.get(name, ()):
         expected = (directory / filename).read_text().strip()
@@ -146,9 +164,10 @@ def include_runtime_notices(metadata, runtime, licensed):
             notices.setdefault(path, []).append(package)
         else:
             check_clarification(name, directory, licensed[package])
-        if name in NATIVE_NOTICES:
-            path = directory / NATIVE_NOTICES[name]
-            notices.setdefault(path, []).append(package)
+        for filename in COMPONENT_NOTICES.get(name, ()):
+            path = directory / filename
+            if path.read_text().strip() not in licensed.get(package, ()):
+                notices.setdefault(path, []).append(package)
         for filename in ("NOTICE", "NOTICE.txt", "NOTICE.md", "COPYRIGHT", "AUTHORS"):
             path = directory / filename
             if path.is_file():
@@ -159,7 +178,10 @@ def include_runtime_notices(metadata, runtime, licensed):
             print(f"\ncommand-corrections at {CORRECTIONS_REV}")
             print("Upstream switched to MIT in https://github.com/warpdotdev/command-corrections/pull/78")
             print("README.md and LICENSE.md specify MIT. Cargo.toml still declares AGPL-3.0-only.")
-        print_notice(f"Upstream notice ({path.name})", packages, path.read_text())
+        directory = Path(crates[packages[0]]["manifest_path"]).parent
+        label = path.relative_to(directory) if path.is_relative_to(directory) else path.name
+        print_notice(f"Upstream notice ({label})", packages, path.read_text())
+    print_notice("Reachability (BSD-2-Clause)", [], reachability_license())
     print()
     print((ROOT / "app/channels/oss/THIRD_PARTY_NOTICES.txt").read_text())
     print("\nExternal runtime dependency sources (versions pinned in Cargo.lock)")

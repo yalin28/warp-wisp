@@ -1,8 +1,13 @@
 # WarpWisp macOS releases
 
-[WarpWisp macOS Release](warp-wisp-release.yml) builds an Apple Silicon DMG after a pull request
-from this repository's `dev` branch merges into `release`. It uses a standard GitHub-hosted macOS
-runner and the built-in GitHub token. See the [release instructions](../../README.md#发布-macos-版本).
+[WarpWisp macOS Preflight](warp-wisp-preflight.yml) runs manually on `dev` and on non-draft
+pull requests from this repository's `dev` branch to `release`. It keeps the verified Apple Silicon
+DMG and notices as an Actions artifact for seven days. It cannot create tags or releases.
+
+[WarpWisp macOS Release](warp-wisp-release.yml) rebuilds the merged commit after such a pull
+request merges. Both workflows call the same [read-only macOS build](warp-wisp-build.yml).
+Only the separate publish job can write to the repository.
+See the [release instructions](../../README.md#发布-macos-版本).
 
 ## Upstream Warp release configurations
 

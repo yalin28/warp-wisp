@@ -1,0 +1,25 @@
+name: WarpWisp macOS Preflight
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [release]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warp-wisp-preflight-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preflight:
+    if: >-
+      github.repository == 'yalin28/warp-wisp' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev') ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.head.ref == 'dev' && !github.event.pull_request.draft))
+    uses: ./.github/workflows/warp-wisp-build.yml
+    with:
+      commit: ${{ github.sha }}

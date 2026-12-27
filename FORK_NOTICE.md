@@ -8,6 +8,7 @@ Warp 名称与标志的相关权利归 Denver Technologies, Inc. 所有。WarpWi
 本项目不主张对上游品牌享有权利，也不授予使用上游商标或标志的许可。
 其他商标归各自权利人所有。有关本分支的反馈或品牌问题，请联系
 [WarpWisp 维护者](https://github.com/yalin28/warp-wisp/issues)。
+安全漏洞请通过 [WarpWisp 私密报告渠道](https://github.com/yalin28/warp-wisp/security/advisories/new) 提交。
 
 ## 修改与源码
 

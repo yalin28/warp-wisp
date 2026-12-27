@@ -6,76 +6,59 @@ on:
     types: [closed]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: warp-wisp-release
+  cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     if: >-
       github.repository == 'yalin28/warp-wisp' &&
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.ref == 'dev'
-    runs-on: macos-26
-    timeout-minutes: 180
-    concurrency:
-      group: warp-wisp-release
-      cancel-in-progress: false
+    uses: ./.github/workflows/warp-wisp-build.yml
+    with:
+      commit: ${{ github.event.pull_request.merge_commit_sha }}
+      release: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
-      TZ: Asia/Shanghai
-      CARGO_BUILD_JOBS: 2
-      CARGO_PROFILE_RELEASE_WISP_DEBUG: 0
+      VERSION: ${{ needs.build.outputs.version }}
       RELEASE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          ref: ${{ env.RELEASE_SHA }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Check the release commit and install build tools
+          name: ${{ needs.build.outputs.artifact }}
+          path: dist
+      - name: Verify the release files
+        working-directory: dist
         run: |
-          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
-          if [[ -n "$(git tag --points-at HEAD --list 'v[0-9][0-9].*')" ]]; then
-            echo "::error::This commit already has a WarpWisp release tag."
-            exit 1
-          fi
-          rustup show active-toolchain
-          ./script/install_cargo_bundle
-          ./script/install_cargo_release_deps --no-build-deps
-          brew install create-dmg
-
-      - name: Build and verify the Apple Silicon disk image
-        id: bundle
-        run: |
-          ./script/test_warp_wisp_dependencies
-          ./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign
-          git diff --exit-code -- Cargo.lock
-          ./script/macos/test_warp_wisp_bundle target/release-lto/bundle/osx/WarpWisp.app
-          cd target/release-lto/bundle/osx
-          grep -Fq "https://github.com/$GITHUB_REPOSITORY/tree/$RELEASE_SHA" \
-            WarpWisp.app/Contents/Resources/THIRD_PARTY_LICENSES.txt
-          hdiutil verify WarpWisp.dmg
-          version=$(plutil -extract CFBundleShortVersionString raw WarpWisp.app/Contents/Info.plist)
-          dmg="WarpWisp-$version-macos-arm64.dmg"
-          mv WarpWisp.dmg "$dmg"
-          shasum -a 256 "$dmg" > SHA256SUMS.txt
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Publish the verified DMG and checksum
-        working-directory: target/release-lto/bundle/osx
+          test -s "WarpWisp-$VERSION-macos-arm64.dmg"
+          test -s FORK_NOTICE.md
+          grep -Fq "https://github.com/$GITHUB_REPOSITORY/tree/$RELEASE_SHA" THIRD_PARTY_LICENSES.txt
+          sha256sum --check SHA256SUMS.txt
+      - name: Publish the verified DMG and notices
+        working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.bundle.outputs.version }}
         run: |
           gh release create "v$VERSION" "WarpWisp-$VERSION-macos-arm64.dmg" SHA256SUMS.txt \
-            WarpWisp.app/Contents/Resources/FORK_NOTICE.md \
-            WarpWisp.app/Contents/Resources/THIRD_PARTY_LICENSES.txt \
+            FORK_NOTICE.md \
+            THIRD_PARTY_LICENSES.txt \
             --repo "$GITHUB_REPOSITORY" --target "$RELEASE_SHA" --title "WarpWisp v$VERSION" \
             --notes-file - <<NOTES
           WarpWisp 是基于 [Warp](https://github.com/warpdotdev/warp) 独立维护的轻量终端，适用于 Apple Silicon Mac。
+          [问题反馈](https://github.com/$GITHUB_REPOSITORY/issues) · [私密安全报告](https://github.com/$GITHUB_REPOSITORY/security/advisories/new)
           Warp 名称与标志归 Denver Technologies, Inc. 所有。本项目与该公司无隶属关系，未获其赞助或背书。
 
-          打开 DMG，将 WarpWisp 拖入 Applications。此包使用临时签名，未经 Apple 公证，首次打开可能被 macOS 拦截。
+          打开 DMG，将 WarpWisp 拖入 Applications。此包使用临时签名，未经 Apple 公证。首次打开前请核对 SHA-256，并参阅 [Apple 安装安全说明](https://support.apple.com/zh-cn/102445)。
           从旧版升级请先阅读 [数据迁移说明](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_SHA/README.md#迁移旧数据)。
 
           [下载本版源码](https://github.com/$GITHUB_REPOSITORY/archive/$RELEASE_SHA.zip) · [构建脚本及依赖版本](https://github.com/$GITHUB_REPOSITORY/tree/$RELEASE_SHA) · [分支与商标声明](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_SHA/FORK_NOTICE.md)

@@ -201,6 +201,7 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Help" => "帮助",
         "Warp Documentation..." => "Warp 文档…",
         "GitHub Issues..." => "GitHub Issues…",
+        "Licenses and Source..." => "许可与源码…",
         "Save New..." => "另存为…",
         "New Terminal Tab" => "新建终端标签页",
         "Reopen closed session" | "Reopen Closed Session" => "重新打开已关闭的会话",

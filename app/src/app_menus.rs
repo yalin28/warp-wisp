@@ -83,9 +83,7 @@ pub fn menu_bar(ctx: &mut AppContext) -> MenuBar {
         menus.extend([make_new_ai_menu(ctx), make_new_drive_menu(ctx)]);
     }
     menus.push(make_new_window_menu());
-    if !crate::warp_wisp::is_active() {
-        menus.push(make_new_help_menu());
-    }
+    menus.push(make_new_help_menu());
     MenuBar::new(menus)
 }
 
@@ -914,13 +912,17 @@ fn link_menu_item(title: &'static str, link: Cow<'static, str>) -> MenuItem {
 }
 
 fn make_new_help_menu() -> Menu {
-    Menu::new(
-        menu_text("Help"),
-        vec![link_menu_item(
-            "GitHub Issues...",
-            links::GITHUB_ISSUES_URL.into(),
-        )],
-    )
+    let mut items = vec![link_menu_item(
+        "GitHub Issues...",
+        links::github_issues_url().into(),
+    )];
+    if crate::warp_wisp::is_active() {
+        items.push(link_menu_item(
+            "Licenses and Source...",
+            "https://github.com/yalin28/warp-wisp/blob/dev/FORK_NOTICE.md".into(),
+        ));
+    }
+    Menu::new(menu_text("Help"), items)
 }
 
 fn make_launch_config_menu_items(ctx: &mut AppContext) -> Vec<MenuItem> {

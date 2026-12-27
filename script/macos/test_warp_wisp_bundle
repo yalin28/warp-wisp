@@ -8,7 +8,35 @@ import plistlib
 import subprocess
 from pathlib import Path
 
+from warp_wisp_licenses import COMPONENT_NOTICES, ROOT, reachability_license
 from warp_wisp_version import release_number, release_prefix
+
+
+def check_dependency_notices(notices):
+    metadata = subprocess.check_output(
+        [
+            "cargo", "metadata", "--format-version", "1", "--locked", "--offline",
+            "--manifest-path", "app/Cargo.toml", "--no-default-features",
+            "--features", "release_bundle,extern_plist,gui,warp_wisp",
+            "--filter-platform", "aarch64-apple-darwin",
+        ],
+        cwd=ROOT,
+    )
+    checked = set()
+    for package in json.loads(metadata)["packages"]:
+        name = package["name"]
+        if name not in COMPONENT_NOTICES:
+            continue
+        if f"  - {name} {package['version']}\n" not in notices:
+            continue
+        directory = Path(package["manifest_path"]).parent
+        for filename in COMPONENT_NOTICES[name]:
+            expected = (directory / filename).read_text().strip()
+            if not expected or expected not in notices:
+                raise SystemExit(f"Missing or outdated license for {name}/{filename}")
+        checked.add(name)
+    if missing := COMPONENT_NOTICES.keys() - checked:
+        raise SystemExit(f"Review dependency notice coverage for {sorted(missing)}")
 
 
 def check_licenses(resources):
@@ -30,12 +58,17 @@ def check_licenses(resources):
         "Hack Font (MIT)",
         "Roboto 2.137 (Apache-2.0)",
         "Roboto Flex Semibold (OFL-1.1)",
+        "Copyright (c) 2015 Vincent Breitmoser",
+        "Copyright (c) 2018-2020 bat-developers",
+        "Reachability (BSD-2-Clause)",
     ):
         if required not in notices:
             raise SystemExit(f"Missing license notice: {required}")
     supplement = (repo / "app/channels/oss/THIRD_PARTY_NOTICES.txt").read_text()
     if not supplement.strip() or supplement not in notices:
         raise SystemExit("Missing or outdated supplemental notices")
+    if reachability_license() not in notices:
+        raise SystemExit("Missing or outdated Reachability license")
     for filename in ("LICENSE-APACHE.txt", "LICENSE.txt"):
         license_text = (repo / "app/assets/bundled/fonts/roboto" / filename).read_text()
         if not license_text.strip() or license_text not in notices:
@@ -157,7 +190,7 @@ def check_bundle(app):
                 raise SystemExit(f"Unexpected upstream brand asset: {marker.decode()}")
         for name in (
             "bootstrap/zsh_body.sh", "bootstrap/bash_body.sh", "bootstrap/fish.sh",
-            "svg/command.svg", "svg/terminal-card.svg",
+            "svg/command.svg", "svg/terminal-card.svg", "syntax_theme/base16.tmTheme",
         ):
             if data.find((assets / "bundled" / name).read_bytes()) < 0:
                 raise SystemExit(f"Missing or outdated bundled asset: {name}")
@@ -180,4 +213,13 @@ def check_bundle(app):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
-    check_bundle(parser.parse_args().app)
+    parser.add_argument(
+        "--verify-license-sources", action="store_true",
+        help="Compare component notices against the local Cargo source cache after a build",
+    )
+    args = parser.parse_args()
+    check_bundle(args.app)
+    if args.verify_license_sources:
+        check_dependency_notices(
+            (args.app / "Contents/Resources/THIRD_PARTY_LICENSES.txt").read_text()
+        )

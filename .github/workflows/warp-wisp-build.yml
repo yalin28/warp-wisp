@@ -1,0 +1,102 @@
+name: Build WarpWisp macOS
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        required: true
+        type: string
+      release:
+        type: boolean
+        default: false
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+      artifact:
+        value: ${{ jobs.build.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 180
+    env:
+      TZ: Asia/Shanghai
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_RELEASE_WISP_DEBUG: 0
+      BUILD_SHA: ${{ inputs.commit }}
+      ARTIFACT: WarpWisp-${{ inputs.release && 'release' || 'preflight' }}-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      version: ${{ steps.bundle.outputs.version }}
+      artifact: ${{ env.ARTIFACT }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the build commit
+        env:
+          IS_RELEASE: ${{ inputs.release }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          if [[ "$IS_RELEASE" == true && -n "$(git tag --points-at HEAD --list 'v[0-9][0-9].*')" ]]; then
+            echo "::error::This commit already has a WarpWisp release tag."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install build tools
+        run: |
+          brew install protobuf create-dmg
+          protoc --version
+          rustup show active-toolchain
+          ./script/install_cargo_bundle
+          ./script/install_cargo_release_deps --no-build-deps
+          cargo binstall --no-confirm --force cargo-deny@0.22.3
+
+      - name: Check the shipping dependency graph and licenses
+        run: |
+          ./script/check_license_config_sync
+          ./script/test_warp_wisp_dependencies
+          cargo deny -L error --locked --manifest-path app/Cargo.toml --no-default-features \
+            --features release_bundle,extern_plist,gui,warp_wisp --target aarch64-apple-darwin check licenses
+
+      - name: Build and verify the Apple Silicon disk image
+        id: bundle
+        env:
+          IS_RELEASE: ${{ inputs.release }}
+        run: |
+          ./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign
+          git diff --exit-code -- Cargo.lock
+          out=target/release-lto/bundle/osx
+          ./script/macos/test_warp_wisp_bundle --verify-license-sources "$out/WarpWisp.app"
+          ./script/macos/test_warp_wisp_install "$out/WarpWisp.app"
+          ./script/macos/verify_warp_wisp_dmg "$out/WarpWisp.dmg" "$out/WarpWisp.app"
+          resources="$out/WarpWisp.app/Contents/Resources"
+          grep -Fq "https://github.com/$GITHUB_REPOSITORY/tree/$BUILD_SHA" "$resources/THIRD_PARTY_LICENSES.txt"
+          version=$(plutil -extract CFBundleShortVersionString raw "$out/WarpWisp.app/Contents/Info.plist")
+          dmg="WarpWisp-$version-macos-arm64.dmg"
+          if [[ "$IS_RELEASE" != true ]]; then
+            dmg="WarpWisp-preflight-${BUILD_SHA:0:9}-macos-arm64.dmg"
+          fi
+          mkdir dist
+          cp "$resources/FORK_NOTICE.md" "$resources/THIRD_PARTY_LICENSES.txt" dist/
+          mv "$out/WarpWisp.dmg" "dist/$dmg"
+          (cd dist && shasum -a 256 "$dmg" > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the verified package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

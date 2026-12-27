@@ -63,6 +63,7 @@ brew update
 brew install jq
 brew install getsentry/tools/sentry-cli
 brew install clang-format
+brew install protobuf
 brew install create-dmg
 brew install multitime
 # Prefer the cask over the formula to avoid pulling in the dotnet formula
