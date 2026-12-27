@@ -1,4 +1,5 @@
 use pathfinder_geometry::vector::vec2f;
+use warp_core::ui::theme::color::internal_colors;
 use warpui::elements::{
     Align, Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Highlight,
     ParentElement, Radius, Shrinkable, Wrap,
@@ -173,6 +174,7 @@ fn render_prompt_udi(snapshot: &PromptSnapshot, appearance: &Appearance) -> Box<
                 font_size,
                 appearance.monospace_font_family(),
                 font_size,
+                internal_colors::neutral_6(appearance.theme()),
                 appearance,
             );
             chip_row.add_child(chip_container(content, Some(Border::all(0.)), appearance).finish());
