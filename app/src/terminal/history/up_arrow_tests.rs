@@ -363,7 +363,7 @@ fn combined_history_respects_agent_command_setting() {
             );
         });
 
-        let _lite = FeatureFlag::WarpLite.override_enabled(true);
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
         app.read(|ctx| {
             let entries = combined_history(terminal_surface_id, session_id, true, ctx);
             assert_eq!(entries.len(), 1);

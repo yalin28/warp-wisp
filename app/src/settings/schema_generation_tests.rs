@@ -77,10 +77,10 @@ fn generates_a_settings_schema() {
 }
 
 #[test]
-fn lite_schema_only_advertises_local_controls() {
-    let schema = settings_schema_json(|flag| flag == FeatureFlag::WarpLite).unwrap();
-    let lite: serde_json::Value = serde_json::from_str(&schema).unwrap();
-    let full = settings_schema_json(|flag| flag != FeatureFlag::WarpLite).unwrap();
+fn wisp_schema_only_advertises_local_controls() {
+    let schema = settings_schema_json(|flag| flag == FeatureFlag::WarpWisp).unwrap();
+    let wisp: serde_json::Value = serde_json::from_str(&schema).unwrap();
+    let full = settings_schema_json(|flag| flag != FeatureFlag::WarpWisp).unwrap();
     let full: serde_json::Value = serde_json::from_str(&full).unwrap();
     for pointer in [
         "/properties/account",
@@ -108,7 +108,7 @@ fn lite_schema_only_advertises_local_controls() {
         "/$defs/AgentToolbarChipSelection",
     ] {
         assert!(full.pointer(pointer).is_some(), "{pointer}");
-        assert!(lite.pointer(pointer).is_none(), "{pointer}");
+        assert!(wisp.pointer(pointer).is_none(), "{pointer}");
     }
     for pointer in [
         "/properties/general/properties/language",
@@ -118,11 +118,11 @@ fn lite_schema_only_advertises_local_controls() {
         "/properties/privacy/properties/secret_redaction",
     ] {
         assert_eq!(
-            lite.pointer(pointer).unwrap(),
+            wisp.pointer(pointer).unwrap(),
             full.pointer(pointer).unwrap()
         );
     }
-    let choices = &lite["$defs"]["EditorChoice"]["oneOf"][0]["enum"];
+    let choices = &wisp["$defs"]["EditorChoice"]["oneOf"][0]["enum"];
     assert_eq!(choices, &json!(["system_default", "env_editor"]));
 }
 

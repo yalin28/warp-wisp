@@ -109,7 +109,7 @@ struct SelectionBorderWidth {
 
 impl Default for SelectionBorderWidth {
     fn default() -> Self {
-        if crate::warp_lite::uses_continuous_terminal_chrome() {
+        if crate::warp_wisp::uses_continuous_terminal_chrome() {
             Self {
                 single: 0.0,
                 tail_multi: 0.0,
@@ -4715,7 +4715,7 @@ where
     F: 'static + FnMut(&mut EventContext, &AppContext, Vector2F),
 {
     let mut button = Hoverable::new(mouse_state, |state| {
-        let radius = if crate::warp_lite::is_active() {
+        let radius = if crate::warp_wisp::is_active() {
             Radius::Percentage(50.)
         } else {
             Radius::Pixels(5.)

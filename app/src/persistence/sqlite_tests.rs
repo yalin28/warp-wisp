@@ -183,7 +183,7 @@ fn assert_pending_contents(conn: &mut SqliteConnection) {
 
 #[test]
 fn migration_preserves_wal_and_pending_content_in_standalone_backup() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(true);
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("warp's.sqlite");
     std::fs::copy(
@@ -274,7 +274,7 @@ fn migration_import_keeps_old_history_and_never_replaces_existing_target() {
     conn.batch_execute("DROP TABLE notebooks").unwrap();
     drop(conn);
     import_legacy_database(&old, &target).unwrap();
-    let _lite = FeatureFlag::WarpLite.override_enabled(true);
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     let mut conn = setup_database(&target).unwrap();
     assert!(conn.batch_execute("SELECT * FROM notebooks").is_err());
     assert_eq!(
@@ -604,8 +604,8 @@ fn test_terminal_window_snapshot(vertical_tabs_panel_open: bool) -> WindowSnapsh
 }
 
 #[test]
-fn lite_restore_preserves_nested_terminals_and_selected_tab() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(true);
+fn wisp_restore_preserves_nested_terminals_and_selected_tab() {
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     let dir = tempfile::tempdir().unwrap();
     let mut conn = setup_database(&dir.path().join("warp.sqlite")).unwrap();
     let mut window = test_terminal_window_snapshot(false);
@@ -687,8 +687,8 @@ fn lite_restore_preserves_nested_terminals_and_selected_tab() {
 }
 
 #[test]
-fn lite_restore_skips_orphan_and_selects_previous_tab_at_end() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(true);
+fn wisp_restore_skips_orphan_and_selects_previous_tab_at_end() {
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     let dir = tempfile::tempdir().unwrap();
     let mut conn = setup_database(&dir.path().join("warp.sqlite")).unwrap();
     let mut window = test_terminal_window_snapshot(false);

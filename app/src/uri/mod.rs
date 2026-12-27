@@ -1541,8 +1541,8 @@ pub(crate) fn validate_custom_uri(url: &Url) -> Result<UriHost> {
     let host = UriHost::from_str(host_str)?;
 
     ensure!(
-        !crate::warp_lite::is_active() || host.is_local(url),
-        "Unsupported Warp Lite link"
+        !crate::warp_wisp::is_active() || host.is_local(url),
+        "Unsupported WarpWisp link"
     );
 
     // Check if this host is allowed to have arbitrary paths.

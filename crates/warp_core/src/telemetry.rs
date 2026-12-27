@@ -210,7 +210,7 @@ pub enum EnablementState {
 
 impl EnablementState {
     pub fn is_enabled(&self) -> bool {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             return false;
         }
         match self {

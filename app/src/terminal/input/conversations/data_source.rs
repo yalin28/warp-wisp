@@ -34,7 +34,7 @@ impl ConversationMenuDataSource {
     }
 
     fn entries(&self, app: &AppContext) -> Vec<(AgentConversationEntry, bool)> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Vec::new();
         }
         let policy = self.conversation_selection.as_ref(app);

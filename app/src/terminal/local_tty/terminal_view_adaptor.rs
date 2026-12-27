@@ -223,7 +223,7 @@ pub(crate) fn create_terminal_view_surface(
                 ctx,
             );
 
-            if !crate::warp_lite::is_active() {
+            if !crate::warp_wisp::is_active() {
                 terminal_manager.session_sharer = wire_up_terminal_view_session_sharing(
                     view,
                     current_prompt,

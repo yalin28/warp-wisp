@@ -111,7 +111,7 @@ impl DirectoryColorAddPicker {
             }
         });
 
-        let button = (!crate::warp_lite::is_active()).then(|| {
+        let button = (!crate::warp_wisp::is_active()).then(|| {
             ctx.add_typed_action_view(|_ctx| {
                 ActionButton::new_localized(BUTTON_LABEL, SecondaryTheme)
                     .with_icon(icons::Icon::Plus)

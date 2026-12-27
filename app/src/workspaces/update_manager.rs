@@ -56,7 +56,7 @@ impl TeamUpdateManager {
         model_event_sender: Option<SyncSender<ModelEvent>>,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             let network_status = NetworkStatus::handle(ctx);
             ctx.subscribe_to_model(&network_status, Self::handle_network_status_changed);
 
@@ -132,7 +132,7 @@ impl TeamUpdateManager {
     /// Starts a periodic poll for workspace metadata changes, if there isn't already
     /// an existing poll queued up.
     pub fn start_polling_for_workspace_metadata_updates(&mut self, ctx: &mut ModelContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let is_online = NetworkStatus::as_ref(ctx).is_online();
@@ -151,7 +151,7 @@ impl TeamUpdateManager {
     /// Returns a oneshot Receiver that resolves when the refresh completes (success or final failure).
     pub fn refresh_workspace_metadata(&mut self, ctx: &mut ModelContext<Self>) -> Receiver<()> {
         // Skip the refresh when logged out to avoid noisy auth errors.
-        if crate::warp_lite::is_active() || !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
+        if crate::warp_wisp::is_active() || !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
             let (tx, rx) = oneshot::channel::<()>();
             let _ = tx.send(());
             return rx;
@@ -206,7 +206,7 @@ impl TeamUpdateManager {
 
         // Don't poll when the user is logged out to avoid spamming auth errors in the logs.
         // Polling will be restarted when the user logs in via `initiate_data_pollers`.
-        if crate::warp_lite::is_active() || !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
+        if crate::warp_wisp::is_active() || !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
             self.should_poll_for_workspace_metadata_updates = false;
             return;
         }

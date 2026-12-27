@@ -243,7 +243,7 @@ impl UserWorkspaces {
         current_workspace_uid: Option<WorkspaceUid>,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(&ServerExperiments::handle(ctx), |me, _, event, ctx| {
                 let ServerExperimentsEvent::ExperimentsUpdated = event;
                 me.update_session_sharing_enablement(ctx);
@@ -781,7 +781,7 @@ impl UserWorkspaces {
             spaces.push(Space::Team { team_uid: team.uid });
         }
 
-        if !crate::warp_lite::is_active()
+        if !crate::warp_wisp::is_active()
             && FeatureFlag::SharedWithMe.is_enabled()
             && CloudModel::as_ref(ctx).has_directly_shared_objects(self, ctx)
         {
@@ -1655,7 +1655,7 @@ impl UserWorkspaces {
 
     /// Updates whether or not session sharing is enabled based on the current team's tier policy.
     fn update_session_sharing_enablement(&self, ctx: &AppContext) {
-        if crate::warp_lite::is_active() || cfg!(any(test, feature = "integration_tests")) {
+        if crate::warp_wisp::is_active() || cfg!(any(test, feature = "integration_tests")) {
             return;
         }
 

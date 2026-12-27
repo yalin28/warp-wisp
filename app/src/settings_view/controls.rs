@@ -20,7 +20,7 @@ use crate::menu::{Menu, MenuVariant};
 use crate::ui_components::icons::Icon;
 use crate::view_components::dropdown::{DropdownAction, DropdownStyle, TOP_MENU_BAR_HEIGHT};
 use crate::view_components::{Dropdown, DropdownItemAction, FilterableDropdown};
-use crate::warp_lite;
+use crate::warp_wisp;
 
 pub(super) const LABEL_SIZE: f32 = 14.;
 pub(super) const DETAIL_SIZE: f32 = 13.;
@@ -29,7 +29,7 @@ pub(super) const CONTROL_HEIGHT: f32 = TOP_MENU_BAR_HEIGHT;
 pub(super) const CONTROL_RADIUS: f32 = 9.;
 
 pub(super) fn control_width(default: f32) -> f32 {
-    if warp_lite::is_active() {
+    if warp_wisp::is_active() {
         CONTROL_WIDTH
     } else {
         default
@@ -37,7 +37,7 @@ pub(super) fn control_width(default: f32) -> f32 {
 }
 
 pub(super) fn editor_text(appearance: &Appearance) -> TextOptions {
-    if warp_lite::is_active() {
+    if warp_wisp::is_active() {
         TextOptions::ui_text(Some(DETAIL_SIZE), appearance)
     } else {
         TextOptions::ui_font_size(appearance)
@@ -89,7 +89,7 @@ pub(super) fn action_button(
 
 pub(super) fn settings_slider(appearance: &Appearance, handle: SliderStateHandle) -> Slider {
     let slider = appearance.ui_builder().slider(handle);
-    if !warp_lite::is_active() {
+    if !warp_wisp::is_active() {
         return slider;
     }
     let theme = appearance.theme();
@@ -107,14 +107,14 @@ pub(super) fn filterable_dropdown<A: DropdownItemAction>(
     width: f32,
     ctx: &mut ViewContext<FilterableDropdown<A>>,
 ) -> FilterableDropdown<A> {
-    let mut dropdown = if warp_lite::is_active() {
+    let mut dropdown = if warp_wisp::is_active() {
         FilterableDropdown::new_with_menu(settings_menu(), ctx)
     } else {
         FilterableDropdown::new(ctx)
     };
     dropdown.set_top_bar_max_width(control_width(width));
     dropdown.set_menu_width(width, ctx);
-    if warp_lite::is_active() {
+    if warp_wisp::is_active() {
         dropdown.set_style(field_style(Appearance::as_ref(ctx)));
         dropdown.set_vertical_margin(0.);
     }
@@ -127,7 +127,7 @@ pub(super) fn settings_text_input(
     mut style: UiComponentStyles,
     ctx: &AppContext,
 ) -> TextInput<EditorView> {
-    if warp_lite::is_active() {
+    if warp_wisp::is_active() {
         let theme = appearance.theme();
         let border = style.border_color.unwrap_or_else(|| {
             theme
@@ -149,7 +149,7 @@ pub(super) fn settings_text_input(
 pub(super) fn settings_dropdown<A: DropdownItemAction>(
     ctx: &mut ViewContext<Dropdown<A>>,
 ) -> Dropdown<A> {
-    if !warp_lite::is_active() {
+    if !warp_wisp::is_active() {
         return Dropdown::new(ctx);
     }
     let mut dropdown = Dropdown::new_with_menu(settings_menu(), ctx);
@@ -206,7 +206,7 @@ pub(super) trait SettingsSwitch {
 
 impl SettingsSwitch for UiBuilder {
     fn settings_switch(&self, state: SwitchStateHandle) -> Switch {
-        if !warp_lite::is_active() {
+        if !warp_wisp::is_active() {
             return self.switch(state);
         }
         let theme = self.warp_theme();

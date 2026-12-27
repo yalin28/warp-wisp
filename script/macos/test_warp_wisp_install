@@ -2,15 +2,17 @@
 """Verify installation and rollback with a signed bundle and a temporary destination."""
 
 import argparse
+import os
 import plistlib
 import runpy
+import sqlite3
 import subprocess
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from warp_lite_version import version_for_build
+from warp_wisp_version import version_for_build, version_for_tags
 
 
 def check_release_versions():
@@ -18,14 +20,18 @@ def check_release_versions():
         return datetime.fromisoformat(local_time).astimezone(timezone.utc).strftime("%Y%m%d.%H%M%S")
 
     with tempfile.TemporaryDirectory() as root:
-        app = Path(root) / "Warp Lite.app"
+        app = Path(root) / "WarpWisp.app"
         plist = app / "Contents/Info.plist"
         first = build("2026-12-26T10:00:00")
         later = build("2026-12-26T23:59:59")
+        assert version_for_tags(first, []) == "26.1226.1"
+        tags = ["v26.1226.11", "v26.1226.2", "v26.1225.40", "v26.1226.15-rc", "archive/v2"]
+        assert version_for_tags(later, tags) == "26.1226.12"
+        assert version_for_tags(build("2026-12-27T00:00:00"), tags) == "26.1227.1"
         assert version_for_build(first, app) == "26.1226.1"
         plist.parent.mkdir(parents=True)
         info = {
-            "CFBundleIdentifier": "dev.warp.WarpLite",
+            "CFBundleIdentifier": "io.github.yalin28.WarpWisp",
             "CFBundleVersion": first,
             "CFBundleShortVersionString": "2026.12.26",
         }
@@ -41,16 +47,52 @@ def check_release_versions():
         print("CalVer migration, preview, reinstall and local day rollover verified")
 
 
+def check_import():
+    with tempfile.TemporaryDirectory(prefix="WarpWisp import ") as root:
+        home = Path(root)
+        support = home / "Library/Application Support"
+        old = support / "dev.warp.WarpLite/warp.sqlite"
+        new = support / "io.github.yalin28.WarpWisp/warp.sqlite"
+        old.parent.mkdir(parents=True)
+        with sqlite3.connect(old) as db:
+            db.execute("CREATE TABLE commands (command TEXT)")
+            db.execute("INSERT INTO commands VALUES ('pwd')")
+        db.close()
+        config = home / ".warp-lite"
+        config.mkdir()
+        (config / "settings.toml").write_text('language = "zh-CN"')
+        (config / ".mcp.json").write_text("{}")
+        preferences = home / "Library/Preferences"
+        preferences.mkdir()
+        prefs = {"TestPreference": True}
+        (preferences / "dev.warp.WarpLite.plist").write_bytes(plistlib.dumps(prefs))
+
+        importer = Path(__file__).resolve().with_name("import_warp_wisp_data")
+        env = dict(os.environ, HOME=root)
+        subprocess.run([importer], env=env, check=True)
+        with sqlite3.connect(new) as db:
+            assert db.execute("SELECT * FROM commands").fetchall() == [("pwd",)]
+        db.close()
+        assert old.exists() and (config / ".mcp.json").exists()
+        assert (home / ".warp-wisp/settings.toml").read_text() == 'language = "zh-CN"'
+        assert not (home / ".warp-wisp/.mcp.json").exists()
+        imported = preferences / "io.github.yalin28.WarpWisp.plist"
+        assert plistlib.loads(imported.read_bytes()) == prefs
+        result = subprocess.run([importer], env=env, capture_output=True)
+        assert result.returncode != 0 and b"already exists" in result.stderr
+        print("Legacy import and overwrite protection verified")
+
+
 def install_with_registrar(source, dest, registrar):
     # Exercise real copies, signature checks and swaps without registering a test app.
-    with patch("warp_lite_registration.LSREGISTER", registrar):
-        installer = runpy.run_path(str(Path(__file__).with_name("install_warp_lite")))
+    with patch("warp_wisp_registration.LSREGISTER", registrar):
+        installer = runpy.run_path(str(Path(__file__).with_name("install_warp_wisp")))
         installer["install"](source, dest)
 
 
 def check_install(source):
-    with tempfile.TemporaryDirectory(prefix=".warp-lite-install-") as root:
-        dest = Path(root).resolve() / "Warp Lite.app"
+    with tempfile.TemporaryDirectory(prefix=".warp-wisp-install-") as root:
+        dest = Path(root).resolve() / "WarpWisp.app"
         install_with_registrar(source, dest, "/usr/bin/true")
         original = dest.stat().st_ino
 
@@ -76,4 +118,5 @@ if __name__ == "__main__":
     parser.add_argument("app", type=Path)
     args = parser.parse_args()
     check_release_versions()
+    check_import()
     check_install(args.app.resolve())

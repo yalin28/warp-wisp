@@ -295,7 +295,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         .with_enabled(|| FeatureFlag::AllowIgnoringInputSuggestions.is_enabled()),
     ];
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         toggle_binding_pairs.push(ToggleSettingActionPair::new(
             "reuse existing SSH ControlMaster in the Warp SSH wrapper",
             builder(SettingsAction::FeaturesPageToggle(
@@ -439,7 +439,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         ),
     );
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         toggle_binding_pairs.push(
             ToggleSettingActionPair::new(
                 "input hint text",
@@ -2580,7 +2580,7 @@ impl FeaturesPageView {
 
         PageType::new_categorized(
             categories,
-            crate::warp_lite::is_active().then(|| PageTitle::new("Terminal features")),
+            crate::warp_wisp::is_active().then(|| PageTitle::new("Terminal features")),
         )
     }
 
@@ -3290,7 +3290,7 @@ impl FeaturesPageView {
             )
             .on_dismiss(move |ctx, _| ctx.dispatch_typed_action(action.clone()))
             .finish();
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 return value_row(label, field, appearance);
             }
             Container::new(
@@ -3316,7 +3316,7 @@ impl FeaturesPageView {
             .finish()
         };
         Flex::column()
-            .with_spacing(if crate::warp_lite::is_active() {
+            .with_spacing(if crate::warp_wisp::is_active() {
                 12.
             } else {
                 0.
@@ -3358,8 +3358,8 @@ impl FeaturesPageView {
         quake_mode_settings: &QuakeModeSettings,
         appearance: &Appearance,
     ) -> Box<dyn Element> {
-        if crate::warp_lite::is_active() {
-            return lite_switch_row(
+        if crate::warp_wisp::is_active() {
+            return wisp_switch_row(
                 "Autohides on loss of keyboard focus",
                 self.button_mouse_states
                     .quake_mode_pin_window_switch
@@ -3410,7 +3410,7 @@ impl FeaturesPageView {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Flex::column()
                 .with_spacing(12.)
                 .with_child(value_row(
@@ -3492,7 +3492,7 @@ impl FeaturesPageView {
             ctx.dispatch_typed_action(FeaturesPageAction::SetLongRunningNotificationThreshold)
         })
         .finish();
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return value_row("Minimum duration (seconds)", threshold, appearance);
         }
         Flex::row()
@@ -4294,14 +4294,14 @@ impl SettingsWidget for LoginItemWidget {
         let general_settings = GeneralSettings::as_ref(app);
         let ui_builder = appearance.ui_builder();
         #[cfg(target_os = "macos")]
-        let label = if crate::warp_lite::is_active() {
-            "Start Warp Lite at login (requires macOS 13+)"
+        let label = if crate::warp_wisp::is_active() {
+            "Start WarpWisp at login (requires macOS 13+)"
         } else {
             "Start Warp at login (requires macOS 13+)"
         };
         #[cfg(not(target_os = "macos"))]
-        let label = if crate::warp_lite::is_active() {
-            "Start Warp Lite at login"
+        let label = if crate::warp_wisp::is_active() {
+            "Start WarpWisp at login"
         } else {
             "Start Warp at login"
         };
@@ -4490,8 +4490,8 @@ impl SettingsWidget for DefaultTerminalWidget {
         if default_terminal.is_warp_default() {
             ui_builder
                 .wrappable_text(
-                    crate::localization::text_owned(if crate::warp_lite::is_active() {
-                        "Warp Lite is the default terminal"
+                    crate::localization::text_owned(if crate::warp_wisp::is_active() {
+                        "WarpWisp is the default terminal"
                     } else {
                         "Warp is the default terminal"
                     }),
@@ -4507,8 +4507,8 @@ impl SettingsWidget for DefaultTerminalWidget {
         } else {
             ui_builder
                 .link(
-                    crate::localization::text_owned(if crate::warp_lite::is_active() {
-                        "Make Warp Lite the default terminal"
+                    crate::localization::text_owned(if crate::warp_wisp::is_active() {
+                        "Make WarpWisp the default terminal"
                     } else {
                         "Make Warp the default terminal"
                     }),
@@ -4585,7 +4585,7 @@ impl SettingsWidget for BlockLimitWidget {
     }
 }
 
-fn lite_switch_row(
+fn wisp_switch_row(
     label: &str,
     state: SwitchStateHandle,
     checked: bool,
@@ -4629,8 +4629,8 @@ impl SettingsWidget for DesktopNotificationsWidget {
         let ui_builder = appearance.ui_builder();
         let mut column = Flex::column();
         column.add_child(render_body_item::<FeaturesPageAction>(
-            (if crate::warp_lite::is_active() {
-                "Receive desktop notifications from Warp Lite"
+            (if crate::warp_wisp::is_active() {
+                "Receive desktop notifications from WarpWisp"
             } else {
                 "Receive desktop notifications from Warp"
             })
@@ -4670,10 +4670,10 @@ impl SettingsWidget for DesktopNotificationsWidget {
             session_settings.notifications.mode,
             NotificationsMode::Enabled
         ) {
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 let notifications = &session_settings.notifications;
                 let toggles = [
-                    lite_switch_row(
+                    wisp_switch_row(
                         "Notify when long-running commands finish",
                         self.long_running_switch.clone(),
                         notifications.is_long_running_enabled,
@@ -4681,7 +4681,7 @@ impl SettingsWidget for DesktopNotificationsWidget {
                         appearance,
                     ),
                     view.render_long_running_notifications_setting(notifications, appearance, app),
-                    lite_switch_row(
+                    wisp_switch_row(
                         "Notify when a command needs your attention to continue",
                         self.attention_switch.clone(),
                         notifications.is_needs_attention_enabled,
@@ -4689,7 +4689,7 @@ impl SettingsWidget for DesktopNotificationsWidget {
                         appearance,
                     ),
                     #[cfg(target_os = "macos")]
-                    lite_switch_row(
+                    wisp_switch_row(
                         "Play notification sounds",
                         self.sound_switch.clone(),
                         notifications.play_notification_sound,
@@ -4754,7 +4754,7 @@ impl SettingsWidget for StartupShellWidget {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return ChildView::new(&view.startup_shell_view).finish();
         }
         Flex::column()
@@ -4796,7 +4796,7 @@ impl SettingsWidget for WorkingDirectoryWidget {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return ChildView::new(&view.working_directory_view).finish();
         }
         Flex::column()
@@ -4866,7 +4866,7 @@ impl SettingsWidget for ExtraMetaKeysWidget {
             .local_only_icon_tooltip_states
             .borrow_mut();
         Flex::column()
-            .with_spacing(if crate::warp_lite::is_active() {
+            .with_spacing(if crate::warp_wisp::is_active() {
                 14.
             } else {
                 0.
@@ -5830,7 +5830,7 @@ impl SettingsWidget for TabKeyBehaviorWidget {
                     .ui_builder()
                     .span(crate::localization::text_owned("Tab key behavior"))
                     .with_style(UiComponentStyles {
-                        font_size: Some(if crate::warp_lite::is_active() {
+                        font_size: Some(if crate::warp_wisp::is_active() {
                             controls::LABEL_SIZE
                         } else {
                             CONTENT_FONT_SIZE + 1.
@@ -5840,7 +5840,7 @@ impl SettingsWidget for TabKeyBehaviorWidget {
                     .build()
                     .finish(),
             );
-        if !crate::warp_lite::is_active()
+        if !crate::warp_wisp::is_active()
             && *CloudPreferencesSettings::as_ref(app).settings_sync_enabled
         {
             tab_key_span.add_child(render_local_only_icon(
@@ -6173,7 +6173,7 @@ impl SmartSelectWidget {
             )
             .finish();
         let label = "Characters considered part of a word";
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return value_row(label, control, appearance);
         }
         Flex::column()

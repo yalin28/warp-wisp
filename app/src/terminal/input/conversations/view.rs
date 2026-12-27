@@ -135,7 +135,7 @@ impl InlineConversationMenuView {
             }
         });
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             let active_agent_views_model = ActiveAgentViewsModel::handle(ctx);
             ctx.subscribe_to_model(&active_agent_views_model, |me, _, _, ctx| {
                 if me

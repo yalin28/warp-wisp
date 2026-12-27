@@ -164,7 +164,7 @@ impl Input {
         let mut mode = mode;
 
         // We don't show input command decorations in AI mode, but we keep slash command prefix highlighting.
-        if !crate::warp_lite::is_active()
+        if !crate::warp_wisp::is_active()
             && (self.ai_input_model.as_ref(ctx).is_ai_input_enabled()
                 || (FeatureFlag::AgentView.is_enabled()
                     && self

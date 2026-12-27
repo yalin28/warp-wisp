@@ -224,7 +224,7 @@ impl CLISubagentController {
         terminal_view_id: EntityId,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             let history_model = BlocklistAIHistoryModel::handle(ctx);
             ctx.subscribe_to_model(&history_model, Self::handle_history_model_event);
         }

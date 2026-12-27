@@ -90,12 +90,12 @@ pub enum ChipMenuType {
 }
 
 impl ChipMenuType {
-    fn is_lite_picker(self) -> bool {
-        matches!(self, Self::Directories | Self::Branches) && crate::warp_lite::is_active()
+    fn is_wisp_picker(self) -> bool {
+        matches!(self, Self::Directories | Self::Branches) && crate::warp_wisp::is_active()
     }
 
     fn selection_colors(self, theme: &WarpTheme) -> (ColorU, Fill) {
-        if self.is_lite_picker() {
+        if self.is_wisp_picker() {
             let accent = theme.accent();
             return (theme.font_color(accent).into_solid(), accent);
         }
@@ -112,7 +112,7 @@ impl ChipMenuType {
     }
 
     fn style_row(self, row: Container, divider: Border) -> Container {
-        if self.is_lite_picker() {
+        if self.is_wisp_picker() {
             row.with_horizontal_margin(PICKER_INSET)
                 .with_horizontal_padding(LABEL_HORIZONTAL_PADDING - PICKER_INSET)
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
@@ -1363,7 +1363,7 @@ impl View for DisplayChipMenu {
         // Create vertical flex container for main content + search input + sticky fixed footer option
         let mut main_container = Flex::column();
 
-        let lite_picker = self.chip_menu_type.is_lite_picker();
+        let wisp_picker = self.chip_menu_type.is_wisp_picker();
         let border_radius = Radius::Pixels(6.);
 
         match self.chip_menu_type {
@@ -1402,7 +1402,7 @@ impl View for DisplayChipMenu {
                         .finish();
 
                     let search = Container::new(search_input).with_vertical_padding(2.);
-                    let search = if lite_picker {
+                    let search = if wisp_picker {
                         search
                             .with_uniform_margin(PICKER_INSET)
                             .with_horizontal_padding(SEARCH_INPUT_HORIZONTAL_PADDING - PICKER_INSET)
@@ -1437,7 +1437,7 @@ impl View for DisplayChipMenu {
         }
 
         let menu_card = {
-            let menu_container = if lite_picker {
+            let menu_container = if wisp_picker {
                 inset_menu_container(main_container.finish(), appearance)
             } else {
                 let container = Container::new(main_container.finish())

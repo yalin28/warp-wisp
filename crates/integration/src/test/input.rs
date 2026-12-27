@@ -25,7 +25,7 @@ use super::new_builder;
 use crate::Builder;
 
 #[cfg(target_os = "macos")]
-pub fn test_lite_local_completions() -> Builder {
+pub fn test_wisp_local_completions() -> Builder {
     use std::os::unix::fs::PermissionsExt;
 
     use warp::integration_testing::terminal::{
@@ -36,7 +36,7 @@ pub fn test_lite_local_completions() -> Builder {
 
     use crate::util::{ShellRcType, write_rc_files_for_test};
 
-    FeatureFlag::WarpLite.set_enabled(true);
+    FeatureFlag::WarpWisp.set_enabled(true);
     let run = |command: &str| {
         execute_command_for_single_terminal_in_tab(
             0,

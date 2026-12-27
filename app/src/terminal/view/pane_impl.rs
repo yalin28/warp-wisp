@@ -110,7 +110,7 @@ impl TerminalView {
     }
 
     pub fn refresh_pane_header(&mut self, ctx: &mut ViewContext<Self>) {
-        let is_active_session = !crate::warp_lite::is_active() && self.is_active_session(ctx);
+        let is_active_session = !crate::warp_wisp::is_active() && self.is_active_session(ctx);
         self.pane_configuration
             .update(ctx, move |pane_config, ctx| {
                 pane_config.set_show_active_pane_indicator(is_active_session, ctx);
@@ -303,7 +303,7 @@ impl TerminalView {
                 theme.background(),
             )
         };
-        let pane_indicator = if crate::warp_lite::is_active() {
+        let pane_indicator = if crate::warp_wisp::is_active() {
             self.render_terminal_mode_indicator(app)
         } else {
             let should_render_ambient_agent_indicator = self.is_cloud_agent_session(app);
@@ -502,7 +502,7 @@ impl TerminalView {
         }
     }
 
-    pub(super) fn lite_header_label(&self, ctx: &AppContext) -> String {
+    pub(super) fn wisp_header_label(&self, ctx: &AppContext) -> String {
         if let Some(program) = &self.running_program {
             return program.clone();
         }
@@ -517,7 +517,7 @@ impl TerminalView {
         }
     }
 
-    fn render_lite_header(
+    fn render_wisp_header(
         &self,
         header_ctx: &view::HeaderRenderContext,
         app: &AppContext,
@@ -543,7 +543,7 @@ impl TerminalView {
             .with_child(
                 ConstrainedBox::new(
                     Text::new_inline(
-                        self.lite_header_label(app),
+                        self.wisp_header_label(app),
                         appearance.ui_font_family(),
                         appearance.ui_font_size(),
                     )
@@ -571,7 +571,7 @@ impl TerminalView {
                 )
                 .finish(),
             );
-        Hoverable::new(self.mouse_states.lite_header.clone(), |hover| {
+        Hoverable::new(self.mouse_states.wisp_header.clone(), |hover| {
             let mut add_button =
                 |icon,
                  label: &'static str,
@@ -621,14 +621,14 @@ impl TerminalView {
                 add_button(
                     icons::Icon::SplitRight,
                     "Split pane right",
-                    "lite_split_right",
+                    "wisp_split_right",
                     self.mouse_states.split_right.clone(),
                     PaneHeaderAction::CustomAction(TerminalAction::SplitRight(None)),
                 );
                 add_button(
                     icons::Icon::SplitDown,
                     "Split pane down",
-                    "lite_split_down",
+                    "wisp_split_down",
                     self.mouse_states.split_down.clone(),
                     PaneHeaderAction::CustomAction(TerminalAction::SplitDown(None)),
                 );
@@ -642,14 +642,14 @@ impl TerminalView {
                 add_button(
                     icon,
                     label,
-                    "lite_zoom_pane",
+                    "wisp_zoom_pane",
                     self.mouse_states.maximize_pane.clone(),
                     PaneHeaderAction::CustomAction(TerminalAction::ToggleMaximizePane),
                 );
                 add_button(
                     icons::Icon::X,
                     "Close pane",
-                    "lite_close_pane",
+                    "wisp_close_pane",
                     header_ctx.close_button_mouse_state.clone(),
                     PaneHeaderAction::Close,
                 );
@@ -739,7 +739,7 @@ impl BackingView for TerminalView {
         &self,
         ctx: &AppContext,
     ) -> Vec<MenuItem<Self::PaneHeaderOverflowMenuAction>> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Vec::new();
         }
 
@@ -817,7 +817,7 @@ impl BackingView for TerminalView {
     }
 
     fn should_render_header(&self, app: &AppContext) -> bool {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return true;
         }
         let is_shared = self
@@ -838,9 +838,9 @@ impl BackingView for TerminalView {
         header_ctx: &view::HeaderRenderContext<'_>,
         app: &AppContext,
     ) -> view::HeaderContent {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return view::HeaderContent::Custom {
-                element: self.render_lite_header(header_ctx, app),
+                element: self.render_wisp_header(header_ctx, app),
                 has_custom_draggable_behavior: false,
             };
         }

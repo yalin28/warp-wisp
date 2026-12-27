@@ -241,7 +241,7 @@ impl BlocklistAIInputModel {
         ctx: &mut ModelContext<Self>,
     ) -> Self {
         // Reactively restore input config when CLI agent rich input closes.
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &CLIAgentSessionsModel::handle(ctx),
                 move |me, _, event, ctx| {
@@ -453,7 +453,7 @@ impl BlocklistAIInputModel {
         decision_source: Option<InputTypeAutoDetectionSource>,
         ctx: &mut ModelContext<Self>,
     ) -> bool {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             return false;
         }
 
@@ -535,7 +535,7 @@ impl BlocklistAIInputModel {
     /// Returns whether autodetection is enabled for the current context, layering view-agnostic
     /// guards (agent in control, pending attachments) over the view policy's setting lookup.
     pub fn is_autodetection_enabled_for_current_context(&self, app: &AppContext) -> bool {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             return false;
         }
         // If the agent is in control or tagged in, don't run autodetection.

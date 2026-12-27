@@ -8,7 +8,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from warp_lite_registration import unregister
+from warp_wisp_registration import unregister
 
 
 def detach_images(directory):
@@ -21,7 +21,7 @@ def detach_images(directory):
             mount = entity.get("mount-point")
             if not mount:
                 continue
-            unregister(Path(mount) / "Warp Lite.app")
+            unregister(Path(mount) / "WarpWisp.app")
             for delay in (0, 1, 2, 4):
                 time.sleep(delay)
                 if subprocess.run(["hdiutil", "detach", mount]).returncode == 0:
@@ -34,9 +34,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     directory = parser.parse_args().directory.resolve()
-    if not directory.name.startswith(".warp-lite-dmg."):
-        parser.error("Expected a temporary Warp Lite image directory")
-    if not (directory / "Warp Lite.dmg").exists():
+    if not directory.name.startswith(".warp-wisp-dmg."):
+        parser.error("Expected a temporary WarpWisp image directory")
+    if not (directory / "WarpWisp.dmg").exists():
         detach_images(directory)
 
     # Finder can register the app before create-dmg ejects its randomly named volume.
@@ -45,4 +45,4 @@ if __name__ == "__main__":
         for line in log.read_text(errors="replace").splitlines():
             match = re.fullmatch(r"Mount dir:\s+(/Volumes/dmg\.[A-Za-z0-9]+)", line)
             if match and not Path(match[1]).exists():
-                unregister(Path(match[1]) / "Warp Lite.app")
+                unregister(Path(match[1]) / "WarpWisp.app")

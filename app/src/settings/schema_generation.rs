@@ -24,7 +24,7 @@ pub fn dump_settings_schema(output_path: Option<&Path>) -> Result<()> {
     Ok(())
 }
 
-fn available_in_lite(entry: &SettingSchemaEntry) -> bool {
+fn available_in_wisp(entry: &SettingSchemaEntry) -> bool {
     if !(entry.surfaces_fn)().includes(SettingsMode::Gui) {
         return false;
     }
@@ -88,13 +88,13 @@ fn available_in_lite(entry: &SettingSchemaEntry) -> bool {
 }
 
 fn settings_schema_json(is_flag_enabled: impl Fn(FeatureFlag) -> bool) -> Result<String> {
-    let lite = is_flag_enabled(FeatureFlag::WarpLite);
+    let wisp = is_flag_enabled(FeatureFlag::WarpWisp);
     let mut generator = SchemaGenerator::default();
     let mut root_properties = Map::new();
     let mut entry_count = 0;
 
     for entry in inventory::iter::<SettingSchemaEntry> {
-        if entry.is_private || (lite && !available_in_lite(entry)) {
+        if entry.is_private || (wisp && !available_in_wisp(entry)) {
             continue;
         }
 
@@ -166,7 +166,7 @@ fn settings_schema_json(is_flag_enabled: impl Fn(FeatureFlag) -> bool) -> Result
     }
 
     let mut root_value = Value::Object(root);
-    if lite {
+    if wisp {
         for pointer in [
             "/properties/notifications/properties/preferences/default",
             "/$defs/NotificationsSettings/properties",

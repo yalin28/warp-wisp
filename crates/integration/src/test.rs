@@ -6867,15 +6867,15 @@ pub fn test_undo_close_stack_timeout_cleanup() -> Builder {
         )
 }
 
-/// Manual macOS reference frames for the Lite workspace.
-pub fn test_lite_workspace_baseline() -> Builder {
+/// Manual macOS reference frames for the WarpWisp workspace.
+pub fn test_wisp_workspace_baseline() -> Builder {
     use warp::workspace::tab_settings::TabSettings;
 
-    FeatureFlag::WarpLite.set_enabled(true);
+    FeatureFlag::WarpWisp.set_enabled(true);
     FeatureFlag::VerticalTabs.set_enabled(true);
     let tabs = |vertical| {
         TestStep::new("Set tab orientation").with_action(move |app, _, _| {
-            assert!(FeatureFlag::WarpLite.is_enabled());
+            assert!(FeatureFlag::WarpWisp.is_enabled());
             TabSettings::handle(app).update(app, |settings, ctx| {
                 settings.use_vertical_tabs.set_value(vertical, ctx).unwrap();
             });
@@ -6888,8 +6888,7 @@ pub fn test_lite_workspace_baseline() -> Builder {
         .with_step(tabs(false).add_assertion(assert_input_mode(InputMode::Waterfall)))
         .with_step(clear_blocklist_to_remove_bootstrapped_blocks())
         .with_step(warp::integration_testing::terminal::execute_echo_str(
-            0,
-            "Warp Lite",
+            0, "WarpWisp",
         ))
         .with_step(capture("single.png"))
         .with_step(execute_command_for_single_terminal_in_tab(
@@ -6926,7 +6925,7 @@ pub fn test_lite_workspace_baseline() -> Builder {
             .with_step(wait_until_bootstrapped_single_pane_for_tab(index));
     }
     builder
-        .with_step(TestStep::new("Split right").with_click_on_saved_position("lite_split_right"))
+        .with_step(TestStep::new("Split right").with_click_on_saved_position("wisp_split_right"))
         .with_step(wait_until_bootstrapped_pane(3, 1))
         .with_step(TestStep::new("Split down").with_keystrokes(&["cmdorctrl-shift-D"]))
         .with_step(wait_until_bootstrapped_pane(3, 2))
@@ -6940,7 +6939,7 @@ pub fn test_lite_workspace_baseline() -> Builder {
         .with_step(capture("split.png"))
         .with_step(
             TestStep::new("Maximize active pane")
-                .with_click_on_saved_position("lite_zoom_pane")
+                .with_click_on_saved_position("wisp_zoom_pane")
                 .add_assertion(|app, window_id| {
                     pane_group_view(app, window_id, 3).read(app, |group, ctx| {
                         async_assert!(group.is_focused_pane_maximized(ctx))
@@ -6950,7 +6949,7 @@ pub fn test_lite_workspace_baseline() -> Builder {
         .with_step(capture("zoom.png"))
         .with_step(
             TestStep::new("Restore split layout")
-                .with_click_on_saved_position("lite_zoom_pane")
+                .with_click_on_saved_position("wisp_zoom_pane")
                 .add_assertion(|app, window_id| {
                     pane_group_view(app, window_id, 3).read(app, |group, ctx| {
                         async_assert!(
@@ -6977,12 +6976,12 @@ pub fn test_lite_workspace_baseline() -> Builder {
         .with_step(TestStep::new("Return to first tab").with_keystrokes(&["cmd-1"]))
         .with_step(
             TestStep::new("Split single terminal down")
-                .with_click_on_saved_position("lite_split_down"),
+                .with_click_on_saved_position("wisp_split_down"),
         )
         .with_step(wait_until_bootstrapped_pane(0, 1))
         .with_step(
             TestStep::new("Close focused pane")
-                .with_click_on_saved_position("lite_close_pane")
+                .with_click_on_saved_position("wisp_close_pane")
                 .add_assertion(|app, window_id| {
                     pane_group_view(app, window_id, 0).read(app, |group, _| {
                         async_assert_eq!(group.visible_pane_count(), 1)

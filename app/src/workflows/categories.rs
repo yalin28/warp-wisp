@@ -1257,7 +1257,7 @@ impl VoltronFeatureViewMeta for CategoriesView {
             self.load_project_workflows(active_path, ctx);
         }
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             self.load_cloud_workflows(ctx);
         }
         self.selected_workflow_index = 0;

@@ -25,14 +25,14 @@ impl AppId {
         }
     }
 
-    /// Parses an three-component app identifier string (e.g.: com.example.App)
-    /// into an [`AppId`].
+    /// Parses a reverse-DNS app ID, including IDs with an `io.github` qualifier.
     pub fn parse(app_id: &str) -> anyhow::Result<Self> {
-        let &[qualifier, organization, application_name] =
-            app_id.splitn(4, '.').collect_vec().as_slice()
-        else {
-            anyhow::bail!("App ID does not contain three components, separated by periods.");
-        };
+        let (qualifier, organization, application_name) =
+            match *app_id.splitn(5, '.').collect_vec().as_slice() {
+                [qualifier, organization, name] => (qualifier, organization, name),
+                ["io", "github", organization, name] => ("io.github", organization, name),
+                _ => anyhow::bail!("Expected an app qualifier, organization and name."),
+            };
         Ok(Self {
             qualifier: Cow::Owned(qualifier.to_owned()),
             organization: Cow::Owned(organization.to_owned()),

@@ -2341,7 +2341,7 @@ impl<A: Action + Clone> SubMenu<A> {
 impl<A: Action + Clone> Menu<A> {
     pub(crate) fn context_menu() -> Self {
         let menu = Self::new().prevent_interaction_with_other_elements();
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             menu.with_width(INSET_MENU_WIDTH)
                 .with_menu_variant(MenuVariant::Inset)
         } else {

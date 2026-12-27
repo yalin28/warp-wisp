@@ -456,7 +456,7 @@ impl Input {
             });
         }
 
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return false;
         }
 

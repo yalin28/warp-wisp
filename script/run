@@ -31,9 +31,9 @@ if command -v warp-channel-config &>/dev/null; then
     WARP_BIN_NAME="warp"
     WARP_CHANNEL="local"
 else
-    WARP_BIN_NAME="warp-oss"
+    WARP_BIN_NAME="warp-wisp"
     WARP_CHANNEL="oss"
-    FEATURES="$FEATURES,warp_lite"
+    FEATURES="$FEATURES,warp_wisp"
 fi
 
 # Shared argument parsing. macOS-specific flags (--dont-open,

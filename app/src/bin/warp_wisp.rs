@@ -6,13 +6,13 @@ use anyhow::Result;
 use warp_core::AppId;
 use warp_core::channel::{Channel, ChannelConfig, ChannelState, OzConfig, WarpServerConfig};
 
-// Simple wrapper around warp::run() for Warp OSS builds.
+// Simple wrapper around warp::run() for WarpWisp builds.
 fn main() -> Result<()> {
     let mut state = ChannelState::new(
         Channel::Oss,
         ChannelConfig {
-            app_id: AppId::new("dev", "warp", "WarpLite"),
-            logfile_name: "warp-lite.log".into(),
+            app_id: AppId::new("io.github", "yalin28", "WarpWisp"),
+            logfile_name: "warp-wisp.log".into(),
             server_config: WarpServerConfig {
                 server_root_url: "warp-local://disabled".into(),
                 rtc_server_url: "warp-local://disabled".into(),
@@ -30,7 +30,7 @@ fn main() -> Result<()> {
             mcp_static_config: None,
         },
     )
-    .with_additional_features(&[warp_core::features::FeatureFlag::WarpLite]);
+    .with_additional_features(&[warp_core::features::FeatureFlag::WarpWisp]);
     if cfg!(debug_assertions) {
         state = state.with_additional_features(warp_core::features::DEBUG_FLAGS);
     }
@@ -39,10 +39,10 @@ fn main() -> Result<()> {
     #[cfg(target_os = "macos")]
     {
         unsafe extern "C" {
-            fn warp_lite_start_check();
+            fn warp_wisp_start_check();
         }
         // SAFETY: main-thread initialization, before the first window opens.
-        unsafe { warp_lite_start_check() };
+        unsafe { warp_wisp_start_check() };
     }
     warp::run()
 }
@@ -57,15 +57,15 @@ embed_plist::embed_info_plist_bytes!(r#"
     <key>CFBundleDevelopmentRegion</key>
     <string>English</string>
     <key>CFBundleDisplayName</key>
-    <string>Warp Lite</string>
+    <string>WarpWisp</string>
     <key>CFBundleExecutable</key>
-    <string>warp-oss</string>
+    <string>warp-wisp</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.warp.WarpLite</string>
+    <string>io.github.yalin28.WarpWisp</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Warp Lite</string>
+    <string>WarpWisp</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>LSApplicationCategoryType</key>
@@ -75,7 +75,7 @@ embed_plist::embed_info_plist_bytes!(r#"
     <key>UIDesignRequiresCompatibility</key>
     <true/>
     <key>CFBundleURLTypes</key>
-    <array><dict><key>CFBundleURLName</key><string>Custom App</string><key>CFBundleURLSchemes</key><array><string>warplite</string></array></dict></array>
+    <array><dict><key>CFBundleURLName</key><string>Custom App</string><key>CFBundleURLSchemes</key><array><string>warpwisp</string></array></dict></array>
     <key>NSHumanReadableCopyright</key>
     <string>© 2026, Denver Technologies, Inc</string>
     </dict>

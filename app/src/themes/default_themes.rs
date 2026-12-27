@@ -273,7 +273,7 @@ pub fn dark_theme() -> WarpTheme {
 }
 
 pub fn light_theme() -> WarpTheme {
-    let accent = if crate::warp_lite::is_active() {
+    let accent = if crate::warp_wisp::is_active() {
         0x2866D5FF
     } else {
         0x00C2FFFF

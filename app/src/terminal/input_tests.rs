@@ -646,9 +646,9 @@ fn select_first_command_line_of_block(
 }
 
 #[test]
-fn lite_preserves_shell_prefixes_and_rejects_ai_mode_changes() {
+fn wisp_preserves_shell_prefixes_and_rejects_ai_mode_changes() {
     App::test((), |mut app| async move {
-        let _lite = FeatureFlag::WarpLite.override_enabled(true);
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
         initialize_app(&mut app);
         let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
         let input = terminal.read(&app, |terminal, _| terminal.input().clone());
@@ -690,9 +690,9 @@ fn lite_preserves_shell_prefixes_and_rejects_ai_mode_changes() {
 }
 
 #[test]
-fn lite_enter_continues_multiline_shell_input() {
+fn wisp_enter_continues_multiline_shell_input() {
     App::test((), |mut app| async move {
-        let _lite = FeatureFlag::WarpLite.override_enabled(true);
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
         initialize_app(&mut app);
         let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
         let input = terminal.read(&app, |terminal, _| terminal.input().clone());
@@ -706,9 +706,9 @@ fn lite_enter_continues_multiline_shell_input() {
 }
 
 #[test]
-fn lite_image_only_paste_preserves_selected_command() {
+fn wisp_image_only_paste_preserves_selected_command() {
     App::test((), |mut app| async move {
-        let _lite = FeatureFlag::WarpLite.override_enabled(true);
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
         initialize_app(&mut app);
         let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
         let input = terminal.read(&app, |terminal, _| terminal.input().clone());
@@ -3009,9 +3009,9 @@ fn build_suggestion_results<S: Into<Span>>(
 }
 
 #[test]
-fn lite_escape_cancels_pending_completion_without_changing_the_draft() {
+fn wisp_escape_cancels_pending_completion_without_changing_the_draft() {
     App::test((), |mut app| async move {
-        let _lite = FeatureFlag::WarpLite.override_enabled(true);
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
         initialize_app(&mut app);
         let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
         let input = terminal.read(&app, |terminal, _| terminal.input().clone());
@@ -3030,9 +3030,9 @@ fn lite_escape_cancels_pending_completion_without_changing_the_draft() {
 }
 
 #[test]
-fn lite_discards_late_completions_after_edit_or_cursor_move() {
+fn wisp_discards_late_completions_after_edit_or_cursor_move() {
     App::test((), |mut app| async move {
-        let _lite = FeatureFlag::WarpLite.override_enabled(true);
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
         initialize_app(&mut app);
         let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
         let input = terminal.read(&app, |terminal, _| terminal.input().clone());

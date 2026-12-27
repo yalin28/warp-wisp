@@ -16,9 +16,9 @@ if [[ -z "$WARP_PLIST_PATH" ]]; then
   exit 1
 fi
 
-if [[ "$WARP_SCHEME_NAME" == "warplite" ]]; then
+if [[ "$WARP_SCHEME_NAME" == "warpwisp" ]]; then
   BUILD_VERSION=$(plutil -extract CFBundleVersion raw "$WARP_PLIST_PATH")
-  CALVER=$(python3 -B script/macos/warp_lite_version.py "$BUILD_VERSION")
+  CALVER=$(python3 -B script/macos/warp_wisp_version.py "$BUILD_VERSION")
   plutil -replace CFBundleShortVersionString -string "$CALVER" "$WARP_PLIST_PATH"
 elif [[ -n "$GIT_RELEASE_TAG" ]]; then
   echo "Updating plist Warp version to $GIT_RELEASE_TAG"

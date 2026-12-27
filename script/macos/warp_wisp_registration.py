@@ -1,4 +1,4 @@
-"""Launch Services registration for local Warp Lite builds."""
+"""Launch Services registration for local WarpWisp builds."""
 
 import subprocess
 

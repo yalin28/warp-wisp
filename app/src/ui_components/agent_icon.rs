@@ -35,7 +35,7 @@ pub(crate) fn terminal_view_agent_icon_variant(
     terminal_view: &TerminalView,
     app: &AppContext,
 ) -> Option<IconWithStatusVariant> {
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return None;
     }
     let cli_agent_session = CLIAgentSessionsModel::for_terminal(terminal_view.id(), app);

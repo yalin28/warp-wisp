@@ -264,7 +264,7 @@ pub enum HeaderToolbarChipSelection {
 impl HeaderToolbarChipSelection {
     pub fn left_items(&self) -> Vec<super::header_toolbar_item::HeaderToolbarItemKind> {
         use super::header_toolbar_item::HeaderToolbarItemKind;
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return HeaderToolbarItemKind::default_left();
         }
         match self {
@@ -275,7 +275,7 @@ impl HeaderToolbarChipSelection {
 
     pub fn right_items(&self) -> Vec<super::header_toolbar_item::HeaderToolbarItemKind> {
         use super::header_toolbar_item::HeaderToolbarItemKind;
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Vec::new();
         }
         match self {

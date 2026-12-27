@@ -133,7 +133,7 @@ impl View for WorkingDirectoryView {
         let settings = SessionSettings::as_ref(app);
         let config = &settings.working_directory_config;
 
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             let mut column = Flex::column()
                 .with_spacing(14.)
                 .with_child(controls::path_setting(
@@ -376,7 +376,7 @@ fn init_top_level_dropdown(
     let advanced_item_index = items.len() - 1;
     dropdown.set_menu_header_text_override(crate::localization::text_owned);
     dropdown.set_items(items, ctx);
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         dropdown.set_top_bar_max_width(200.);
     }
 
@@ -409,7 +409,7 @@ fn init_per_source_dropdown(
     .collect_vec();
     dropdown.set_menu_header_text_override(crate::localization::text_owned);
     dropdown.set_items(items, ctx);
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         dropdown.set_top_bar_max_width(200.);
     }
 

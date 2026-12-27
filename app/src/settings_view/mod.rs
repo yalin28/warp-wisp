@@ -8,8 +8,8 @@ use pathfinder_geometry::vector::Vector2F;
 use privacy_page::{PrivacyPageView, PrivacyPageViewEvent};
 use settings_file_footer::{SettingsFooterKind, SettingsFooterMouseStates, render_footer};
 use settings_page::{
-    HEADER_PADDING, LITE_NAV_GAP, LITE_NAV_ICON_SIZE, LITE_NAV_PADDING, MatchData, SettingsPage,
-    SettingsPageEvent, SettingsPageMeta, SettingsPageViewHandle,
+    HEADER_PADDING, MatchData, SettingsPage, SettingsPageEvent, SettingsPageMeta,
+    SettingsPageViewHandle, WISP_NAV_GAP, WISP_NAV_ICON_SIZE, WISP_NAV_PADDING,
 };
 use warp_core::channel::ChannelState;
 use warp_core::context_flag::ContextFlag;
@@ -92,7 +92,7 @@ const SIDEBAR_WIDTH_WITH_FOOTER: f32 = 248.;
 /// Preview/Stable users don't see an unexplained 48px width bump before
 /// the feature ships.
 fn sidebar_width() -> f32 {
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         275.
     } else if FeatureFlag::SettingsFile.is_enabled() {
         SIDEBAR_WIDTH_WITH_FOOTER
@@ -179,7 +179,7 @@ impl Display for SettingsSection {
 
 impl SettingsSection {
     pub(crate) fn navigation_target(self) -> Self {
-        if crate::warp_lite::is_active() && self == Self::About {
+        if crate::warp_wisp::is_active() && self == Self::About {
             Self::Privacy
         } else {
             self
@@ -878,7 +878,7 @@ impl SettingsView {
             let options = SingleLineEditorOptions {
                 text: TextOptions {
                     font_family_override: Some(font_family),
-                    font_size_override: crate::warp_lite::is_active()
+                    font_size_override: crate::warp_wisp::is_active()
                         .then_some(controls::LABEL_SIZE),
                     ..Default::default()
                 },
@@ -922,7 +922,7 @@ impl SettingsView {
             SettingsPage::new(keybindings_handle),
             SettingsPage::new(privacy_page_handle),
         ];
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             settings_pages.push(SettingsPage::new(ctx.add_view(AboutPageView::new)));
         }
         let nav_items = settings_pages.iter().map(|page| page.section).collect();
@@ -1424,15 +1424,15 @@ impl SettingsView {
     }
 
     fn render_search_editor(&self, appearance: &Appearance) -> Box<dyn Element> {
-        let lite = crate::warp_lite::is_active();
+        let wisp = crate::warp_wisp::is_active();
         let theme = appearance.theme();
-        let (icon, size) = if lite {
+        let (icon, size) = if wisp {
             (
                 Icon::new(
                     "bundled/svg/settings-magnifying-glass-lg.svg",
                     theme.nonactive_ui_text_color().into_solid(),
                 ),
-                LITE_NAV_ICON_SIZE,
+                WISP_NAV_ICON_SIZE,
             )
         } else {
             (
@@ -1450,8 +1450,8 @@ impl SettingsView {
                             .with_height(size)
                             .finish(),
                     )
-                    .with_uniform_margin(if lite { 0. } else { 4. })
-                    .with_margin_right(if lite { LITE_NAV_GAP } else { 12. })
+                    .with_uniform_margin(if wisp { 0. } else { 4. })
+                    .with_margin_right(if wisp { WISP_NAV_GAP } else { 12. })
                     .finish(),
                 )
                 .with_child(
@@ -1463,9 +1463,9 @@ impl SettingsView {
                 )
                 .finish(),
         );
-        let field = if lite {
+        let field = if wisp {
             let field = field
-                .with_horizontal_padding(LITE_NAV_PADDING - 1.)
+                .with_horizontal_padding(WISP_NAV_PADDING - 1.)
                 .with_vertical_padding(8.)
                 .with_border(Border::all(1.).with_border_fill(theme.foreground().with_opacity(12)))
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(20.)));
@@ -1480,7 +1480,7 @@ impl SettingsView {
                 .for_single_frame()
                 .finish(),
         )
-        .with_margin_bottom(if lite { 15. } else { 8. })
+        .with_margin_bottom(if wisp { 15. } else { 8. })
         .finish()
     }
 
@@ -1584,7 +1584,7 @@ impl View for SettingsView {
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
             .with_child(self.render_search_editor(appearance));
 
-        let lite = crate::warp_lite::is_active();
+        let wisp = crate::warp_wisp::is_active();
         for &section in &self.nav_items {
             if let Some((page, match_data)) =
                 settings_pages.iter().find(|(p, _)| p.section == section)
@@ -1600,7 +1600,7 @@ impl View for SettingsView {
                 )
                 .for_single_frame()
                 .finish();
-                if lite {
+                if wisp {
                     buttons.add_child(Container::new(button).with_margin_top(1.).finish());
                 } else {
                     buttons.add_child(button);
@@ -1624,7 +1624,7 @@ impl View for SettingsView {
             &self.footer_mouse_states,
         );
 
-        let scrollable = if lite {
+        let scrollable = if wisp {
             controls::vertical_scroll(
                 self.clipped_scroll_state.clone(),
                 Container::new(buttons.finish())
@@ -1655,7 +1655,7 @@ impl View for SettingsView {
                 .with_child(footer)
                 .finish(),
         );
-        let sidebar = if lite {
+        let sidebar = if wisp {
             sidebar
                 .with_background(theme.foreground().with_opacity(3))
                 .with_border(
@@ -1673,10 +1673,10 @@ impl View for SettingsView {
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
             .with_main_axis_size(MainAxisSize::Max)
             .with_child(Shrinkable::new(1., sidebar).finish())
-            .with_child(Shrinkable::new(if lite { 2. } else { 1. }, page).finish())
+            .with_child(Shrinkable::new(if wisp { 2. } else { 1. }, page).finish())
             .finish();
 
-        let row = if lite {
+        let row = if wisp {
             // Editors consume their own mouse down. Only unfocus on clicks in the surrounding space.
             EventHandler::new(row)
                 .on_left_mouse_down(|ctx, _, _| {
@@ -1744,7 +1744,7 @@ impl TypedActionView for SettingsView {
     fn handle_action(&mut self, action: &SettingsAction, ctx: &mut ViewContext<Self>) {
         match action {
             SettingsAction::SelectAndRefresh(section) => {
-                if crate::warp_lite::is_active() {
+                if crate::warp_wisp::is_active() {
                     ctx.focus_self();
                 }
                 self.set_and_refresh_current_page_internal(*section, false, true, ctx);
@@ -1826,7 +1826,7 @@ impl BackingView for SettingsView {
     }
 
     fn focus_contents(&mut self, ctx: &mut warpui::ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             if !ctx.is_self_or_child_focused() {
                 ctx.focus_self();
             }
@@ -1836,7 +1836,7 @@ impl BackingView for SettingsView {
     }
 
     fn should_render_header(&self, ctx: &AppContext) -> bool {
-        !crate::warp_lite::is_active()
+        !crate::warp_wisp::is_active()
             || self
                 .focus_handle
                 .as_ref()
@@ -1848,7 +1848,7 @@ impl BackingView for SettingsView {
         _ctx: &view::HeaderRenderContext<'_>,
         _app: &AppContext,
     ) -> view::HeaderContent {
-        view::HeaderContent::simple(if crate::warp_lite::is_active() {
+        view::HeaderContent::simple(if crate::warp_wisp::is_active() {
             String::new()
         } else {
             crate::localization::text_owned("Settings")

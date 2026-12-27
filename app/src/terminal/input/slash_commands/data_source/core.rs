@@ -120,7 +120,7 @@ pub(super) fn subscribe_to_shared_dependencies<T>(
             recompute_active_commands(me, ctx);
         }
     });
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         ctx.subscribe_to_model(
             &CLIAgentSessionsModel::handle(ctx),
             move |me, _, event, ctx| {

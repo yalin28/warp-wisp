@@ -293,7 +293,7 @@ impl CurrentPrompt {
             me.update_states_with_new_context(ctx);
         });
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &CLIAgentSessionsModel::handle(ctx),
                 move |me, _, event, ctx| {

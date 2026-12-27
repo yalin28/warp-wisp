@@ -20,8 +20,8 @@ pub enum FeatureFlag {
 
     RuntimeFeatureFlags,
 
-    /// Enables the personal Warp Lite surface in OSS builds.
-    WarpLite,
+    /// Enables the personal WarpWisp surface in OSS builds.
+    WarpWisp,
 
     /// Enables cloud object related features for an explicit allowlist of team testers.
     CloudObjects,

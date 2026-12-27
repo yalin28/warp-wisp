@@ -9,7 +9,7 @@ fn shell_assets_are_available_and_images_follow_the_target() {
     if cfg!(any(
         target_family = "wasm",
         feature = "standalone",
-        feature = "warp_lite"
+        feature = "warp_wisp"
     )) {
         assert!(images.is_none());
     } else {

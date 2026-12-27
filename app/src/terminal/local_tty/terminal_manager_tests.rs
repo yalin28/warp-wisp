@@ -4,8 +4,8 @@ use super::*;
 use crate::terminal::shell::ShellType;
 
 #[test]
-fn lite_zsh_init_keeps_the_session_id_and_only_optimizes_the_system_shell() {
-    let lite = FeatureFlag::WarpLite.override_enabled(true);
+fn wisp_zsh_init_keeps_the_session_id_and_only_optimizes_the_system_shell() {
+    let wisp = FeatureFlag::WarpWisp.override_enabled(true);
     let id = SessionId::from(u64::MAX);
     let script = |path: &str| {
         let starter = DirectShellStarter::new_for_test(ShellType::Zsh, path.into(), vec![]);
@@ -24,7 +24,7 @@ fn lite_zsh_init_keeps_the_session_id_and_only_optimizes_the_system_shell() {
     let fallback =
         crate::terminal::bootstrap::init_shell_script_for_shell(ShellType::Zsh, &crate::ASSETS, id);
     assert_eq!(script("/custom/zsh"), fallback);
-    drop(lite);
-    let _full = FeatureFlag::WarpLite.override_enabled(false);
+    drop(wisp);
+    let _full = FeatureFlag::WarpWisp.override_enabled(false);
     assert_eq!(script("/bin/zsh"), fallback);
 }

@@ -11,11 +11,11 @@ use crate::themes::default_themes::light_theme;
 use crate::themes::theme::{Fill, RespectSystemTheme, ThemeKind};
 
 #[test]
-fn block_dividers_default_off_only_in_lite_and_respect_saved_values() {
-    for lite in [true, false] {
-        let _lite = FeatureFlag::WarpLite.override_enabled(lite);
+fn block_dividers_default_off_only_in_wisp_and_respect_saved_values() {
+    for wisp in [true, false] {
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(wisp);
         let default = ShowBlockDividers::new(None);
-        assert_eq!(*default.value(), !lite);
+        assert_eq!(*default.value(), !wisp);
         assert!(!default.is_value_explicitly_set());
         for saved in [true, false] {
             assert_eq!(*ShowBlockDividers::new(Some(saved)).value(), saved);
@@ -24,22 +24,22 @@ fn block_dividers_default_off_only_in_lite_and_respect_saved_values() {
 }
 
 #[test]
-fn lite_accent_keeps_white_labels_and_preserves_terminal_colors() {
+fn wisp_accent_keeps_white_labels_and_preserves_terminal_colors() {
     let standard = {
-        let _lite = FeatureFlag::WarpLite.override_enabled(false);
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(false);
         light_theme()
     };
-    let _lite = FeatureFlag::WarpLite.override_enabled(true);
-    let lite = light_theme();
-    assert_ne!(lite.accent(), standard.accent());
-    assert_eq!(lite.font_color(lite.accent()), Fill::white());
-    assert_eq!(lite.terminal_colors(), standard.terminal_colors());
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
+    let wisp = light_theme();
+    assert_ne!(wisp.accent(), standard.accent());
+    assert_eq!(wisp.font_color(wisp.accent()), Fill::white());
+    assert_eq!(wisp.terminal_colors(), standard.terminal_colors());
 }
 
 #[test]
-fn lite_uses_light_without_changing_saved_theme() {
+fn wisp_uses_light_without_changing_saved_theme() {
     App::test((), |mut app| async move {
-        let _lite = FeatureFlag::WarpLite.override_enabled(true);
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
         initialize_settings_for_tests(&mut app);
         app.update(|ctx| {
             ThemeSettings::handle(ctx).update(ctx, |settings, ctx| {
@@ -62,14 +62,14 @@ fn lite_uses_light_without_changing_saved_theme() {
 }
 
 #[test]
-fn lite_disables_even_always_enabled_telemetry() {
-    for lite in [true, false] {
-        let _lite = FeatureFlag::WarpLite.override_enabled(lite);
+fn wisp_disables_even_always_enabled_telemetry() {
+    for wisp in [true, false] {
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(wisp);
         let _debug = FeatureFlag::DebugMode.override_enabled(true);
-        assert_eq!(EnablementState::Always.is_enabled(), !lite);
+        assert_eq!(EnablementState::Always.is_enabled(), !wisp);
         assert_eq!(
             EnablementState::Flag(FeatureFlag::DebugMode).is_enabled(),
-            !lite
+            !wisp
         );
     }
 }

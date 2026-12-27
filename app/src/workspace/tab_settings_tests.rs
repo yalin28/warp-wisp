@@ -88,8 +88,8 @@ fn hide_title_bar_search_bar_in_vertical_tabs_uses_vertical_tabs_path() {
 }
 
 #[test]
-fn lite_uses_fixed_panel_positions_even_with_a_saved_custom_toolbar() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(true);
+fn wisp_uses_fixed_panel_positions_even_with_a_saved_custom_toolbar() {
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     let config = HeaderToolbarChipSelection::Custom {
         left: vec![HeaderToolbarItemKind::CodeReview],
         right: vec![
@@ -110,14 +110,14 @@ fn lite_uses_fixed_panel_positions_even_with_a_saved_custom_toolbar() {
 
 #[test]
 fn header_toolbar_chip_selection_default_contains_code_review() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(false);
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(false);
     let config = HeaderToolbarChipSelection::Default;
     assert!(config.contains_item(&HeaderToolbarItemKind::CodeReview));
 }
 
 #[test]
 fn header_toolbar_chip_selection_custom_without_code_review_reports_absent() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(false);
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(false);
     let config = HeaderToolbarChipSelection::Custom {
         left: vec![
             HeaderToolbarItemKind::TabsPanel,
@@ -132,7 +132,7 @@ fn header_toolbar_chip_selection_custom_without_code_review_reports_absent() {
 
 #[test]
 fn header_toolbar_chip_selection_custom_with_code_review_on_left_reports_present() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(false);
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(false);
     let config = HeaderToolbarChipSelection::Custom {
         left: vec![HeaderToolbarItemKind::CodeReview],
         right: vec![],
@@ -142,7 +142,7 @@ fn header_toolbar_chip_selection_custom_with_code_review_on_left_reports_present
 
 #[test]
 fn header_toolbar_chip_selection_custom_empty_reports_all_absent() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(false);
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(false);
     let config = HeaderToolbarChipSelection::Custom {
         left: vec![],
         right: vec![],

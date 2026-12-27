@@ -260,7 +260,7 @@ pub fn init(app: &mut AppContext) {
     );
     app.add_action("root_view:toggle_fullscreen", RootView::toggle_fullscreen);
 
-    if !crate::warp_lite::is_active() && FeatureFlag::ViewingSharedSessions.is_enabled() {
+    if !crate::warp_wisp::is_active() && FeatureFlag::ViewingSharedSessions.is_enabled() {
         app.add_global_action(
             "root_view:join_shared_session",
             open_shared_session_as_viewer,
@@ -338,7 +338,7 @@ pub fn init(app: &mut AppContext) {
         RootView::open_mcp_settings_in_existing_window,
     );
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         app.add_global_action(
             "root_view:open_codex_in_new_window",
             open_codex_in_new_window,
@@ -869,7 +869,7 @@ fn open_team_settings_with_email_invite_in_new_window(
     _arg: &OpenTeamsSettingsModalArgs,
     ctx: &mut AppContext,
 ) {
-    if FeatureFlag::WarpLite.is_enabled() {
+    if FeatureFlag::WarpWisp.is_enabled() {
         return;
     }
 
@@ -955,7 +955,7 @@ fn open_linear_issue_work_in_new_window(_args: &LinearIssueWork, ctx: &mut AppCo
 }
 
 fn open_warp_drive_object(arg: &OpenWarpDriveObjectArgs, ctx: &mut AppContext) {
-    if FeatureFlag::WarpLite.is_enabled() {
+    if FeatureFlag::WarpWisp.is_enabled() {
         return;
     }
 
@@ -1631,7 +1631,7 @@ impl RootView {
         _arg: &OpenTeamsSettingsModalArgs,
         ctx: &mut ViewContext<Self>,
     ) -> bool {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             return false;
         }
 
@@ -1649,7 +1649,7 @@ impl RootView {
         arg: &OpenWarpDriveObjectArgs,
         ctx: &mut ViewContext<Self>,
     ) -> bool {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             return false;
         }
 
@@ -1849,7 +1849,7 @@ impl RootView {
     /// Shows the user the settings view of their newly joined team
     /// within the app.
     pub fn handle_team_intent_link_action(&mut self, _: &(), ctx: &mut ViewContext<Self>) -> bool {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return false;
         }
         // Force-open warp drive.

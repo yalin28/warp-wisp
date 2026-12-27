@@ -2267,7 +2267,7 @@ struct TerminalViewMouseStates {
     jump_to_bottom_of_block_button: MouseStateHandle,
 
     parent_conversation_header_link: MouseStateHandle,
-    lite_header: MouseStateHandle,
+    wisp_header: MouseStateHandle,
     split_right: MouseStateHandle,
     split_down: MouseStateHandle,
     maximize_pane: MouseStateHandle,
@@ -3447,7 +3447,7 @@ impl TerminalView {
         });
 
         // Subscribe to agent conversations model for task status updates
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &AgentConversationsModel::handle(ctx),
                 |me, _, event, ctx| {
@@ -3465,7 +3465,7 @@ impl TerminalView {
 
         // Leave drawable capacity for typing and divider drags when another pane is streaming.
         // Only wakeups are coalesced. The PTY continues processing every byte.
-        let background = (cfg!(target_os = "macos") && crate::warp_lite::is_active())
+        let background = (cfg!(target_os = "macos") && crate::warp_wisp::is_active())
             .then(|| Arc::new(AtomicBool::new(false)));
         let inactive = background.clone();
         let wakeups = throttle_with_period(
@@ -3601,7 +3601,7 @@ impl TerminalView {
         }));
 
         ctx.subscribe_to_model(&ai_context_model, Self::handle_ai_context_model_event);
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &BlocklistAIHistoryModel::handle(ctx),
                 Self::handle_ai_history_model_event,
@@ -3609,7 +3609,7 @@ impl TerminalView {
         }
         ctx.subscribe_to_model(&ai_input_model, Self::handle_ai_input_model_event);
         ctx.subscribe_to_model(&ai_action_model, Self::handle_ai_action_model_event);
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(&CLIAgentSessionsModel::handle(ctx), |me, _, event, ctx| {
                 if let CLIAgentSessionsModelEvent::Ended {
                     terminal_view_id, ..
@@ -3645,7 +3645,7 @@ impl TerminalView {
 
         let context_menu = ctx.add_typed_action_view(|_| {
             let menu = Menu::context_menu();
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 menu
             } else {
                 menu.with_width(CONTEXT_MENU_WIDTH).with_drop_shadow()
@@ -4659,7 +4659,7 @@ impl TerminalView {
     /// No-ops unless a queued command is in flight for a conversation owned by this terminal view;
     /// clearing the flag before draining keeps repeated calls idempotent.
     pub(crate) fn on_queued_command_finished(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let Some(conversation_id) = QueuedQueryModel::as_ref(ctx)
@@ -4678,7 +4678,7 @@ impl TerminalView {
 
     /// Clears queued-command state for this terminal view if dispatch fails.
     pub(crate) fn clear_queued_command_in_flight(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let Some(conversation_id) = QueuedQueryModel::as_ref(ctx)
@@ -4696,7 +4696,7 @@ impl TerminalView {
 
     #[cfg(any(test, feature = "session_transport"))]
     pub(crate) fn has_queued_command_in_flight(&self, ctx: &AppContext) -> bool {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return false;
         }
         QueuedQueryModel::as_ref(ctx)
@@ -4865,7 +4865,7 @@ impl TerminalView {
 
     /// Whether this terminal needs PR info from the git status model.
     fn needs_pr_info(&self, ctx: &AppContext) -> bool {
-        !crate::warp_lite::is_active()
+        !crate::warp_wisp::is_active()
             && (self.needs_pr_info_for_chip_ui(ctx) || self.needs_pr_info_for_agent_context(ctx))
     }
 
@@ -5426,7 +5426,7 @@ impl TerminalView {
 
     pub fn attach_path_as_context(&mut self, path: &Path, ctx: &mut ViewContext<Self>) {
         let content = path.to_string_lossy().to_string();
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             self.input.update(ctx, |input, ctx| {
                 input.append_to_buffer(&shell_words::quote(&content), ctx);
             });
@@ -8680,7 +8680,7 @@ impl TerminalView {
     pub fn write_viewer_bytes_to_pty(&mut self, bytes: Vec<u8>, ctx: &mut ViewContext<Self>) {
         let is_ctrl_c = bytes == [0x03];
         let forwarded = self.write_user_bytes_to_pty(bytes, ctx);
-        if !crate::warp_lite::is_active()
+        if !crate::warp_wisp::is_active()
             && forwarded
             && is_ctrl_c
             && FeatureFlag::CtrlCCancelsThirdPartyHarness.is_enabled()
@@ -9899,7 +9899,7 @@ impl TerminalView {
         ctx: &mut ViewContext<Self>,
     ) {
         // Don't show if already displayed
-        if crate::warp_lite::is_active()
+        if crate::warp_wisp::is_active()
             || self.inline_banners_state.aws_bedrock_login_banner.is_some()
         {
             return;
@@ -10497,7 +10497,7 @@ impl TerminalView {
     /// navigates one level up instead of exiting in place, so the label
     /// names the direct parent (see [`agent_view_back_button_label`]).
     pub(crate) fn update_agent_view_back_button_state(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let active_conv_id = self
@@ -10986,7 +10986,7 @@ impl TerminalView {
                     self.on_user_block_completed(&block_completed_event.block_id, ctx);
                 }
 
-                if !crate::warp_lite::is_active()
+                if !crate::warp_wisp::is_active()
                     && matches!(block_completed_event.block_type, BlockType::User(_))
                 {
                     // Close the rich input editor if it was open (side effects
@@ -11119,7 +11119,7 @@ impl TerminalView {
                     }
                 } else {
                     if !has_ai_metadata {
-                        if !crate::warp_lite::is_active()
+                        if !crate::warp_wisp::is_active()
                             && let Some(ssh_host) =
                                 parse_interactive_ssh_command(warpify_command).map(|cmd| cmd.host)
                         {
@@ -11130,7 +11130,7 @@ impl TerminalView {
                         } else {
                             self.warpify_state.clear_pending_ssh_host();
 
-                            if !crate::warp_lite::is_active() {
+                            if !crate::warp_wisp::is_active() {
                                 ctx.spawn(
                                 Timer::after(Duration::from_millis(
                                     LONG_RUNNING_COMMAND_DURATION_MS,
@@ -11215,7 +11215,7 @@ impl TerminalView {
 
                     self.maybe_insert_setup_command_blocks(block_id, ctx);
 
-                    if crate::warp_lite::is_active() {
+                    if crate::warp_wisp::is_active() {
                         self.running_program = warp_completer::parsers::simple::top_level_command(
                             warpify_command,
                             shell_family.escape_char(),
@@ -11520,7 +11520,7 @@ impl TerminalView {
                         self.update_agent_view_pane_header(ctx);
                     }
 
-                    if !crate::warp_lite::is_active() {
+                    if !crate::warp_wisp::is_active() {
                         let exit_code_data =
                             &json!({"exit_code": serialized_block.exit_code}).to_string();
 
@@ -12286,7 +12286,7 @@ impl TerminalView {
         body: &str,
         ctx: &mut ViewContext<Self>,
     ) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let Some(notification) = parse_event(title, body) else {
@@ -12325,7 +12325,7 @@ impl TerminalView {
         notification: &CLIAgentEvent,
         ctx: &mut ViewContext<Self>,
     ) -> bool {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return false;
         }
         if !is_agent_supported(&notification.agent) {
@@ -12406,7 +12406,7 @@ impl TerminalView {
         &self,
         ctx: &AppContext,
     ) -> Option<AIConversationId> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return None;
         }
         if let Some(conversation_id) =
@@ -14780,7 +14780,7 @@ impl TerminalView {
         size_update: &SizeUpdate,
         ctx: &mut ViewContext<Self>,
     ) {
-        if crate::warp_lite::is_active() || size_update.is_sharer_size_change() {
+        if crate::warp_wisp::is_active() || size_update.is_sharer_size_change() {
             return;
         }
         if !self.model.lock().shared_session_status().is_active_viewer() {
@@ -15418,7 +15418,7 @@ impl TerminalView {
                     items.push(self.paste_menu_item(ctx));
                 }
 
-                if !crate::warp_lite::is_active()
+                if !crate::warp_wisp::is_active()
                     && FeatureFlag::CreatingSharedSessions.is_enabled()
                     && ContextFlag::CreateSharedSession.is_enabled()
                 {
@@ -15568,7 +15568,7 @@ impl TerminalView {
                 // If selection is empty, only show non-block related options
                 let mut items = Vec::new();
 
-                if !crate::warp_lite::is_active()
+                if !crate::warp_wisp::is_active()
                     && FeatureFlag::CreatingSharedSessions.is_enabled()
                     && ContextFlag::CreateSharedSession.is_enabled()
                 {
@@ -16054,7 +16054,7 @@ impl TerminalView {
                 .into_item(),
         );
 
-        if !crate::warp_lite::is_active()
+        if !crate::warp_wisp::is_active()
             && FeatureFlag::CreatingSharedSessions.is_enabled()
             && ContextFlag::CreateSharedSession.is_enabled()
         {
@@ -16106,7 +16106,7 @@ impl TerminalView {
         }
 
         // Section 4: input hint text toggle
-        if !crate::warp_lite::is_active() && !is_editor_disabled {
+        if !crate::warp_wisp::is_active() && !is_editor_disabled {
             let input_settings = InputSettings::as_ref(ctx);
             let inverse_action = if *input_settings.show_hint_text {
                 "Hide"
@@ -16270,7 +16270,7 @@ impl TerminalView {
             );
         }
 
-        if !crate::warp_lite::is_active()
+        if !crate::warp_wisp::is_active()
             && FeatureFlag::CreatingSharedSessions.is_enabled()
             && ContextFlag::CreateSharedSession.is_enabled()
         {
@@ -17522,7 +17522,7 @@ impl TerminalView {
                 .add_subshell_separator(info, self.model.clone(), ctx);
         }
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             // When we clear the blocklist, the user can't see past AI exchanges anymore, so these conversations should no longer
             // appear active for the terminal view anymore.
             BlocklistAIHistoryModel::handle(ctx).update(ctx, |ai_history_model, ctx| {
@@ -21830,7 +21830,7 @@ impl TerminalView {
             move |state| {
                 let icon_color: ColorU = theme.sub_text_color(theme.surface_2()).into();
                 let icon_path = "bundled/svg/vertical_align_bottom.svg";
-                let radius = if crate::warp_lite::is_active() {
+                let radius = if crate::warp_wisp::is_active() {
                     Radius::Percentage(50.)
                 } else {
                     Radius::Pixels(JUMP_TO_BOTTOM_OF_BLOCK_CORNER_RADIUS_PX.as_f32())
@@ -25991,7 +25991,7 @@ impl View for TerminalView {
         // Add a border above the input view when there's an overhanging block (or below in input at the top
         // mode).
         if ((viewport.overhanging_bottom_block(app).is_some()
-            && crate::warp_lite::uses_continuous_terminal_chrome())
+            && crate::warp_wisp::uses_continuous_terminal_chrome())
             || *BlockListSettings::as_ref(app).show_block_dividers.value())
             && self.is_input_box_visible(&model, app)
             && !self
@@ -26433,7 +26433,7 @@ impl Drop for TerminalView {
                 "Session abandoned before bootstrap for shell {pending_shell:?} on ssh {has_pending_ssh_session}"
             );
 
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 return;
             }
             #[cfg(any(test, feature = "server_transport"))]

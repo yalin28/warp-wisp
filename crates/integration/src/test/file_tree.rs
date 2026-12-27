@@ -28,8 +28,8 @@ fn open_file_tree_panel(app: &mut App) {
 }
 
 #[cfg(target_os = "macos")]
-pub fn test_lite_file_tree() -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+pub fn test_wisp_file_tree() -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     let toggle = |open| {
         TestStep::new("Toggle project explorer")
             .with_action(|app, _, _| open_file_tree_panel(app))
@@ -303,7 +303,7 @@ pub fn test_file_tree_keyboard_navigation() -> Builder {
             new_step_with_default_assertions("Navigate to a file and press Enter")
                 .with_keystrokes(&["down", "enter"])
                 .add_assertion(|app, window_id| {
-                    if FeatureFlag::WarpLite.is_enabled() {
+                    if FeatureFlag::WarpWisp.is_enabled() {
                         return workspace_view(app, window_id).read(app, |workspace, _| {
                             async_assert!(
                                 workspace

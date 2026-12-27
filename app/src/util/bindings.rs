@@ -253,7 +253,7 @@ pub fn trigger_to_keystroke(trigger: &Trigger) -> Option<Keystroke> {
 /// Returns the corresponding [`Keystroke`], if any, of a [`CustomTag`].
 pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
     let action = custom.into();
-    if crate::warp_lite::is_active()
+    if crate::warp_wisp::is_active()
         && matches!(
             action,
             CustomAction::AISearch | CustomAction::ToggleConversationListView
@@ -739,7 +739,7 @@ impl CommandBinding {
     ///
     /// Returns `None` when the source binding has no description.
     pub fn from_lens(lens: BindingLens<'_>, ctx: &AppContext) -> Option<Self> {
-        if crate::warp_lite::is_active() && !BindingGroup::is_local(lens.group) {
+        if crate::warp_wisp::is_active() && !BindingGroup::is_local(lens.group) {
             return None;
         }
         lens.description.map(|desc| CommandBinding {

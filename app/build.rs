@@ -47,17 +47,17 @@ fn main() -> Result<()> {
             .file("src/platform/mac/objc/services.m")
             .compile("warp_objc");
 
-        if env::var_os("CARGO_FEATURE_WARP_LITE").is_some() {
+        if env::var_os("CARGO_FEATURE_WARP_WISP").is_some() {
             if env::var_os("CARGO_FEATURE_RELEASE_BUNDLE").is_some() {
                 // The GUI has no Rust plugin ABI. Keep Rust v0 symbols in the dSYM without
                 // shipping their mangled names in Mach-O's dynamic exports.
-                println!("cargo:rustc-link-arg-bin=warp-oss=-Wl,-unexported_symbol,__R*");
+                println!("cargo:rustc-link-arg-bin=warp-wisp=-Wl,-unexported_symbol,__R*");
             }
-            println!("cargo:rerun-if-changed=src/platform/mac/objc/lite_check.m");
+            println!("cargo:rerun-if-changed=src/platform/mac/objc/wisp_check.m");
             cc::Build::new()
-                .file("src/platform/mac/objc/lite_check.m")
+                .file("src/platform/mac/objc/wisp_check.m")
                 .flag("-fobjc-arc")
-                .compile("warp_lite_check");
+                .compile("warp_wisp_check");
         }
 
         // Build the dock tile plugin

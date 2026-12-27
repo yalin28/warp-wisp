@@ -11,6 +11,16 @@ fn test_parse_valid_app_id() {
 }
 
 #[test]
+fn github_bundle_id_keeps_the_account_and_application_name_separate() {
+    let id = AppId::parse("io.github.yalin28.WarpWisp").unwrap();
+
+    assert_eq!(id.qualifier(), "io.github");
+    assert_eq!(id.organization(), "yalin28");
+    assert_eq!(id.application_name(), "WarpWisp");
+    assert_eq!(id.to_string(), "io.github.yalin28.WarpWisp");
+}
+
+#[test]
 fn test_parse_invalid_app_id() {
     assert!(
         AppId::parse("com.example").is_err(),

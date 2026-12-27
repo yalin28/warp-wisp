@@ -151,7 +151,7 @@ impl SlashCommandModel {
         data_source: ModelHandle<GuiSlashCommandDataSource>,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
-        if !FeatureFlag::WarpLite.is_enabled() {
+        if !FeatureFlag::WarpWisp.is_enabled() {
             ctx.subscribe_to_model(buffer_model, |me, _, event, ctx| {
                 me.handle_input_buffer_update(event, ctx);
             });
@@ -230,7 +230,7 @@ impl SlashCommandModel {
 
     /// Returns whether slash command execution should be allowed.
     pub fn is_disabled(&self) -> bool {
-        FeatureFlag::WarpLite.is_enabled() || !self.lifecycle.is_enabled()
+        FeatureFlag::WarpWisp.is_enabled() || !self.lifecycle.is_enabled()
     }
 
     pub fn state(&self) -> &SlashCommandEntryState {
@@ -254,7 +254,7 @@ impl SlashCommandModel {
     /// Use this when you have a prompt string and need to know whether it is
     /// a slash command, skill command, or plain text.
     pub fn detect_command(&self, text: &str, ctx: &AppContext) -> SlashCommandEntryState {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             return SlashCommandEntryState::None;
         }
         match self.data_source.as_ref(ctx).parse_input(text, ctx) {

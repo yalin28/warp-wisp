@@ -141,7 +141,7 @@ impl UiBuilder {
     }
 
     pub fn default_tool_tip_styles(&self) -> UiComponentStyles {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             let theme = self.warp_theme();
             return UiComponentStyles {
                 background: Some(

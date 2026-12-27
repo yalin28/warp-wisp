@@ -3,21 +3,21 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
-  cargo tree --locked -p warp --no-default-features --features "$features" \
+for features in gui,warp_wisp release_bundle,extern_plist,gui,warp_wisp; do
+  cargo tree --locked -p warp-wisp --no-default-features --features "$features" \
     --edges normal,build --prefix none --format '{p}|{f}' | awk -F'|' '
   {
     split($1, package, " ")
     name = package[1]
-    if (name == "warp") {
+    if (name == "warp-wisp") {
       found = 1
-      if ($2 !~ /(^|,)warp_lite(,|$)/ || $2 ~ /(^|,)(default|ai_providers|agent_mode|agent_edits|agent_events|agent_skills|codebase_indexing|cloud_sync|cloud_mode|firebase_auth|mcp_server|server_transport|session_transport|staging_iap|warp_managed_secrets)(,|$)/) {
-        print "Unexpected Lite features: " $2
+      if ($2 !~ /(^|,)warp_wisp(,|$)/ || $2 ~ /(^|,)(default|ai_providers|agent_mode|agent_edits|agent_events|agent_skills|codebase_indexing|cloud_sync|cloud_mode|firebase_auth|mcp_server|server_transport|session_transport|staging_iap|warp_managed_secrets)(,|$)/) {
+        print "Unexpected WarpWisp features: " $2
         failed = 1
       }
     }
-    if (name == "warp_assets" && $2 ~ /(^|,)warp_lite(,| |$)/) {
-      lite_assets = 1
+    if (name == "warp_assets" && $2 ~ /(^|,)warp_wisp(,| |$)/) {
+      wisp_assets = 1
     }
     if (name == "rust-embed" && package[2] ~ /^v6[.]/ && $2 ~ /(^|,)compression(,| |$)/) {
       compressed_signatures = 1
@@ -36,14 +36,14 @@ for features in gui,warp_lite release_bundle,extern_plist,gui,warp_lite; do
         name ~ /^(cloud_object_client|lsp|lsp-types|node_runtime|jsonrpc)$/ ||
         (name == "computer_use" && $2 ~ /(^|,)native(,| |$)/) ||
         name == "warp_managed_secrets") {
-      print "Unexpected Lite dependency: " $0
+      print "Unexpected WarpWisp dependency: " $0
       failed = 1
     }
   }
   END {
-    if (!lite_assets) print "Missing Lite resource selection in warp_assets"
+    if (!wisp_assets) print "Missing WarpWisp resource selection in warp_assets"
     if (!compressed_signatures) print "Missing compression for embedded command signatures"
-    exit (!found || !lite_assets || !compressed_signatures || failed)
+    exit (!found || !wisp_assets || !compressed_signatures || failed)
   }
   '
 done

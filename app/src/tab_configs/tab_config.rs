@@ -165,7 +165,7 @@ pub struct TabConfig {
 
 impl TabConfig {
     pub(crate) fn is_supported(&self) -> bool {
-        !crate::warp_lite::is_active()
+        !crate::warp_wisp::is_active()
             || self.panes.iter().all(|node| {
                 node.split.is_some() || matches!(node.pane_type, Some(TabConfigPaneType::Terminal))
             })

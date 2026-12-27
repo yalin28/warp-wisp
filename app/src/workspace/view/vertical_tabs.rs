@@ -1059,7 +1059,7 @@ fn summary_conversation_status_for_terminal(
     terminal_view: &TerminalView,
     app: &AppContext,
 ) -> Option<ConversationStatus> {
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return None;
     }
     let cli_agent_session = CLIAgentSessionsModel::for_terminal(terminal_view.id(), app);
@@ -1452,7 +1452,7 @@ fn render_detail_kind_badge_icon(
         TypedPane::Terminal(terminal_pane) => {
             let terminal_view = terminal_pane.terminal_view(app);
             let terminal_view = terminal_view.as_ref(app);
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 return WarpIcon::Terminal.to_warpui_icon(disabled_text).finish();
             }
             let cli_agent_session = CLIAgentSessionsModel::for_terminal(terminal_view.id(), app);
@@ -1502,7 +1502,7 @@ fn render_detail_kind_badge_icon(
 }
 
 fn control_bar_tooltip_position() -> OffsetPositioning {
-    let (parent, child) = if crate::warp_lite::is_active() {
+    let (parent, child) = if crate::warp_wisp::is_active() {
         (ParentAnchor::BottomRight, ChildAnchor::TopRight)
     } else {
         (ParentAnchor::BottomMiddle, ChildAnchor::TopMiddle)
@@ -2636,8 +2636,8 @@ fn render_group_action_buttons(
     })
     .finish();
 
-    let close_button = if crate::warp_lite::uses_capsule_tab_bar() {
-        crate::tab::lite_tab_close_button(close_mouse_state, theme)
+    let close_button = if crate::warp_wisp::uses_capsule_tab_bar() {
+        crate::tab::wisp_tab_close_button(close_mouse_state, theme)
     } else {
         Hoverable::new(close_mouse_state, move |button_state| {
             let mut container = Container::new(
@@ -3327,7 +3327,7 @@ fn resolve_icon_with_status_variant(
             let terminal_view = terminal_view.as_ref(app);
             match terminal_view_agent_icon_variant(terminal_view, app) {
                 Some(variant) => variant,
-                None if crate::warp_lite::is_active() => IconWithStatusVariant::NeutralElement {
+                None if crate::warp_wisp::is_active() => IconWithStatusVariant::NeutralElement {
                     icon_element: crate::tab::terminal_badge(true),
                 },
                 None => {
@@ -4241,7 +4241,7 @@ fn preferred_agent_tab_titles(
 }
 
 fn terminal_agent_text(terminal_view: &TerminalView, app: &AppContext) -> TerminalAgentText {
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return TerminalAgentText::default();
     }
     let cli_agent_session = CLIAgentSessionsModel::for_terminal(terminal_view.id(), app);
@@ -4311,7 +4311,7 @@ impl PaneGroup {
             | IPaneType::EnvVarCollection
             | IPaneType::AIFact
             | IPaneType::AIDocument
-                if crate::warp_lite::is_active() =>
+                if crate::warp_wisp::is_active() =>
             {
                 TypedPane::Other
             }
@@ -4381,7 +4381,7 @@ fn cloud_agent_working_directory_and_env(
     working_directory: Option<&str>,
     app: &AppContext,
 ) -> Option<String> {
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return None;
     }
     if !terminal_view.is_ambient_agent_session(app) {
@@ -5458,7 +5458,7 @@ fn render_terminal_diff_stats_badge(
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return render_badge_container(
             render_vtab_diff_stats_content(git_line_changes, appearance),
             internal_colors::fg_overlay_1(theme),
@@ -6115,7 +6115,7 @@ pub(super) fn render_settings_popup(
         appearance,
         theme,
     ));
-    let (popup, width) = if crate::warp_lite::is_active() {
+    let (popup, width) = if crate::warp_wisp::is_active() {
         let popup = inset_menu_container(popup_col.finish(), appearance)
             .with_uniform_padding(INSET_MENU_PADDING);
         (popup, INSET_MENU_WIDTH)
@@ -6148,7 +6148,7 @@ fn render_settings_option_row(
         .with_horizontal_padding(16.)
         .with_vertical_padding(2.);
     if hovered {
-        container = if crate::warp_lite::is_active() {
+        container = if crate::warp_wisp::is_active() {
             container
                 .with_corner_radius(CornerRadius::with_all(INSET_MENU_ROW_RADIUS))
                 .with_background(theme.foreground().with_opacity(7))
@@ -6790,7 +6790,7 @@ fn render_terminal_detail_section(
     let text_colors = detail_sidecar_text_colors(theme);
     let working_directory = resolved_terminal_working_directory(terminal_view, app);
     let git_branch = terminal_view.current_git_branch(app);
-    let cli_agent_session = if crate::warp_lite::is_active() {
+    let cli_agent_session = if crate::warp_wisp::is_active() {
         None
     } else {
         CLIAgentSessionsModel::for_terminal(terminal_view.id(), app)

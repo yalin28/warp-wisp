@@ -82,7 +82,7 @@ pub struct GlobalOptions {
     #[arg(
         long = "api-key",
         global = true,
-        env = (!ChannelState::additional_features().contains(&warp_core::features::FeatureFlag::WarpLite)).then_some("WARP_API_KEY"),
+        env = (!ChannelState::additional_features().contains(&warp_core::features::FeatureFlag::WarpWisp)).then_some("WARP_API_KEY"),
         hide_env_values = true
     )]
     pub api_key: Option<String>,

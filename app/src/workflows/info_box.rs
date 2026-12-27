@@ -159,7 +159,7 @@ impl WorkflowsMoreInfoView {
             ..
         } = compute_workflow_display_data(workflow.as_workflow());
 
-        let environment_variables_dropdown = (!crate::warp_lite::is_active()
+        let environment_variables_dropdown = (!crate::warp_wisp::is_active()
             && !workflow.as_workflow().is_agent_mode_workflow())
         .then(|| {
             let dropdown = ctx.add_typed_action_view(|ctx| {

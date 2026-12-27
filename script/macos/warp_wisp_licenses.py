@@ -1,4 +1,4 @@
-"""Limit cargo-about's workspace feature union to the macOS Lite dependency graph."""
+"""Limit cargo-about's workspace feature union to the macOS WarpWisp dependency graph."""
 
 import json
 import subprocess
@@ -29,7 +29,7 @@ def generate(features):
         cwd=ROOT, text=True,
     )
     included_packages = set()
-    print("Third-Party Licenses for Warp Lite")
+    print("Third-Party Licenses for WarpWisp")
     print("=" * 80)
     for license_info in json.loads(report)["licenses"]:
         included = []
@@ -47,7 +47,7 @@ def generate(features):
             print("-" * 80)
             print(license_info["text"])
     if not included_packages:
-        raise SystemExit("No third-party licenses found for Warp Lite")
+        raise SystemExit("No third-party licenses found for WarpWisp")
 
 
 if __name__ == "__main__":

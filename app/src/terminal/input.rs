@@ -400,7 +400,7 @@ const SHORT_CIRCUIT_HIGHLIGHTING_ACTIONS: [Option<PlainTextEditorViewAction>; 7]
 
 /// Border width for the line at the top of the input box in pixels
 pub fn get_input_box_top_border_width() -> f32 {
-    if crate::warp_lite::uses_continuous_terminal_chrome() {
+    if crate::warp_wisp::uses_continuous_terminal_chrome() {
         0.0
     } else {
         1.0
@@ -1966,7 +1966,7 @@ pub fn init(app: &mut AppContext) {
         WorkspaceAction::OpenNetworkLogPane,
     )
     .with_enabled(|| {
-        !crate::warp_lite::is_active() && ContextFlag::NetworkLogConsole.is_enabled()
+        !crate::warp_wisp::is_active() && ContextFlag::NetworkLogConsole.is_enabled()
     })]);
 
     app.register_editable_bindings([EditableBinding::new(
@@ -2081,7 +2081,7 @@ pub fn init(app: &mut AppContext) {
         ]);
     }
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         app.register_editable_bindings([
             EditableBinding::new(
                 "input:toggle_natural_language_command_search",
@@ -2121,7 +2121,7 @@ pub fn init(app: &mut AppContext) {
         ]);
     }
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         let slash_command_bindings = COMMAND_REGISTRY
             .all_commands()
             .map(|command| {
@@ -2714,7 +2714,7 @@ impl Input {
         let input_render_state_model_handle: ModelHandle<InputRenderStateModel> =
             ctx.add_model(|_| InputRenderStateModel::new(false, size_info));
 
-        let universal_developer_input_button_bar = (!crate::warp_lite::is_active()).then(|| {
+        let universal_developer_input_button_bar = (!crate::warp_wisp::is_active()).then(|| {
             let universal_developer_input_button_bar = ctx.add_typed_action_view(|ctx| {
                 UniversalDeveloperInputButtonBar::new(
                     menu_positioning_provider.clone(),
@@ -2735,7 +2735,7 @@ impl Input {
             universal_developer_input_button_bar
         });
 
-        let agent_input_footer = (!crate::warp_lite::is_active()).then(|| {
+        let agent_input_footer = (!crate::warp_wisp::is_active()).then(|| {
             let agent_input_footer = ctx.add_typed_action_view(|ctx| {
                 AgentInputFooter::new(
                     menu_positioning_provider.clone(),
@@ -2852,7 +2852,7 @@ impl Input {
             agent_input_footer
         });
         let ambient_agent_view_state: Option<AmbientAgentViewState> = None;
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(&CLIAgentSessionsModel::handle(ctx), |me, _, event, ctx| {
                 let CLIAgentSessionsModelEvent::InputSessionChanged {
                     terminal_view_id,
@@ -3183,7 +3183,7 @@ impl Input {
             None
         };
 
-        let terminal_input_message_bar = (!crate::warp_lite::is_active()).then(|| {
+        let terminal_input_message_bar = (!crate::warp_wisp::is_active()).then(|| {
             ctx.add_view(|ctx| {
                 TerminalInputMessageBar::new(
                     model.clone(),
@@ -3392,7 +3392,7 @@ impl Input {
         // or its being cleared. Mirrors the set used by
         // `agent_conversation_event_affects_vertical_tabs` in `workspace/view.rs` that keeps
         // vertical tab progress indicators in sync.
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &BlocklistAIHistoryModel::handle(ctx),
                 move |me, _, event, ctx| {
@@ -3537,7 +3537,7 @@ impl Input {
             },
         );
 
-        let prompt_suggestions_view = (!crate::warp_lite::is_active()).then(|| {
+        let prompt_suggestions_view = (!crate::warp_wisp::is_active()).then(|| {
             let prompt_suggestions_view = ctx.add_typed_action_view(|ctx| {
                 PromptSuggestionsView::new(ai_input_model.clone(), ctx)
             });
@@ -3661,7 +3661,7 @@ impl Input {
             me.handle_inline_profile_selector_event(event, ctx);
         });
 
-        let inline_prompts_menu_view = (!crate::warp_lite::is_active()).then(|| {
+        let inline_prompts_menu_view = (!crate::warp_wisp::is_active()).then(|| {
             let inline_prompts_menu_view = ctx.add_view(|ctx| {
                 InlinePromptsMenuView::new(
                     suggestions_mode_model.clone(),
@@ -3798,7 +3798,7 @@ impl Input {
             ctx.notify();
         });
 
-        let agent_status_view = (!crate::warp_lite::is_active()).then(|| {
+        let agent_status_view = (!crate::warp_wisp::is_active()).then(|| {
             ctx.add_typed_action_view(|ctx| {
                 BlocklistAIStatusBar::new(
                     ai_controller.clone(),
@@ -3823,7 +3823,7 @@ impl Input {
             })
         });
 
-        let queued_prompts_panel = (!crate::warp_lite::is_active()
+        let queued_prompts_panel = (!crate::warp_wisp::is_active()
             && FeatureFlag::QueueSlashCommand.is_enabled())
         .then(|| {
             let cli_subagent_controller = cli_subagent_controller.clone();
@@ -4926,7 +4926,7 @@ impl Input {
     }
 
     fn open_slash_commands_menu(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
 
@@ -4951,7 +4951,7 @@ impl Input {
     }
 
     fn toggle_legacy_slash_commands_menu(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
 
@@ -6055,7 +6055,7 @@ impl Input {
     }
 
     pub fn update_image_context_options(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
 
@@ -6786,7 +6786,7 @@ impl Input {
     }
 
     pub fn set_zero_state_hint_text(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
 
@@ -7248,7 +7248,7 @@ impl Input {
     }
 
     fn has_queued_command_in_flight(&self, ctx: &AppContext) -> bool {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return false;
         }
         QueuedQueryModel::as_ref(ctx)
@@ -7331,7 +7331,7 @@ impl Input {
             .active_block_mut()
             .set_home_dir(home_dir);
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             let env_var_collection_id = self.env_var_collection_state.selected_env_vars;
             let nld_overridden = self.ai_input_model.as_ref(ctx).is_input_type_locked();
             let mut model = self.model.lock();
@@ -7813,7 +7813,7 @@ impl Input {
         should_show_more_info_view: bool,
         ctx: &mut ViewContext<Input>,
     ) {
-        let selected_env_vars = selected_env_vars.filter(|_| !crate::warp_lite::is_active());
+        let selected_env_vars = selected_env_vars.filter(|_| !crate::warp_wisp::is_active());
         let input_type = if workflow_type.as_workflow().is_agent_mode_workflow() {
             InputType::AI
         } else {
@@ -7907,7 +7907,7 @@ impl Input {
                     );
                 });
 
-                let enum_variants_map = if crate::warp_lite::is_active() {
+                let enum_variants_map = if crate::warp_wisp::is_active() {
                     Default::default()
                 } else {
                     let cloud_model = CloudModel::as_ref(ctx);
@@ -8786,7 +8786,7 @@ impl Input {
                 && !query_when_closed.trim().is_empty();
         let was_triggered_by_hashtag = self.buffer_text(ctx).trim() == AI_COMMAND_SEARCH_TRIGGER;
 
-        if !crate::warp_lite::is_active()
+        if !crate::warp_wisp::is_active()
             && (is_command_search_empty || was_non_empty_ai_command_search)
             && was_triggered_by_hashtag
         {
@@ -9069,7 +9069,7 @@ impl Input {
     }
 
     fn editor_escape(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             self.cancel_pending_completions();
         }
         let vim_mode = self.editor.as_ref(ctx).vim_mode(ctx);
@@ -9445,7 +9445,7 @@ impl Input {
         #[cfg(feature = "local_fs")]
         let conn = self.conn.clone();
         #[cfg(feature = "local_fs")]
-        let lite = crate::warp_lite::is_active();
+        let wisp = crate::warp_wisp::is_active();
         // Resolve lazily-computed fields before spawning the future without the terminal model.
         #[cfg(feature = "local_fs")]
         let last_user_block_completed_data =
@@ -9494,7 +9494,7 @@ impl Input {
                             let mut history_next_command_counts = counter::Counter::<String>::new();
                             // Find the most likely next command after a similar context, out of those that have a matching prefix and aren't ignored.
                             for history_context in &similar_history_contexts {
-                                if lite
+                                if wisp
                                     && history_context.next_command.is_agent_executed == Some(true)
                                 {
                                     continue;
@@ -9896,8 +9896,8 @@ impl Input {
             self.update_last_word_insertion_state();
         }
 
-        let lite = crate::warp_lite::is_active();
-        if !lite {
+        let wisp = crate::warp_wisp::is_active();
+        if !wisp {
             if self.should_close_ai_context_menu(event, ctx) {
                 self.close_ai_context_menu(ctx);
             }
@@ -9918,11 +9918,11 @@ impl Input {
                     EditOrigin::UserTyped | EditOrigin::UserInitiated
                 ) {
                     #[cfg(target_os = "macos")]
-                    crate::warp_lite::request_interactive_redraw(ctx);
+                    crate::warp_wisp::request_interactive_redraw(ctx);
                     self.model.lock().set_is_input_dirty(true);
                 }
 
-                if !lite && self.maybe_activate_cloud_handoff_prefix(edit_origin, ctx) {
+                if !wisp && self.maybe_activate_cloud_handoff_prefix(edit_origin, ctx) {
                     return;
                 }
 
@@ -9950,14 +9950,14 @@ impl Input {
                 }
 
                 let is_ai_input_enabled =
-                    !lite && self.ai_input_model.as_ref(ctx).is_ai_input_enabled();
+                    !wisp && self.ai_input_model.as_ref(ctx).is_ai_input_enabled();
                 let last_action = self.editor.as_ref(ctx).get_last_action(ctx);
                 let check_alias_expansion = last_action == Some(PlainTextEditorViewAction::Space)
                     && *edit_origin == EditOrigin::UserTyped;
                 let short_circuit_highlighting =
                     SHORT_CIRCUIT_HIGHLIGHTING_ACTIONS.contains(&last_action);
 
-                if !lite
+                if !wisp
                     && FeatureFlag::AIContextMenuEnabled.is_enabled()
                     && (is_ai_input_enabled || FeatureFlag::AtMenuOutsideOfAIMode.is_enabled())
                     && last_action == Some(PlainTextEditorViewAction::InsertChar)
@@ -9997,7 +9997,7 @@ impl Input {
                 }
 
                 // Update filter text for AI context menu when text changes
-                if !lite {
+                if !wisp {
                     self.handle_ai_context_menu_search(false, ctx);
                 }
 
@@ -10030,7 +10030,7 @@ impl Input {
                     self.run_expansion_on_space(ctx);
                 }
 
-                let should_run_ai_input_detection = if lite {
+                let should_run_ai_input_detection = if wisp {
                     false
                 } else {
                     // In inline menus the input is a search query. In cloud mode it is always AI.
@@ -10077,7 +10077,7 @@ impl Input {
                     }
                 }
 
-                if !lite
+                if !wisp
                     && AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
                     && *InputSettings::as_ref(ctx).enable_ai_command_search_hash_trigger
                     && self.editor_starts_with_command_search_trigger(ctx)
@@ -10094,10 +10094,10 @@ impl Input {
                 }
 
                 let is_input_mode_locked =
-                    !lite && self.ai_input_model.as_ref(ctx).is_input_type_locked();
+                    !wisp && self.ai_input_model.as_ref(ctx).is_input_type_locked();
 
                 // If the last buffer didn't start with the AI input prefix and the current buffer does, then enable AI input.
-                if !lite
+                if !wisp
                     && FeatureFlag::AgentMode.is_enabled()
                     && !FeatureFlag::AgentView.is_enabled()
                     && AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
@@ -10147,7 +10147,7 @@ impl Input {
                     ctx.notify();
                 }
 
-                if !lite
+                if !wisp
                     && FeatureFlag::AgentView.is_enabled()
                     && self.editor.as_ref(ctx).is_empty(ctx)
                     && self.prefix_mode(ctx) != InputPrefixMode::CloudHandoff
@@ -10189,7 +10189,7 @@ impl Input {
 
                 // If the last buffer didn't start with the terminal input prefix and the current buffer does, then enable terminal input and lock it.
                 let is_locked_shell_mode = !is_ai_input_enabled && is_input_mode_locked;
-                if !lite
+                if !wisp
                     && FeatureFlag::AgentMode.is_enabled()
                     && !is_locked_shell_mode
                     && (!FeatureFlag::AgentView.is_enabled()
@@ -10396,7 +10396,7 @@ impl Input {
                         }
                     }
                     InputSuggestionsMode::AIContextMenu { .. } => {
-                        if !lite {
+                        if !wisp {
                             self.handle_ai_context_menu_search(false, ctx);
                         }
                     }
@@ -11044,7 +11044,7 @@ impl Input {
 
     /// Check if we can attach on filepaths paste or drag-drop
     fn can_attach_on_filepaths_paste_or_dragdrop(&self, ctx: &mut ViewContext<Self>) -> bool {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return false;
         }
 
@@ -11585,11 +11585,11 @@ impl Input {
         command_history_index: usize,
         ctx: &mut ViewContext<Input>,
     ) -> Option<String> {
-        let lite = crate::warp_lite::is_active();
+        let wisp = crate::warp_wisp::is_active();
         let view_command = History::as_ref(ctx)
             .visible_commands(self.active_block_session_id()?)?
             .rev()
-            .filter(|entry| !lite || !entry.is_agent_executed)
+            .filter(|entry| !wisp || !entry.is_agent_executed)
             .take(command_history_index.saturating_add(1))
             .last()?;
 
@@ -11784,7 +11784,7 @@ impl Input {
             _ => CompletionsFallbackStrategy::None,
         };
 
-        if crate::warp_lite::is_active() || self.is_completions_while_typing_turned_on(ctx) {
+        if crate::warp_wisp::is_active() || self.is_completions_while_typing_turned_on(ctx) {
             self.cancel_pending_completions();
         }
         let generation = self.completion_generation;
@@ -12804,7 +12804,7 @@ impl Input {
     /// is an active and long running command; in such a state, the enter keypress should be
     /// handled by the ongoing process corresponding to the active/long running command.
     pub(crate) fn input_enter(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             ctx.emit(Event::Enter);
             if self.should_insert_newline_on_enter(ctx) {
                 self.editor.update(ctx, |editor, ctx| {
@@ -13056,7 +13056,7 @@ impl Input {
             // don't queue) are dropped rather than sent as live prompts the sharer can't accept.
             return;
         } else {
-            if !crate::warp_lite::is_active() && FeatureFlag::WorkflowAliases.is_enabled() {
+            if !crate::warp_wisp::is_active() && FeatureFlag::WorkflowAliases.is_enabled() {
                 let mut command_string = self.editor.as_ref(ctx).buffer_text(ctx);
                 // If the alias was inserted from the completions menu, it will have trailing
                 // whitespace - trim it in-place.
@@ -13144,7 +13144,7 @@ impl Input {
     /// Submits the rich-input buffer on Ctrl+Enter when `submit_on_ctrl_enter` is enabled;
     /// otherwise emits [`Event::CtrlEnter`]. Exposed `pub(crate)` for unit tests.
     pub(crate) fn input_ctrl_enter(&mut self, ctx: &mut ViewContext<Self>) {
-        if !crate::warp_lite::is_active()
+        if !crate::warp_wisp::is_active()
             && CLIAgentSessionsModel::input_open_for_terminal(self.terminal_view_id, ctx)
             && *AISettings::as_ref(ctx).submit_on_ctrl_enter
         {
@@ -13170,7 +13170,7 @@ impl Input {
     }
 
     fn input_cmd_enter(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             ctx.emit(Event::UnhandledCmdEnter);
             return;
         }
@@ -14950,7 +14950,7 @@ impl Input {
         input_mode: InputMode,
         is_compact_mode: bool,
     ) -> Option<Box<dyn Element>> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return None;
         }
         if let Some(prompt_suggestions_banner_state) = &self.prompt_suggestions_banner_state {
@@ -15195,7 +15195,7 @@ impl Input {
     /// inserting a leading #, which is the trigger when typed manually by the
     /// user).
     fn show_ai_command_search(&mut self, ctx: &mut ViewContext<Input>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
 
@@ -15617,7 +15617,7 @@ impl View for Input {
             ctx.set.insert("PromptChipMenuOpen");
         }
 
-        if !crate::warp_lite::is_active()
+        if !crate::warp_wisp::is_active()
             && BlocklistAIHistoryModel::as_ref(app)
                 .all_live_conversations_for_terminal_surface(self.terminal_view_id)
                 .any(|conversation| conversation.initial_user_query().is_some())
@@ -15690,7 +15690,7 @@ impl View for Input {
     }
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             let use_ps1 = should_render_ps1_prompt(&self.model.lock(), app);
             return if use_ps1 {
                 self.render_classic_input(app)

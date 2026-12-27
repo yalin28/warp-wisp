@@ -1,0 +1,54 @@
+#!/bin/bash
+# Run before the first WarpWisp launch. Prefer the most recent predecessor.
+set -euo pipefail
+
+fail() {
+  echo "error: $1" >&2
+  exit 1
+}
+
+support="$HOME/Library/Application Support"
+preferences="$HOME/Library/Preferences"
+if [[ -f "$support/dev.warp.WarpLite/warp.sqlite" ]]; then
+  old_id=dev.warp.WarpLite
+  old_config="$HOME/.warp-lite"
+else
+  old_id=dev.warp.WarpOss
+  old_config="$HOME/.warp-oss"
+fi
+new_id=io.github.yalin28.WarpWisp
+old_db="$support/$old_id/warp.sqlite"
+new_db="$support/$new_id/warp.sqlite"
+new_config="$HOME/.warp-wisp"
+
+[[ -f "$old_db" ]] || fail "no Warp Lite or WarpOss database found"
+for target in "$new_db" "$new_config"; do
+  [[ ! -e "$target" && ! -L "$target" ]] || fail "$target already exists; nothing was imported"
+done
+if lsof -- "$old_db" >/dev/null 2>&1; then
+  fail "$old_id is still running; quit it and try again"
+fi
+
+stage=$(mktemp -d "$HOME/.warp-wisp-import.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+mkdir "$stage/config"
+# .backup includes committed changes in the WAL.
+sqlite3 "$old_db" ".backup \"$stage/warp.sqlite\""
+[[ "$(sqlite3 "$stage/warp.sqlite" 'pragma quick_check;')" == ok ]] \
+  || fail "the copied database failed its integrity check"
+count=$(sqlite3 "$stage/warp.sqlite" 'select count(*) from commands;')
+if [[ -d "$old_config" ]]; then
+  cp -Rp "$old_config/." "$stage/config/"
+  # MCP configuration can hold credentials and WarpWisp does not run MCP servers.
+  rm -f "$stage/config/.mcp.json"
+fi
+
+mkdir -p "$support/$new_id"
+# Before first launch, copy the plist by path so cfprefsd cannot resolve another home.
+if [[ -f "$preferences/$old_id.plist" && ! -e "$preferences/$new_id.plist" ]]; then
+  plutil -lint -s "$preferences/$old_id.plist"
+  cp -p "$preferences/$old_id.plist" "$preferences/$new_id.plist"
+fi
+mv "$stage/config" "$new_config"
+mv "$stage/warp.sqlite" "$new_db"
+echo "Imported $count commands from $old_id into WarpWisp. Original data was left in place."

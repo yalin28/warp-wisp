@@ -69,9 +69,9 @@ fn test_prompt_config_after_nomalization() {
 }
 
 #[test]
-fn lite_ignores_saved_pr_chip_without_changing_local_chips_or_preferences() {
+fn wisp_ignores_saved_pr_chip_without_changing_local_chips_or_preferences() {
     App::test((), |mut app| async move {
-        let _lite = FeatureFlag::WarpLite.override_enabled(true);
+        let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
         initialize_app(&mut app);
         let saved = PromptSelection::CustomChipSelection(PromptConfiguration::from_chips(
             [

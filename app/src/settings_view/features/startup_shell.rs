@@ -83,7 +83,7 @@ impl StartupShellView {
 
         let shell_dropdown = ctx.add_typed_action_view(|ctx| {
             let mut dropdown = settings_dropdown(ctx);
-            if !crate::warp_lite::is_active() {
+            if !crate::warp_wisp::is_active() {
                 dropdown.set_top_bar_max_width(200.);
             }
             dropdown
@@ -210,7 +210,7 @@ impl View for StartupShellView {
     /// Renders controls to change the default shell for new sessions.
     fn render(&self, app: &warpui::AppContext) -> Box<dyn warpui::Element> {
         let appearance = Appearance::as_ref(app);
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return controls::path_setting(
                 "Default shell for new sessions",
                 &self.shell_dropdown,

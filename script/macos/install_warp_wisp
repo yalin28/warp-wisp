@@ -11,12 +11,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from warp_lite_registration import LSREGISTER, unregister
-from warp_lite_version import INSTALL_PATH, version_for_build
+from warp_wisp_registration import LSREGISTER, unregister
+from warp_wisp_version import INSTALL_PATH, version_for_build
 
 
 ROOT = Path(__file__).resolve().parents[2]
-APP = "Warp Lite.app"
+APP = "WarpWisp.app"
 SOURCE = ROOT / "target/release-lto/bundle/osx" / APP
 
 
@@ -30,12 +30,12 @@ def check_destination(dest):
     replacing = dest.exists()
     if replacing:
         info = plistlib.loads((dest / "Contents/Info.plist").read_bytes())
-        if info.get("CFBundleIdentifier") != "dev.warp.WarpLite":
-            raise SystemExit(f"Not a Warp Lite installation: {dest}")
+        if info.get("CFBundleIdentifier") != "io.github.yalin28.WarpWisp":
+            raise SystemExit(f"Not a WarpWisp installation: {dest}")
     processes = subprocess.check_output(["/bin/ps", "-A", "-o", "comm="], text=True).splitlines()
     for path in (dest, SOURCE):
-        if str(path / "Contents/MacOS/warp-oss") in processes:
-            raise SystemExit("请先保存终端会话并退出 Warp Lite，再重新安装。")
+        if str(path / "Contents/MacOS/warp-wisp") in processes:
+            raise SystemExit("请先保存终端会话并退出 WarpWisp，再重新安装。")
     return replacing
 
 
@@ -50,8 +50,8 @@ def exchange(staged, dest, replacing):
 
 
 def install(source, dest):
-    run("script/macos/test_warp_lite_bundle", source)
-    temp = Path(tempfile.mkdtemp(prefix=".warp-lite-update-", dir=dest.parent))
+    run("script/macos/test_warp_wisp_bundle", source)
+    temp = Path(tempfile.mkdtemp(prefix=".warp-wisp-update-", dir=dest.parent))
     staged = temp / APP
     try:
         run("ditto", source, staged)
@@ -91,6 +91,6 @@ if __name__ == "__main__":
     install(SOURCE, dest)
     subprocess.run(["mdimport", "-i", dest])
     unregister(SOURCE)
-    unregister(ROOT / "target/aarch64-apple-darwin/release-lite/bundle/osx" / APP)
+    unregister(ROOT / "target/aarch64-apple-darwin/release-wisp/bundle/osx" / APP)
     shutil.rmtree(SOURCE)
     print(f"已安装 {dest}")

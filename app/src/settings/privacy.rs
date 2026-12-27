@@ -252,7 +252,7 @@ impl PrivacySettings {
         #[cfg(any(test, feature = "server_transport"))]
         let auth_state = AuthStateProvider::as_ref(ctx).get().clone();
         #[cfg(any(test, feature = "server_transport"))]
-        let auth_client = (!crate::warp_lite::is_active())
+        let auth_client = (!crate::warp_wisp::is_active())
             .then(|| ServerApiProvider::as_ref(ctx).get_auth_client());
 
         // Initialize from `WarpDrivePrivacySettings`, which is the source of truth for these

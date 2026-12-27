@@ -314,7 +314,7 @@ pub struct BlocklistAIHistoryModel {
 
 impl BlocklistAIHistoryModel {
     pub(crate) fn active_for_terminal(id: EntityId, ctx: &AppContext) -> Option<&AIConversation> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return None;
         }
         Self::as_ref(ctx).active_conversation(id)
@@ -324,7 +324,7 @@ impl BlocklistAIHistoryModel {
         id: EntityId,
         ctx: &AppContext,
     ) -> Option<AIConversationId> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return None;
         }
         Self::as_ref(ctx).active_conversation_id(id)

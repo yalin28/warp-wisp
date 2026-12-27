@@ -253,7 +253,7 @@ pub struct SpawnAgentRequest {
     pub orchestration_handoff: Option<bool>,
 }
 
-/// Token the server may attach to a run's queued execution input. Warp Lite does not
+/// Token the server may attach to a run's queued execution input. WarpWisp does not
 /// allocate one; handoff spawns leave this field empty.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct InitialSnapshotToken(String);

@@ -144,7 +144,7 @@ impl InlineHistoryMenuDataSource {
     }
 
     fn build_conversation_entries(&self, trimmed_query: &str, app: &AppContext) -> Vec<MenuEntry> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Vec::new();
         }
         let mut conversation_entries: Vec<MenuEntry> = Vec::new();

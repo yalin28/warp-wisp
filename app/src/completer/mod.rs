@@ -208,7 +208,7 @@ impl PathCompletionContext for SessionContext {
 }
 
 // The pinned command signatures supply shell snippets for both generators and alias lookup.
-// New snippets must be reviewed before Lite runs them in response to typing.
+// New snippets must be reviewed before WarpWisp runs them in response to typing.
 fn is_local_generator(command: &str) -> bool {
     if let Some(alias) = command.strip_prefix("git config --get alias.") {
         return !alias.is_empty()
@@ -267,7 +267,7 @@ impl GeneratorContext for SessionContext {
         session_env_vars: Option<HashMap<String, String>>,
     ) -> Result<CommandOutput> {
         let mut env_vars = session_env_vars.unwrap_or_default();
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             anyhow::ensure!(
                 self.session.is_local() && is_local_generator(shell_command),
                 "Generator unavailable for local completion"
@@ -399,7 +399,7 @@ impl SessionContext {
         #[allow(unused_variables)] ctx: &AppContext,
     ) -> Self {
         let workflow_aliases =
-            if !crate::warp_lite::is_active() && FeatureFlag::WorkflowAliases.is_enabled() {
+            if !crate::warp_wisp::is_active() && FeatureFlag::WorkflowAliases.is_enabled() {
                 WorkflowAliases::as_ref(ctx).autocomplete_data(ctx)
             } else {
                 Default::default()

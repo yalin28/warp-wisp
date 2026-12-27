@@ -32,7 +32,7 @@ fn language_switch_round_trips() {
         ("Style & layout", "外观与布局"),
         ("Terminal features", "终端功能"),
         ("About & privacy", "关于和隐私"),
-        ("About Warp Lite", "关于 Warp Lite"),
+        ("About WarpWisp", "关于 WarpWisp"),
         ("Split Pane Right", "向右分屏"),
         ("Open Settings File", "打开设置文件"),
         ("Bold", "粗体"),

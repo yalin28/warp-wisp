@@ -60,7 +60,7 @@ impl MatchedBinding {
 
         if let Some(trigger) = &self.binding.trigger {
             let mut shortcut = appearance.ui_builder().keyboard_shortcut(trigger);
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 let foreground = highlight_state.main_text_fill(appearance);
                 shortcut = shortcut.with_style(UiComponentStyles {
                     font_color: Some(foreground.into_solid()),
@@ -98,7 +98,7 @@ impl MatchedBinding {
         } else {
             Vec::new()
         };
-        let (size, color, weight) = if crate::warp_lite::is_active() {
+        let (size, color, weight) = if crate::warp_wisp::is_active() {
             (
                 appearance.ui_font_size(),
                 item_highlight_state.main_text_fill(appearance),

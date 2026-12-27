@@ -134,7 +134,7 @@ impl UndoCloseView {
         let input = settings_text_input(&self.grace_period_editor, appearance, editor_style, ctx)
             .build()
             .finish();
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return value_row("Grace period (seconds)", input, appearance);
         }
         Flex::row()

@@ -13,7 +13,7 @@ use super::*;
 use crate::appearance::Appearance;
 
 #[test]
-fn warp_lite_keeps_local_settings_sections() {
+fn warp_wisp_keeps_local_settings_sections() {
     let preserved = [
         SettingsSection::Appearance,
         SettingsSection::Features,

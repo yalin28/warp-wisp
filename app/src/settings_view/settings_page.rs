@@ -36,7 +36,7 @@ use crate::themes::theme::Fill;
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
 use crate::view_components::{Dropdown, DropdownItemAction, SubmittableTextInput};
-use crate::{localization, warp_lite};
+use crate::{localization, warp_wisp};
 
 pub const TOGGLE_BUTTON_RIGHT_PADDING: f32 = 5.;
 pub const HEADER_PADDING: f32 = 15.;
@@ -54,10 +54,10 @@ const INFO_TOOLTIP_MAX_WIDTH: f32 = 320.;
 
 /// Left margin for top-level sidebar nav items (pages and umbrella labels).
 pub(super) const NAV_ITEM_LEFT_MARGIN: f32 = 12.;
-pub(super) const LITE_NAV_HEIGHT: f32 = 36.;
-pub(super) const LITE_NAV_PADDING: f32 = 11.;
-pub(super) const LITE_NAV_ICON_SIZE: f32 = 22.;
-pub(super) const LITE_NAV_GAP: f32 = 7.;
+pub(super) const WISP_NAV_HEIGHT: f32 = 36.;
+pub(super) const WISP_NAV_PADDING: f32 = 11.;
+pub(super) const WISP_NAV_ICON_SIZE: f32 = 22.;
+pub(super) const WISP_NAV_GAP: f32 = 7.;
 
 pub struct SettingsPage {
     pub section: SettingsSection,
@@ -123,7 +123,7 @@ impl SettingsPage {
         }
     }
 
-    fn render_lite_button(
+    fn render_wisp_button(
         &self,
         appearance: &Appearance,
         match_data: MatchData,
@@ -159,7 +159,7 @@ impl SettingsPage {
                     .with_height(size)
                     .finish();
             let glyph = Container::new(glyph)
-                .with_horizontal_padding((LITE_NAV_ICON_SIZE - size) / 2.)
+                .with_horizontal_padding((WISP_NAV_ICON_SIZE - size) / 2.)
                 .finish();
             let title = Text::new_inline(label, appearance.ui_font_family(), controls::LABEL_SIZE)
                 .with_color(theme.active_ui_text_color().into())
@@ -168,11 +168,11 @@ impl SettingsPage {
             let row = Flex::row()
                 .with_main_axis_size(MainAxisSize::Max)
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_spacing(LITE_NAV_GAP)
+                .with_spacing(WISP_NAV_GAP)
                 .with_child(glyph)
                 .with_child(Expanded::new(1., title).finish());
             let mut item = Container::new(row.finish())
-                .with_horizontal_padding(LITE_NAV_PADDING)
+                .with_horizontal_padding(WISP_NAV_PADDING)
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(10.)));
             if state.is_clicked() {
                 item = item.with_background(theme.foreground().with_opacity(11));
@@ -182,7 +182,7 @@ impl SettingsPage {
                 item = item.with_background(theme.foreground().with_opacity(5));
             }
             ConstrainedBox::new(item.finish())
-                .with_height(LITE_NAV_HEIGHT)
+                .with_height(WISP_NAV_HEIGHT)
                 .finish()
         })
         .with_cursor(Cursor::PointingHand)
@@ -194,8 +194,8 @@ impl SettingsPage {
         match_data: MatchData,
         clicked: bool,
     ) -> Hoverable {
-        if warp_lite::is_active() {
-            return self.render_lite_button(appearance, match_data, clicked);
+        if warp_wisp::is_active() {
+            return self.render_wisp_button(appearance, match_data, clicked);
         }
         let mut label = localization::text_owned(&self.section.to_string());
         label.push_str(&match_data.to_string());
@@ -234,7 +234,7 @@ pub fn render_sub_header(
             Shrinkable::new(
                 1.,
                 build_sub_header(appearance, text_name, None)
-                    .with_padding_bottom(if warp_lite::is_active() {
+                    .with_padding_bottom(if warp_wisp::is_active() {
                         6.
                     } else {
                         HEADER_PADDING
@@ -276,7 +276,7 @@ pub fn build_sub_header(
                 appearance.ui_font_family(),
                 SUBHEADER_FONT_SIZE,
             )
-            .with_style(Properties::default().weight(if warp_lite::is_active() {
+            .with_style(Properties::default().weight(if warp_wisp::is_active() {
                 Weight::Semibold
             } else {
                 Weight::Bold
@@ -419,7 +419,7 @@ impl LocalOnlyIconState {
         mouse_states: &mut HashMap<String, MouseStateHandle>,
         app: &AppContext,
     ) -> Self {
-        if warp_lite::is_active() || !*CloudPreferencesSettings::as_ref(app).settings_sync_enabled {
+        if warp_wisp::is_active() || !*CloudPreferencesSettings::as_ref(app).settings_sync_enabled {
             // Only show the local-only icon if settings sync is enabled.
             return Self::Hidden;
         }
@@ -548,17 +548,17 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
             ToggleState::Disabled => appearance.theme().disabled_ui_text_color(),
         },
     };
-    let lite = warp_lite::is_active();
+    let wisp = warp_wisp::is_active();
     let label_text = Text::new(
         localization::text_owned(&label_text),
         appearance.ui_font_family(),
-        if lite {
+        if wisp {
             controls::LABEL_SIZE
         } else {
             CONTENT_FONT_SIZE
         },
     )
-    .soft_wrap(lite)
+    .soft_wrap(wisp)
     .with_color(label_color.into());
     if let Some(icon) = label_icon {
         label.add_child(
@@ -572,7 +572,7 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
             .finish(),
         );
     }
-    let label = if lite && label_icon.is_none() {
+    let label = if wisp && label_icon.is_none() {
         label_text.finish()
     } else {
         label.with_child(label_text.finish()).finish()
@@ -606,7 +606,7 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
                 None
             };
 
-        let label = if lite {
+        let label = if wisp {
             Shrinkable::new(1., label).finish()
         } else {
             label
@@ -651,7 +651,7 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
 
 fn render_title_text(text: &str, size: f32, appearance: &Appearance) -> Box<dyn Element> {
     let text = localization::text_owned(text);
-    let (size, weight) = if warp_lite::is_active() {
+    let (size, weight) = if warp_wisp::is_active() {
         (28., Weight::Normal)
     } else {
         (size, Weight::Bold)
@@ -668,7 +668,7 @@ fn render_title_text(text: &str, size: f32, appearance: &Appearance) -> Box<dyn 
 
 pub fn render_page_title(text: &str, size: f32, appearance: &Appearance) -> Box<dyn Element> {
     Container::new(render_title_text(text, size, appearance))
-        .with_margin_bottom(if warp_lite::is_active() {
+        .with_margin_bottom(if warp_wisp::is_active() {
             24.
         } else {
             PAGE_TITLE_MARGIN_BOTTOM
@@ -706,7 +706,7 @@ pub(super) fn render_group(
     children: impl IntoIterator<Item = Box<dyn Element>>,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
-    if warp_lite::is_active() {
+    if warp_wisp::is_active() {
         return Container::new(
             Flex::column()
                 .with_spacing(12.)
@@ -788,7 +788,7 @@ pub fn build_toggle_element(
     appearance: &Appearance,
     description_text: Option<String>,
 ) -> Box<dyn Element> {
-    if warp_lite::is_active() {
+    if warp_wisp::is_active() {
         let mut label = Flex::column().with_spacing(3.).with_child(name_element);
         if let Some(description) = description_text {
             label.add_child(detail_text(&description, appearance));
@@ -854,7 +854,7 @@ pub fn render_dropdown_item_label(
     color_override: Option<Fill>,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
-    if warp_lite::is_active() {
+    if warp_wisp::is_active() {
         let title = Text::new(
             localization::text_owned(&label_text),
             appearance.ui_font_family(),
@@ -958,7 +958,7 @@ pub(crate) fn render_dropdown_item<T: DropdownItemAction>(
         dropdown.add_child(dropdown_subtext);
     }
 
-    if warp_lite::is_active() {
+    if warp_wisp::is_active() {
         return settings_row(dropdown_item_label, dropdown.finish());
     }
     row.with_child(
@@ -1316,7 +1316,7 @@ fn render_page_title_with_trailing<V: warpui::View>(
         app,
     );
     Container::new(title_row)
-        .with_margin_bottom(if warp_lite::is_active() {
+        .with_margin_bottom(if warp_wisp::is_active() {
             24.
         } else {
             PAGE_TITLE_MARGIN_BOTTOM
@@ -1580,7 +1580,7 @@ impl<V: warpui::View> PageType<V> {
     }
 
     pub(super) fn render_page(&self, view: &V, app: &AppContext) -> Box<dyn Element> {
-        let lite = warp_lite::is_active();
+        let wisp = warp_wisp::is_active();
         let appearance = Appearance::as_ref(app);
         let page = match self.get_filtered() {
             FilteredPageType::Monolith {
@@ -1656,7 +1656,7 @@ impl<V: warpui::View> PageType<V> {
                     // whitespace; categorized pages otherwise draw a rule between every
                     // pair of sections, so match that here between the title and the
                     // first category.
-                    if !lite && !categories.is_empty() {
+                    if !wisp && !categories.is_empty() {
                         page.add_child(render_separator(appearance));
                     }
                 }
@@ -1684,7 +1684,7 @@ impl<V: warpui::View> PageType<V> {
                         let highlighted =
                             highlighted_widget_id.is_some_and(|id| id == widget.widget_id());
                         let row = widget.render_widget(view, highlighted, appearance, app);
-                        if lite {
+                        if wisp {
                             let mut row = Container::new(row).with_vertical_padding(12.);
                             if !rows.is_empty() {
                                 row = row.with_border(Border::top(0.5).with_border_fill(
@@ -1696,7 +1696,7 @@ impl<V: warpui::View> PageType<V> {
                             page.add_child(row);
                         }
                     }
-                    if lite {
+                    if wisp {
                         page.add_child(
                             Container::new(rows.finish())
                                 .with_horizontal_padding(16.)
@@ -1724,8 +1724,8 @@ impl<V: warpui::View> PageType<V> {
             .top_center()
             .finish(),
         )
-        .with_uniform_padding(if lite { 24. } else { PAGE_PADDING })
-        .with_padding_top(if lite { 40. } else { PAGE_PADDING })
+        .with_uniform_padding(if wisp { 24. } else { PAGE_PADDING })
+        .with_padding_top(if wisp { 40. } else { PAGE_PADDING })
         .finish()
     }
 
@@ -1747,11 +1747,11 @@ impl<V: warpui::View> PageType<V> {
         };
 
         // Use SizeConstraintSwitch to add horizontal scrolling only when width < min_width
-        let lite = warp_lite::is_active();
+        let wisp = warp_wisp::is_active();
         let vertical_child = Align::new(self.render_page(view, app))
             .top_center()
             .finish();
-        let vertical = if lite {
+        let vertical = if wisp {
             controls::vertical_scroll(vertical_scroll_state.clone(), vertical_child, appearance)
         } else {
             NewScrollable::vertical(
@@ -1785,13 +1785,13 @@ impl<V: warpui::View> PageType<V> {
                 .top_center()
                 .finish(),
             },
-            if lite {
+            if wisp {
                 theme.foreground().with_opacity(20)
             } else {
                 theme.nonactive_ui_detail()
             }
             .into(),
-            if lite {
+            if wisp {
                 theme.foreground().with_opacity(40)
             } else {
                 theme.active_ui_detail()
@@ -1799,7 +1799,7 @@ impl<V: warpui::View> PageType<V> {
             .into(),
             warpui::elements::Fill::None,
         );
-        let dual = if lite {
+        let dual = if wisp {
             dual.with_horizontal_scrollbar(controls::scrollbar())
                 .with_vertical_scrollbar(controls::scrollbar())
                 .with_smooth_scrolling()
@@ -2010,12 +2010,12 @@ pub(super) fn build_reset_button(
             theme.disabled_text_color(theme.background()).into(),
         )
         .with_style(UiComponentStyles {
-            padding: Some(if warp_lite::is_active() {
+            padding: Some(if warp_wisp::is_active() {
                 Coords::default().top(5.)
             } else {
                 Coords::default().bottom(HEADER_PADDING).top(5.)
             }),
-            font_size: Some(if warp_lite::is_active() {
+            font_size: Some(if warp_wisp::is_active() {
                 12.
             } else {
                 appearance.ui_font_size() * 0.8

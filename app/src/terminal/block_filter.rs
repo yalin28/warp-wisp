@@ -677,7 +677,7 @@ impl View for BlockFilterEditor {
             .with_height(block_filter_bar_height)
             .with_width(BLOCK_FILTER_BAR_WIDTH)
             .finish();
-        let block_filter_bar = if crate::warp_lite::is_active() {
+        let block_filter_bar = if crate::warp_wisp::is_active() {
             inset_menu_container(content, appearance)
         } else {
             Container::new(content)

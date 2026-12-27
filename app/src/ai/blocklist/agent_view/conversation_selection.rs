@@ -56,7 +56,7 @@ impl AgentViewConversationSelection {
             }
             AgentViewControllerEvent::ExitConfirmed { .. } => {}
         });
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &BlocklistAIHistoryModel::handle(ctx),
                 |selection, _, event, ctx| selection.handle_history_event(event, ctx),

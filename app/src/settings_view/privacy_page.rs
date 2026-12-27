@@ -237,7 +237,7 @@ impl PrivacyPageView {
     }
 
     fn build_page() -> PageType<Self> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Self::local_page();
         }
         let mut widgets: Vec<Box<dyn SettingsWidget<View = Self>>> = vec![
@@ -825,7 +825,7 @@ impl SecretRedactionWidget {
         Text::new_inline(
             title,
             appearance.ui_font_family(),
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 controls::LABEL_SIZE
             } else {
                 FONT_SIZE
@@ -1140,7 +1140,7 @@ impl SecretRedactionWidget {
 
     fn add_button(text: &str, state: MouseStateHandle, appearance: &Appearance) -> Hoverable {
         let text = crate::localization::text_owned(text);
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return controls::action_button(appearance, state, Icon::Plus, text);
         }
         let label = TextAndIcon::new(
@@ -1189,7 +1189,7 @@ impl SettingsWidget for VersionWidget {
     type View = PrivacyPageView;
 
     fn search_terms(&self) -> &str {
-        "general about warp lite version build 通用 关于 版本 构建"
+        "general about warp wisp version build 通用 关于 版本 构建"
     }
 
     fn render(&self, _: &Self::View, appearance: &Appearance, _: &AppContext) -> Box<dyn Element> {
@@ -1208,7 +1208,7 @@ impl SettingsWidget for VersionWidget {
                 ctx.dispatch_typed_action(WorkspaceAction::CopyVersion(version.clone()));
             });
         render_body_item::<PrivacyPageAction>(
-            "Warp Lite".into(),
+            "WarpWisp".into(),
             None,
             LocalOnlyIconState::Hidden,
             ToggleState::Enabled,
@@ -1325,7 +1325,7 @@ impl SettingsWidget for SecretRedactionWidget {
         };
 
         let mut column = Flex::column();
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             column.add_child(render_body_item::<PrivacyPageAction>(
                 SAFE_MODE_TITLE.into(),
                 None,
@@ -1418,7 +1418,7 @@ impl SettingsWidget for SecretRedactionWidget {
                 .finish();
 
             let mode = ChildView::new(&view.secret_redaction_display_dropdown).finish();
-            let dropdown_row = if crate::warp_lite::is_active() {
+            let dropdown_row = if crate::warp_wisp::is_active() {
                 super::settings_page::settings_row(left_content, mode)
             } else {
                 Flex::row()
@@ -1438,7 +1438,7 @@ impl SettingsWidget for SecretRedactionWidget {
 
             column.add_child(
                 Container::new(dropdown_row)
-                    .with_margin_top(if crate::warp_lite::is_active() {
+                    .with_margin_top(if crate::warp_wisp::is_active() {
                         16.
                     } else {
                         8.
@@ -2123,7 +2123,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         flags::SAFE_MODE_FLAG,
     ));
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         toggle_binding_pairs.extend([
             ToggleSettingActionPair::new(
                 "app analytics",

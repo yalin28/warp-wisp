@@ -28,11 +28,12 @@ fn is_warp_bundle_recognises_warp_channels() {
     assert!(is_warp_bundle("dev.warp.Warp"));
     assert!(is_warp_bundle("dev.warp.WarpDev"));
     assert!(is_warp_bundle("dev.warp.WarpPreview"));
-    assert!(is_warp_bundle("dev.warp.WarpLite"));
+    assert!(is_warp_bundle("io.github.yalin28.WarpWisp"));
 }
 
 #[test]
 fn is_warp_bundle_rejects_other_apps() {
+    assert!(!is_warp_bundle("io.github.yalin28.Other"));
     assert!(!is_warp_bundle("com.microsoft.VSCode"));
     assert!(!is_warp_bundle("com.apple.TextEdit"));
     assert!(!is_warp_bundle("dev.zed.Zed"));

@@ -155,7 +155,7 @@ impl<P: BackingView> PaneHeader<P> {
         });
 
         #[cfg(any(test, feature = "cloud_sync"))]
-        let shared_content = (!crate::warp_lite::is_active()).then(|| SharedPaneContent::new(ctx));
+        let shared_content = (!crate::warp_wisp::is_active()).then(|| SharedPaneContent::new(ctx));
 
         let toolbelt_feature_popup = ctx.add_view(|_| {
             FeaturePopup::new_feature(NewFeaturePopupLabel::FromString(
@@ -817,7 +817,7 @@ impl<P: BackingView> View for PaneHeader<P> {
             }
             HeaderContent::Custom { element, .. } => Clipped::new(
                 ConstrainedBox::new(element)
-                    .with_height(if crate::warp_lite::is_active() {
+                    .with_height(if crate::warp_wisp::is_active() {
                         30.
                     } else {
                         PANE_HEADER_HEIGHT

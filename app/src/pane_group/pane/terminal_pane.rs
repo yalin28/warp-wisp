@@ -260,7 +260,7 @@ impl PaneContent for TerminalPane {
         }
 
         let terminal_view_id = self.terminal_view(ctx).id();
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             let manager_model = Manager::handle(ctx);
             ctx.subscribe_to_model(&manager_model, move |group, model_handle, event, ctx| {
                 if let ManagerEvent::JoinedSession {
@@ -279,7 +279,7 @@ impl PaneContent for TerminalPane {
 
         #[cfg(feature = "local_fs")]
         {
-            if !crate::warp_lite::is_active() {
+            if !crate::warp_wisp::is_active() {
                 ctx.subscribe_to_model(
                     &BlocklistAIHistoryModel::handle(ctx),
                     move |group, _, event, ctx| {
@@ -334,7 +334,7 @@ impl PaneContent for TerminalPane {
                 );
             }
         });
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             let active_session = terminal_view.as_ref(ctx).active_session().clone();
             let active_stack_view = pane_stack.as_ref(ctx).active_view().clone();
             let active_ambient_session_registration = active_stack_view
@@ -364,7 +364,7 @@ impl PaneContent for TerminalPane {
         if matches!(detach_type, DetachType::Closed) {
             // Only immediately clear conversations and delete blocks if the session is being
             // permanently closed.
-            if !crate::warp_lite::is_active() {
+            if !crate::warp_wisp::is_active() {
                 BlocklistAIHistoryModel::handle(ctx).update(ctx, |history_model, ctx| {
                     history_model.clear_conversations_for_terminal_surface(
                         self.terminal_view(ctx).id(),
@@ -392,7 +392,7 @@ impl PaneContent for TerminalPane {
             ctx.unsubscribe_to_view(&view);
         }
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             // Notify the active agent views model that the terminal view has been closed
             // (and that any active views are no longer active). On a `HiddenForClose` detach,
             // `attach` will re-register via `register_agent_view_controller` when the tab is
@@ -425,12 +425,12 @@ impl PaneContent for TerminalPane {
                 .clone(),
         );
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.unsubscribe_to_model(&Manager::handle(ctx));
         }
 
         #[cfg(feature = "local_fs")]
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.unsubscribe_to_model(&BlocklistAIHistoryModel::handle(ctx));
         }
     }
@@ -439,7 +439,7 @@ impl PaneContent for TerminalPane {
         let view = self.terminal_view(app).as_ref(app);
         let is_active = view.is_active_session(app);
 
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return LeafContents::Terminal(TerminalPaneSnapshot {
                 uuid: self.uuid.clone(),
                 cwd: view.pwd_if_local(app),

@@ -185,7 +185,7 @@ pub(crate) fn render_action_sidecar(
         );
     }
 
-    let panel = if crate::warp_lite::is_active() {
+    let panel = if crate::warp_wisp::is_active() {
         inset_menu_container(column.finish(), appearance)
     } else {
         Container::new(column.finish())

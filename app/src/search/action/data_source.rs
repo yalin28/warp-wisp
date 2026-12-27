@@ -156,7 +156,7 @@ impl SyncDataSource for CommandBindingDataSource {
         query: &Query,
         _app: &AppContext,
     ) -> Result<Vec<QueryResult<Self::Action>>, DataSourceRunErrorWrapper> {
-        if crate::warp_lite::is_active()
+        if crate::warp_wisp::is_active()
             && query.text.is_empty()
             && query.filters.contains(&QueryFilter::Actions)
         {
@@ -228,7 +228,7 @@ impl ActionSearcher for FuzzyActionSearcher {
                 };
                 localized_match.or(raw_match).map(|mut result| {
                     if !search_term.is_empty()
-                        && crate::warp_lite::is_active()
+                        && crate::warp_wisp::is_active()
                         && (localized_description.eq_ignore_ascii_case(&search_term)
                             || description.eq_ignore_ascii_case(&search_term))
                     {

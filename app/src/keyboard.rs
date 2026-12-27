@@ -42,7 +42,7 @@ pub fn load_custom_keybindings(app: &mut AppContext) {
 pub(crate) fn load_custom_keybindings_from(path: &std::path::Path, app: &mut AppContext) {
     if let Some(keybindings) = read_custom_keybindings(path) {
         for (name, trigger) in keybindings.0 {
-            if crate::warp_lite::is_active()
+            if crate::warp_wisp::is_active()
                 && !app.get_binding_by_name(&name).is_some_and(|binding| {
                     crate::util::bindings::BindingGroup::is_local(binding.group)
                 })

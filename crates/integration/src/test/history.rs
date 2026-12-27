@@ -196,14 +196,14 @@ pub fn test_up_arrow_history_enters_shift_tab_for_workflow() -> Builder {
         )
 }
 
-pub fn test_lite_history_search() -> Builder {
+pub fn test_wisp_history_search() -> Builder {
     use std::cell::Cell;
     use std::rc::Rc;
     use std::time::Duration;
 
     use instant::Instant;
 
-    FeatureFlag::WarpLite.set_enabled(true);
+    FeatureFlag::WarpWisp.set_enabled(true);
     let search = |text: &'static str, expected: usize| {
         let drawn = Rc::new(Cell::new(false));
         let done = drawn.clone();
@@ -222,7 +222,7 @@ pub fn test_lite_history_search() -> Builder {
                         ctx.on_next_frame_drawn(window_id, move || {
                             if !drawn.replace(true) {
                                 println!(
-                                    "lite-history {expected} results {} us",
+                                    "wisp-history {expected} results {} us",
                                     start.elapsed().as_micros()
                                 );
                             }

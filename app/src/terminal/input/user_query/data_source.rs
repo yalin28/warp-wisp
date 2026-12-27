@@ -40,7 +40,7 @@ impl SyncDataSource for UserQueryDataSource {
         query: &Query,
         app: &AppContext,
     ) -> Result<Vec<QueryResult<Self::Action>>, DataSourceRunErrorWrapper> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Ok(vec![]);
         }
         let history_model = BlocklistAIHistoryModel::as_ref(app);

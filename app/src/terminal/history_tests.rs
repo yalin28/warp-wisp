@@ -104,8 +104,8 @@ impl HistoryEntry {
 }
 
 #[test]
-fn lite_history_ignores_cloud_ids_and_keeps_local_workflow_commands() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(true);
+fn wisp_history_ignores_cloud_ids_and_keeps_local_workflow_commands() {
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     let mut entry = HistoryEntry::command_only("echo local");
     entry.workflow_id = Some(SyncId::ClientId(ClientId::new()));
     assert_eq!(entry.linked_workflow_data(), None);

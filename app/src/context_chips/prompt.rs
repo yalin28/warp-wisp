@@ -259,7 +259,7 @@ impl Prompt {
     /// The chips included in the prompt, in order from left to right.
     pub fn chip_kinds(&self) -> Vec<ContextChipKind> {
         let mut chips = self.config.chip_kinds();
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             chips.retain(|chip| *chip != ContextChipKind::GithubPullRequest);
         }
         chips

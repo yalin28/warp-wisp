@@ -22,7 +22,7 @@ pub struct AboutPageView {
 }
 
 pub(super) fn about_version() -> String {
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         #[cfg(target_os = "macos")]
         {
             use objc2_foundation::{NSBundle, NSString, ns_string};

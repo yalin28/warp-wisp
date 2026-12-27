@@ -9,10 +9,10 @@ use warpui_core::AssetProvider;
 #[folder = "../../app/assets"]
 #[include = "bundled/**"]
 #[include = "async/**"]
-// Web fetches these on demand. Headless builds and Lite's fixed light theme don't use
+// Web fetches these on demand. Headless builds and WarpWisp's fixed light theme don't use
 // the onboarding, promotion or background images.
 #[cfg_attr(
-    any(target_family = "wasm", feature = "standalone", feature = "warp_lite"),
+    any(target_family = "wasm", feature = "standalone", feature = "warp_wisp"),
     exclude = "async/**"
 )]
 pub struct Assets;

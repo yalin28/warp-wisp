@@ -72,7 +72,7 @@ pub(crate) fn warp_home_mcp_config_file_path() -> Option<PathBuf> {
 }
 #[cfg(any(native_mcp, test))]
 pub(crate) fn active_mcp_config_file_path() -> Option<PathBuf> {
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return None;
     }
     match settings::settings_mode() {

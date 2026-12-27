@@ -5,7 +5,7 @@ use super::*;
 use crate::server::retry_strategies::is_transient_http_error;
 
 #[test]
-fn lite_offline_client_rejects_loopback_before_connecting() {
+fn wisp_offline_client_rejects_loopback_before_connecting() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let url = format!("http://{}/", listener.local_addr().unwrap());

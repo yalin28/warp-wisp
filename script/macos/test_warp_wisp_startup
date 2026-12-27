@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke-test a macOS Lite build in a disposable home and preferences domain."""
+"""Smoke-test a macOS WarpWisp build in a disposable home and preferences domain."""
 
 import argparse
 import json
@@ -17,7 +17,7 @@ import uuid
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
-from warp_lite_registration import unregister
+from warp_wisp_registration import unregister
 
 
 def run(*args, **kwargs):
@@ -28,14 +28,14 @@ def prepare_copy(source, home, domain, interaction=None):
     # HOME does not isolate NSUserDefaults on macOS. Never launch the original bundle.
     plist = Path("Contents/Info.plist")
     info = plistlib.loads((source / plist).read_bytes())
-    if info["CFBundleIdentifier"] != "dev.warp.WarpLite":
-        raise SystemExit("Expected a Warp Lite bundle")
-    app = home / "Warp Lite.app"
+    if info["CFBundleIdentifier"] != "io.github.yalin28.WarpWisp":
+        raise SystemExit("Expected a WarpWisp bundle")
+    app = home / "WarpWisp.app"
     run("ditto", source, app)
     info["CFBundleIdentifier"] = domain
     info.pop("CFBundleURLTypes", None)
     if interaction:
-        info["WarpLiteInteractionCheck"] = interaction
+        info["WarpWispInteractionCheck"] = interaction
     (app / plist).write_bytes(plistlib.dumps(info))
     run("codesign", "--force", "--sign", "-", app)
     run("codesign", "--verify", "--deep", "--strict", app)
@@ -306,10 +306,10 @@ def monitor_network(args, env):
 def sandbox_rules(network):
     rules = "(version 1)(allow default)"
     for path in (
-        ".warp-lite",
-        "Library/Application Support/dev.warp.WarpLite",
-        "Library/Preferences/dev.warp.WarpLite.plist",
-        "Library/Logs/warp-lite.log",
+        ".warp-wisp",
+        "Library/Application Support/io.github.yalin28.WarpWisp",
+        "Library/Preferences/io.github.yalin28.WarpWisp.plist",
+        "Library/Logs/warp-wisp.log",
     ):
         rules += f'(deny file-read* file-write* (subpath {json.dumps(str(Path.home() / path))}))'
     return rules + network
@@ -331,7 +331,7 @@ def check_gui(home, env, args):
             env["WARP_INTEGRATION_TEST_ARTIFACTS_DIR"] = str(test_home / "artifacts")
             print(f"GUI test: {name}", flush=True)
             result = subprocess.run(
-                ["sandbox-exec", "-p", sandbox_rules(network), runner, f"test_lite_{name}"],
+                ["sandbox-exec", "-p", sandbox_rules(network), runner, f"test_wisp_{name}"],
                 cwd=root, env=env,
             )
             if result.returncode:
@@ -364,7 +364,7 @@ def observe(executable, home, repo, env, args, launch, network):
         marker_path.unlink()
     # A temporary HOME doesn't isolate macOS login items. Warp skips SMAppService in
     # integration mode and sends the bootstrap log to stderr instead of the log directory.
-    log = home / f"warp-lite-{launch}.log"
+    log = home / f"warp-wisp-{launch}.log"
     rss = []
     start_ns = time.time_ns()
     start = time.monotonic()
@@ -500,7 +500,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--gui", nargs="+", metavar="CASE",
-        help="Also run isolated integration cases (names without test_lite_) after the app exits",
+        help="Also run isolated integration cases (names without test_wisp_) after the app exits",
     )
     args = parser.parse_args()
     if args.seconds < 3:
@@ -522,20 +522,20 @@ if __name__ == "__main__":
     if args.gui and not all(name.isidentifier() for name in args.gui):
         parser.error("--gui expects test names without paths")
     with ExitStack() as cleanup:
-        home = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="warp-lite-"))).resolve()
-        domain = f"dev.warp.LiteCheck{uuid.uuid4().hex}"
+        home = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="warp-wisp-"))).resolve()
+        domain = f"io.github.yalin28.WispCheck{uuid.uuid4().hex}"
         # Removing a test bundle alone leaves its URL in Launch Services.
-        cleanup.callback(unregister, home / "Warp Lite.app")
+        cleanup.callback(unregister, home / "WarpWisp.app")
         executable = prepare_copy(args.app, home, domain, args.interaction)
         repo, env = fixture(home, frames=args.interaction == "frames", tabs=args.tabs)
         if args.background_seconds:
             run(
-                "swiftc", Path(__file__).with_name("warp_lite_idle.swift"),
+                "swiftc", Path(__file__).with_name("warp_wisp_idle.swift"),
                 "-module-cache-path", home / "modules", "-o", home / "observe-idle", env=env,
             )
         if args.require_cycle:
             run(
-                "swiftc", Path(__file__).with_name("warp_lite_cycle.swift"),
+                "swiftc", Path(__file__).with_name("warp_wisp_cycle.swift"),
                 "-module-cache-path", home / "modules", "-o", home / "observe-cycle", env=env,
             )
         db = home / "Library/Application Support" / domain / "warp.sqlite"

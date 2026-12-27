@@ -166,13 +166,13 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Preferences" => "偏好设置",
         "Privacy Policy..." => "隐私政策…",
         "Debug" => "调试",
-        "Set Warp Lite as Default Terminal" => "将 Warp Lite 设为默认终端",
+        "Set WarpWisp as Default Terminal" => "将 WarpWisp 设为默认终端",
         "Set Warp as Default Terminal" => "将 Warp 设为默认终端",
-        "Hide Warp Lite" => "隐藏 Warp Lite",
+        "Hide WarpWisp" => "隐藏 WarpWisp",
         "Hide Warp" => "隐藏 Warp",
         "Hide Others" => "隐藏其他应用",
         "Show All" => "显示全部",
-        "Quit Warp Lite" => "退出 Warp Lite",
+        "Quit WarpWisp" => "退出 WarpWisp",
         "Quit Warp" => "退出 Warp",
         "Minimize" => "最小化",
         "Zoom" => "缩放",
@@ -234,7 +234,7 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
 
         // Settings navigation and categories.
         "About" => "关于",
-        "About Warp Lite" => "关于 Warp Lite",
+        "About WarpWisp" => "关于 WarpWisp",
         "Development build" => "开发版",
         "Unable to open settings file" => "无法打开设置文件",
         "Appearance" => "外观",
@@ -307,13 +307,13 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Search Settings" => "搜索设置",
         "Reset to default" => "重置为默认值",
         "This setting is not synced to your other devices" => "此设置不会同步到其他设备",
-        "Choose the language used by Warp Lite's interface." => "选择 Warp Lite 的界面语言。",
+        "Choose the language used by WarpWisp's interface." => "选择 WarpWisp 的界面语言。",
         "Choose the language used by Warp's interface." => "选择 Warp 界面使用的语言。",
 
         "Customize your app icon" => "自定义应用图标",
         "Changing the app icon requires the app to be bundled." => "请在打包后的应用中更改图标。",
         "Show Warp in Dock" => "在程序坞中显示 Warp",
-        "Show Warp Lite in Dock" => "在程序坞中显示 Warp Lite",
+        "Show WarpWisp in Dock" => "在程序坞中显示 WarpWisp",
         "You may need to restart Warp for MacOS to apply the preferred icon style." => {
             "可能需要重新启动应用，macOS 才能显示所选图标。"
         }
@@ -508,22 +508,22 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Show sticky command header" => "滚动时固定命令标题",
         "Show tooltip on click on links" => "点击链接时显示提示",
         "Show warning before quitting/logging out" => "退出或注销前显示警告",
-        "Start Warp Lite at login (requires macOS 13+)" => {
-            "登录时启动 Warp Lite（需要 macOS 13 或更高版本）"
+        "Start WarpWisp at login (requires macOS 13+)" => {
+            "登录时启动 WarpWisp（需要 macOS 13 或更高版本）"
         }
         "Start Warp at login (requires macOS 13+)" => "登录时启动 Warp（需要 macOS 13 或更高版本）",
-        "Start Warp Lite at login" => "登录时启动 Warp Lite",
+        "Start WarpWisp at login" => "登录时启动 WarpWisp",
         "Start Warp at login" => "登录时启动 Warp",
         "Quit when all windows are closed" => "关闭所有窗口后退出",
         "Allowed Values: 1-20" => "允许范围为 1–20",
         "Lines scrolled by mouse wheel interval" => "鼠标滚轮每格滚动行数",
         "Supports floating point values between 1 and 20." => "支持 1 到 20 之间的小数。",
-        "Warp Lite is the default terminal" => "Warp Lite 已设为默认终端",
+        "WarpWisp is the default terminal" => "WarpWisp 已设为默认终端",
         "Warp is the default terminal" => "Warp 已设为默认终端",
-        "Make Warp Lite the default terminal" => "将 Warp Lite 设为默认终端",
+        "Make WarpWisp the default terminal" => "将 WarpWisp 设为默认终端",
         "Make Warp the default terminal" => "将 Warp 设为默认终端",
         "Maximum rows in a block" => "每个命令块的最大行数",
-        "Receive desktop notifications from Warp Lite" => "接收 Warp Lite 的桌面通知",
+        "Receive desktop notifications from WarpWisp" => "接收 WarpWisp 的桌面通知",
         "Receive desktop notifications from Warp" => "接收 Warp 的桌面通知",
         "Play notification sounds" => "播放通知声音",
         "Default shell for new sessions" => "新会话的默认 Shell",

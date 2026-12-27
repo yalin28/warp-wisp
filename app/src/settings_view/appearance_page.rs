@@ -143,7 +143,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         context,
         flags::COMPACT_MODE_CONTEXT_FLAG,
     )];
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         toggle_binding_pairs.push(ToggleSettingActionPair::new(
             "themes: sync with OS",
             builder(SettingsAction::AppearancePageToggle(
@@ -288,7 +288,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         flags::LEFT_PANEL_VISIBILITY_ACROSS_TABS_FLAG,
     ));
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         toggle_binding_pairs.push(ToggleSettingActionPair::new(
             "agent font matching terminal font",
             builder(SettingsAction::AppearancePageToggle(
@@ -410,7 +410,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             context,
             flags::SHOW_VERTICAL_TAB_PANEL_IN_RESTORED_WINDOWS_FLAG,
         ));
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             toggle_binding_pairs.push(ToggleSettingActionPair::new(
                 "latest user prompt as conversation title in tab names",
                 builder(SettingsAction::AppearancePageToggle(
@@ -832,7 +832,7 @@ impl AppearanceSettingsPageView {
     {
         let editor = ctx.add_typed_action_view(|ctx| {
             let options = SingleLineEditorOptions {
-                text: if crate::warp_lite::is_active() {
+                text: if crate::warp_wisp::is_active() {
                     controls::editor_text(Appearance::as_ref(ctx))
                 } else {
                     TextOptions {
@@ -1146,7 +1146,7 @@ impl AppearanceSettingsPageView {
 
         let font_weight_dropdown = ctx.add_typed_action_view(|ctx| {
             let mut dropdown = settings_dropdown(ctx);
-            if !crate::warp_lite::is_active() {
+            if !crate::warp_wisp::is_active() {
                 dropdown.set_top_bar_max_width(FONT_WEIGHT_DROPDOWN_WIDTH);
                 dropdown.set_menu_width(FONT_WEIGHT_DROPDOWN_WIDTH, ctx);
             }
@@ -1208,7 +1208,7 @@ impl AppearanceSettingsPageView {
 
         let input_mode_dropdown = ctx.add_typed_action_view(|ctx| {
             let mut dropdown = settings_dropdown(ctx);
-            if !crate::warp_lite::is_active() {
+            if !crate::warp_wisp::is_active() {
                 dropdown.set_top_bar_max_width(INPUT_MODE_DROPDOWN_WIDTH);
                 dropdown.set_menu_width(INPUT_MODE_DROPDOWN_WIDTH, ctx);
             }
@@ -1250,7 +1250,7 @@ impl AppearanceSettingsPageView {
 
         let app_icon_dropdown = ctx.add_typed_action_view(|ctx| {
             let mut dropdown = settings_dropdown(ctx);
-            if !crate::warp_lite::is_active() {
+            if !crate::warp_wisp::is_active() {
                 dropdown.set_top_bar_max_width(INPUT_MODE_DROPDOWN_WIDTH);
                 dropdown.set_menu_width(INPUT_MODE_DROPDOWN_WIDTH, ctx);
             }
@@ -1285,7 +1285,7 @@ impl AppearanceSettingsPageView {
 
         let language_dropdown = ctx.add_typed_action_view(|ctx| {
             let mut dropdown = settings_dropdown(ctx);
-            if !crate::warp_lite::is_active() {
+            if !crate::warp_wisp::is_active() {
                 dropdown.set_top_bar_max_width(180.);
                 dropdown.set_menu_width(180., ctx);
             }
@@ -1367,7 +1367,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
 
         // Every workspace constructs Settings, even when the user only opens terminals.
         #[cfg(not(target_family = "wasm"))]
-        let system_fonts_requested = !crate::warp_lite::is_active();
+        let system_fonts_requested = !crate::warp_wisp::is_active();
         #[cfg(not(target_family = "wasm"))]
         if system_fonts_requested {
             Self::request_system_fonts(ctx);
@@ -1429,17 +1429,17 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
     }
 
     fn build_page(ctx: &mut ViewContext<Self>) -> PageType<Self> {
-        let lite = crate::warp_lite::is_active();
+        let wisp = crate::warp_wisp::is_active();
         let mut general: Vec<Box<dyn SettingsWidget<View = Self>>> = vec![Box::new(LanguageWidget)];
         let supports_icon = AppIconSettings::as_ref(ctx).is_supported_on_current_platform();
-        if lite && supports_icon {
+        if wisp && supports_icon {
             general.push(Box::new(CustomAppIconWidget::default()));
         }
         let mut categories = vec![Category::new(
-            if lite { "General" } else { "Language" },
+            if wisp { "General" } else { "Language" },
             general,
         )];
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             categories.push(Category::new(
                 "Themes",
                 vec![
@@ -1449,7 +1449,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             ));
         }
 
-        if !lite && supports_icon {
+        if !wisp && supports_icon {
             categories.push(Category::new(
                 "Icon",
                 vec![Box::new(CustomAppIconWidget::default())],
@@ -1511,19 +1511,19 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         if cfg!(feature = "local_fs") {
             tools_panel_widgets.push(Box::new(ToolsPanelProjectExplorerWidget::default()));
         }
-        if !crate::warp_lite::is_active() && FeatureFlag::AgentViewConversationListView.is_enabled()
+        if !crate::warp_wisp::is_active() && FeatureFlag::AgentViewConversationListView.is_enabled()
         {
             tools_panel_widgets.push(Box::new(ToolsPanelConversationHistoryWidget::default()));
         }
         if cfg!(feature = "local_fs") && FeatureFlag::GlobalSearch.is_enabled() {
             tools_panel_widgets.push(Box::new(ToolsPanelGlobalSearchWidget::default()));
         }
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             tools_panel_widgets.push(Box::new(ToolsPanelWarpDriveWidget::default()));
         }
         if !tools_panel_widgets.is_empty() {
             categories.push(Category::new(
-                if crate::warp_lite::is_active() {
+                if crate::warp_wisp::is_active() {
                     "Directory sidebar"
                 } else {
                     "Tools panel"
@@ -1555,7 +1555,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             Box::new(CompactModeWidget::default()),
             Box::new(JumpToBottomOfBlockWidget::default()),
         ];
-        if crate::warp_lite::uses_continuous_terminal_chrome() {
+        if crate::warp_wisp::uses_continuous_terminal_chrome() {
             block_settings_widgets.push(Box::new(ShowBlockDividersWidget::default()));
         }
         categories.push(Category::new("Blocks", block_settings_widgets));
@@ -1563,7 +1563,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         let font_settings = FontSettings::as_ref(ctx);
         let mut text_settings_widgets: Vec<Box<dyn SettingsWidget<View = Self>>> =
             vec![Box::new(TerminalFontWidget::default())];
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             text_settings_widgets.push(Box::new(AIFontWidget::default()));
             text_settings_widgets.push(Box::new(NotebookFontSizeWidget::default()));
         }
@@ -1618,7 +1618,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             tab_settings_widgets.push(Box::new(
                 ShowVerticalTabPanelInRestoredWindowsWidget::default(),
             ));
-            if !crate::warp_lite::is_active() {
+            if !crate::warp_wisp::is_active() {
                 tab_settings_widgets.push(Box::new(
                     HideTitleBarSearchBarInVerticalTabsWidget::default(),
                 ));
@@ -1650,7 +1650,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
 
         PageType::new_categorized(
             categories,
-            crate::warp_lite::is_active().then(|| PageTitle::new("Style & layout")),
+            crate::warp_wisp::is_active().then(|| PageTitle::new("Style & layout")),
         )
     }
 
@@ -2205,7 +2205,7 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             }
         });
 
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             ctx.notify();
             return;
         }
@@ -2875,8 +2875,8 @@ impl SettingsWidget for LanguageWidget {
         render_dropdown_item(
             appearance,
             "Language",
-            Some(if crate::warp_lite::is_active() {
-                "Choose the language used by Warp Lite's interface."
+            Some(if crate::warp_wisp::is_active() {
+                "Choose the language used by WarpWisp's interface."
             } else {
                 "Choose the language used by Warp's interface."
             }),
@@ -3160,8 +3160,8 @@ impl SettingsWidget for CustomAppIconWidget {
         );
 
         let show_dock_icon_toggle = render_body_item::<AppearancePageAction>(
-            if crate::warp_lite::is_active() {
-                "Show Warp Lite in Dock"
+            if crate::warp_wisp::is_active() {
+                "Show WarpWisp in Dock"
             } else {
                 "Show Warp in Dock"
             }
@@ -3228,7 +3228,7 @@ impl SettingsWidget for CustomAppIconWidget {
         }
 
         let column = Flex::column()
-            .with_spacing(if crate::warp_lite::is_active() {
+            .with_spacing(if crate::warp_wisp::is_active() {
                 16.
             } else {
                 0.
@@ -3289,7 +3289,7 @@ impl SettingsWidget for CustomWindowSizeWidget {
             None,
         ));
         if *window_settings.open_windows_at_custom_size.value() {
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 column = column.with_spacing(12.);
             }
             column.add_child(
@@ -3655,7 +3655,7 @@ impl SettingsWidget for ToolsPanelStateScopeWidget {
         let is_enabled = *window_settings.left_panel_visibility_across_tabs;
 
         render_body_item::<AppearancePageAction>(
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 "Keep the directory sidebar consistent across tabs"
             } else {
                 "Tools panel visibility is consistent across tabs"
@@ -3724,7 +3724,7 @@ impl SettingsWidget for ToolsPanelProjectExplorerWidget {
                 })
                 .finish(),
             Some(
-                if crate::warp_lite::is_active() {
+                if crate::warp_wisp::is_active() {
                     "Show the file tree in the directory sidebar."
                 } else {
                     "Show the project explorer / file tree tab in the tools panel."
@@ -3810,7 +3810,7 @@ impl SettingsWidget for ToolsPanelGlobalSearchWidget {
                 })
                 .finish(),
             Some(
-                if crate::warp_lite::is_active() {
+                if crate::warp_wisp::is_active() {
                     "Show global search in the directory sidebar."
                 } else {
                     "Show the global file search tab in the tools panel."
@@ -3890,8 +3890,8 @@ impl SettingsWidget for InputTypeWidget {
             .radio_buttons(
                 self.radio_buttons_states.clone(),
                 vec![
-                    RadioButtonItem::text(if crate::warp_lite::is_active() {
-                        "Warp Lite"
+                    RadioButtonItem::text(if crate::warp_wisp::is_active() {
+                        "WarpWisp"
                     } else {
                         "Warp"
                     }),
@@ -4352,7 +4352,7 @@ struct TerminalFontWidget {
 }
 
 impl TerminalFontWidget {
-    fn render_lite(
+    fn render_wisp(
         &self,
         view: &AppearanceSettingsPageView,
         appearance: &Appearance,
@@ -4526,8 +4526,8 @@ impl SettingsWidget for TerminalFontWidget {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        if crate::warp_lite::is_active() {
-            return self.render_lite(view, appearance, app);
+        if crate::warp_wisp::is_active() {
+            return self.render_wisp(view, appearance, app);
         }
         let mut terminal_font_row = Flex::row();
 
@@ -5469,7 +5469,7 @@ impl SettingsWidget for DirectoryTabColorsWidget {
 
         let mut content = Flex::column().with_spacing(8.);
         let picker = ChildView::new(&self.add_picker).finish();
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             content.add_child(render_body_item::<AppearancePageAction>(
                 "Directory tab colors".into(),
                 None,
@@ -5617,7 +5617,7 @@ impl SettingsWidget for DirectoryTabColorsWidget {
         }
 
         Container::new(content.finish())
-            .with_padding_bottom(if crate::warp_lite::is_active() {
+            .with_padding_bottom(if crate::warp_wisp::is_active() {
                 0.
             } else {
                 HEADER_PADDING
@@ -5742,7 +5742,7 @@ impl SettingsWidget for AltScreenPaddingWidget {
             )
             .build()
             .finish();
-            let editor_row = if crate::warp_lite::is_active() {
+            let editor_row = if crate::warp_wisp::is_active() {
                 value_row("Uniform padding (px)", input, appearance)
             } else {
                 Flex::row()

@@ -1109,7 +1109,7 @@ impl DisplayChip {
         }
 
         // Cache the code review keybinding and subscribe to changes.
-        let code_review_keybinding = if crate::warp_lite::is_active() {
+        let code_review_keybinding = if crate::warp_wisp::is_active() {
             None
         } else {
             ctx.subscribe_to_model(
@@ -1338,7 +1338,7 @@ impl DisplayChip {
     fn chip_color(&self, appearance: &Appearance, default: ColorU) -> ColorU {
         if self.is_in_agent_view {
             agent_view_chip_color(appearance)
-        } else if crate::warp_lite::is_active() {
+        } else if crate::warp_wisp::is_active() {
             appearance.theme().active_ui_text_color().into_solid()
         } else {
             default
@@ -1465,7 +1465,7 @@ impl DisplayChip {
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
         let font_color = self.chip_color(appearance, theme.ansi_fg_green());
-        let is_lite_terminal = crate::warp_lite::is_active() && !self.is_in_agent_view;
+        let is_wisp_terminal = crate::warp_wisp::is_active() && !self.is_in_agent_view;
         let font_family = if self.is_in_agent_view || !FeatureFlag::AgentView.is_enabled() {
             appearance.ui_font_family()
         } else {
@@ -1549,8 +1549,8 @@ impl DisplayChip {
             }
 
             let hovered = state.is_hovered() && is_interactive && !menu_open;
-            let chip_element = if is_lite_terminal {
-                render_lite_terminal_chip(content.finish(), hovered, appearance)
+            let chip_element = if is_wisp_terminal {
+                render_wisp_terminal_chip(content.finish(), hovered, appearance)
             } else {
                 let mut chip = chip_container(content.finish(), None, appearance);
                 if hovered {
@@ -1634,8 +1634,8 @@ impl DisplayChip {
             appearance.ui_font_family()
         };
 
-        let is_lite_terminal = crate::warp_lite::is_active() && !self.is_in_agent_view;
-        let (icon_size, color) = if is_lite_terminal {
+        let is_wisp_terminal = crate::warp_wisp::is_active() && !self.is_in_agent_view;
+        let (icon_size, color) = if is_wisp_terminal {
             (font_size, theme.active_ui_text_color().into_solid())
         } else {
             (
@@ -1652,8 +1652,8 @@ impl DisplayChip {
             appearance,
         );
 
-        if is_lite_terminal {
-            return Some(render_lite_terminal_chip(
+        if is_wisp_terminal {
+            return Some(render_wisp_terminal_chip(
                 git_diff_stats_content,
                 false,
                 appearance,
@@ -1662,7 +1662,7 @@ impl DisplayChip {
 
         // Code review is only supported on local sessions and
         // on remote sessions with a connected host ID.
-        let supports_code_review = !crate::warp_lite::is_active()
+        let supports_code_review = !crate::warp_wisp::is_active()
             && self
                 .session_context
                 .as_ref()
@@ -1958,7 +1958,7 @@ impl DisplayChip {
                 self.git_diff_stats_chip(line_changes_info, app)
             }
             DisplayChipKind::Text => {
-                if crate::warp_lite::is_active() && !self.is_in_agent_view {
+                if crate::warp_wisp::is_active() && !self.is_in_agent_view {
                     let label = self.chip_kind.display_value(self.value.as_ref()?);
                     let color = appearance.theme().active_ui_text_color().into_solid();
                     let config = UdiChipConfig::new(color, label).with_truncate_text(false);
@@ -2329,7 +2329,7 @@ fn udi_chip_content(config: &UdiChipConfig, appearance: &Appearance) -> Box<dyn 
     content.finish()
 }
 
-fn render_lite_terminal_chip(
+fn render_wisp_terminal_chip(
     content: Box<dyn Element>,
     hovered: bool,
     appearance: &Appearance,
@@ -2346,9 +2346,9 @@ fn render_lite_terminal_chip(
 
 pub(crate) fn render_udi_chip(config: UdiChipConfig, appearance: &Appearance) -> Box<dyn Element> {
     let content = udi_chip_content(&config, appearance);
-    if crate::warp_lite::is_active() && !config.is_in_agent_view && config.border_override.is_none()
+    if crate::warp_wisp::is_active() && !config.is_in_agent_view && config.border_override.is_none()
     {
-        return render_lite_terminal_chip(content, config.hovered, appearance);
+        return render_wisp_terminal_chip(content, config.hovered, appearance);
     }
 
     let mut container = chip_container(content, config.border_override, appearance);

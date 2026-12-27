@@ -111,7 +111,7 @@ impl AuthManager {
 
     /// Refreshes the user's auth state using their existing credentials.
     pub fn refresh_user(&self, ctx: &mut ModelContext<Self>) {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             return;
         }
         let Some(credentials) = self.auth_state.credentials() else {
@@ -162,7 +162,7 @@ impl AuthManager {
         fetch_user_result: StdResult<FetchUserResult, UserAuthenticationError>,
         ctx: &mut ModelContext<Self>,
     ) {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             return;
         }
         match fetch_user_result {
@@ -353,7 +353,7 @@ impl AuthManager {
     /// based on the current auth state.
     #[cfg(feature = "firebase_auth")]
     fn persist(&self, ctx: &mut ModelContext<Self>) {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             return;
         }
         match self.auth_state.persist_action() {

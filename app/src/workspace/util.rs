@@ -20,9 +20,9 @@ pub struct PaneViewLocator {
 #[derive(Default)]
 pub(super) struct WorkspaceMouseStates {
     pub(super) new_tab_button: MouseStateHandle,
-    #[cfg(not(feature = "warp_lite"))]
+    #[cfg(not(feature = "warp_wisp"))]
     pub(super) new_tab_menu: MouseStateHandle,
-    #[cfg(not(feature = "warp_lite"))]
+    #[cfg(not(feature = "warp_wisp"))]
     pub(super) new_tab: MouseStateHandle,
     pub(super) banner_button: MouseStateHandle,
     pub(super) banner_secondary_button: MouseStateHandle,
@@ -33,7 +33,7 @@ pub(super) struct WorkspaceMouseStates {
     pub(super) offline_icon: MouseStateHandle,
     pub(super) avatar_icon: MouseStateHandle,
     pub(super) header_dimming: MouseStateHandle,
-    #[cfg(not(feature = "warp_lite"))]
+    #[cfg(not(feature = "warp_wisp"))]
     pub(super) right_panel_icon: MouseStateHandle,
     pub(super) tools_panel_icon: MouseStateHandle,
     pub(super) command_palette: MouseStateHandle,

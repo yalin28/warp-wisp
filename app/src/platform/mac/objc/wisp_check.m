@@ -2,7 +2,7 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
 
-// Only signed, disposable LiteCheck copies created by test_warp_lite_startup opt in.
+// Only signed, disposable WispCheck copies created by test_warp_wisp_startup opt in.
 // Send events exclusively to this window. Never post to the system event stream.
 static NSView<NSTextInputClient> *target;
 static NSString *previousSource;
@@ -136,13 +136,13 @@ static void sample(void) {
     if (!awaitingDraw) finish(n < 12 ? @"no edit" : @"no divider movement");
 }
 
-bool warp_lite_check_frame_pending(void) {
+bool warp_wisp_check_frame_pending(void) {
     if (!started || awaitingDraw) return false;
     awaitingDraw = YES;
     return true;
 }
 
-void warp_lite_check_frame_drawn(void) {
+void warp_wisp_check_frame_drawn(void) {
     [samples addObject:@(llround((CACurrentMediaTime() - started) * 1e6))];
     started = 0;
     awaitingDraw = NO;
@@ -190,11 +190,11 @@ static void waitForShell(BOOL pinyin) {
     }
 }
 
-void warp_lite_start_check(void) {
+void warp_wisp_start_check(void) {
     NSBundle *bundle = NSBundle.mainBundle;
-    if (![bundle.bundleIdentifier hasPrefix:@"dev.warp.LiteCheck"] ||
-        ![bundle.bundlePath isEqualToString:file(@"Warp Lite.app")]) return;
-    NSString *kind = [bundle objectForInfoDictionaryKey:@"WarpLiteInteractionCheck"];
+    if (![bundle.bundleIdentifier hasPrefix:@"io.github.yalin28.WispCheck"] ||
+        ![bundle.bundlePath isEqualToString:file(@"WarpWisp.app")]) return;
+    NSString *kind = [bundle objectForInfoDictionaryKey:@"WarpWispInteractionCheck"];
     if (![kind isEqualToString:@"frames"] && ![kind isEqualToString:@"pinyin"]) return;
     later(250, ^{ waitForShell([kind isEqualToString:@"pinyin"]); });
 }
