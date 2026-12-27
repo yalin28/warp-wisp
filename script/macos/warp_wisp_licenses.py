@@ -33,7 +33,8 @@ CLARIFIED_FILES = {
     "sha1_smol": ("LICENSE",),
     "unicode-ident": ("LICENSE-UNICODE",),
     "zstd-sys": (
-        "LICENSE.Mit", "LICENSE.BSD-3-Clause", "zstd/LICENSE", "zstd/lib/dictBuilder/divsufsort.c",
+        "LICENSE", "LICENSE.BSD-2-Clause", "LICENSE.BSD-3-Clause",
+        "zstd/LICENSE", "zstd/lib/dictBuilder/divsufsort.c",
     ),
 }
 

@@ -140,7 +140,7 @@ Warp 名称与标志的相关权利归 Denver Technologies, Inc. 所有。WarpWi
 
 - Roboto 2.137 的五个字重和样式按字体内的 [Apache-2.0](../../app/assets/bundled/fonts/roboto/LICENSE-APACHE.txt) 声明分发。Roboto Flex Semibold 采用 [OFL-1.1](../../app/assets/bundled/fonts/roboto/LICENSE.txt)。六个文件均已移除上游私用区的标志字形。
 - `command-corrections` 锁定在 [上游将许可改为 MIT 的提交](https://github.com/warpdotdev/command-corrections/pull/78)。[README](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/README.md#license) 和 [许可原文](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/LICENSE.md) 一致，[Cargo 元数据](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/Cargo.toml) 仍写着 AGPL-3.0-only。打包时核验提交和原文校验和，保留 MIT 全文及两方版权声明。升级时需复核。
-- `lzma-sys` 使用 MIT 选项，另附 XZ 的许可说明。构建使用 liblzma，不编译 XZ 的 GPL 工具。`zstd-sys` 使用 MIT 包装层，保留生成绑定、[Zstandard 的 BSD 条款](https://github.com/facebook/zstd/blob/v1.5.7/LICENSE) 和 libdivsufsort 的 MIT 声明。
+- `lzma-sys` 使用 MIT 选项，另附 XZ 的许可说明。构建使用 liblzma，不编译 XZ 的 GPL 工具。`zstd-sys` 的包装层和生成绑定采用 BSD-3-Clause。另保留旧版解码器的 BSD-2-Clause 声明、[Zstandard 的 BSD 条款](https://github.com/facebook/zstd/blob/v1.5.7/LICENSE) 和 libdivsufsort 的 MIT 声明。
 - [打包脚本](../../script/macos/warp_wisp_licenses.py) 检查 [许可配置](../../about.toml) 选出的原文，并收录 [libgit2 的链接例外](https://github.com/libgit2/libgit2/blob/v1.9.2/COPYING)、内置 PCRE、Reachability、`regex-syntax` 和 `bstr` 的 Unicode 数据、`is-terminal` 中的 atty 代码及 `rust-stemmers` 算法声明。更新依赖时如检查失败，应先核对新版本原文，再更新校验值。
 - [补充声明](../../app/channels/oss/THIRD_PARTY_NOTICES.txt) 包含 Zsh 补全代码和 bat 的 Base16 主题来源及 MIT 许可。预检会将随包声明与仓库和锁定依赖中的原文对照。
 

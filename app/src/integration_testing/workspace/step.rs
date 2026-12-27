@@ -118,14 +118,28 @@ pub fn check_wisp_native_menus() -> Vec<TestStep> {
                     AppLanguage::English => assert_eq!(
                         titles,
                         [
-                            "WarpWisp", "File", "Edit", "View", "Tab", "Blocks", "Window"
+                            "WarpWisp", "File", "Edit", "View", "Tab", "Blocks", "Window", "Help"
                         ]
                     ),
                     AppLanguage::SimplifiedChinese => assert_eq!(
                         titles,
-                        ["WarpWisp", "文件", "编辑", "视图", "标签页", "块", "窗口"]
+                        [
+                            "WarpWisp",
+                            "文件",
+                            "编辑",
+                            "视图",
+                            "标签页",
+                            "块",
+                            "窗口",
+                            "帮助"
+                        ]
                     ),
                 }
+                let help = bar.menus.last().unwrap();
+                let licenses = localization::text_owned("Licenses and Source...");
+                assert!(help.menu_items.iter().any(|item| {
+                    matches!(item, MenuItem::Custom(custom) if custom.properties.name == licenses)
+                }));
                 for menu in &bar.menus {
                     check_items(&menu.menu_items);
                 }
