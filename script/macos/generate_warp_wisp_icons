@@ -43,11 +43,23 @@ guard let output = CGImageDestinationCreateWithURL(
 }
 for size in sizes {
     let png = directory.appendingPathComponent("\(size)x\(size).png")
-    guard let image = CGImageSourceCreateWithURL(png as CFURL, nil) else {
+    // Image I/O can label 24-bit RGB bitmaps as 32-bit ICO entries. Encode RGBA explicitly.
+    guard let source = CGImageSourceCreateWithURL(png as CFURL, nil),
+          let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+          let context = CGContext(
+              data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+              space: CGColorSpaceCreateDeviceRGB(),
+              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+          ) else {
         print("Unable to read \(png.path)")
         exit(1)
     }
-    CGImageDestinationAddImageFromSource(output, image, 0, nil)
+    context.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+    guard let rgba = context.makeImage() else {
+        print("Unable to prepare \(png.path)")
+        exit(1)
+    }
+    CGImageDestinationAddImage(output, rgba, nil)
 }
 guard CGImageDestinationFinalize(output) else {
     print("Unable to write icon.ico")
