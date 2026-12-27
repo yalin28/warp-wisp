@@ -65,6 +65,7 @@ use crate::ai::blocklist::ai_brand_color;
 use crate::appearance::Appearance;
 use crate::drive::settings::WarpDriveSettings;
 use crate::features::FeatureFlag;
+use crate::localization::text_owned;
 use crate::pane_group::SplitPaneState;
 use crate::settings::{DebugSettings, EnforceMinimumContrast, PrivacySettings, TerminalSpacing};
 use crate::terminal::alt_screen::{should_intercept_mouse, should_intercept_scroll};
@@ -631,6 +632,7 @@ pub struct BlockListElement {
     block_borders_enabled: bool,
     overflow_offset: f32,
     hovered_block_index: Option<BlockIndex>,
+    is_context_menu_open: bool,
     overflow_menu_button: Option<Box<dyn Element>>,
     snackbar_toggle_button: Option<Box<dyn Element>>,
     save_as_workflow_button: Option<Box<dyn Element>>,
@@ -912,6 +914,7 @@ impl BlockListElement {
             overflow_offset: terminal_spacing.overflow_offset,
             subshell_separator_height: terminal_spacing.subshell_separator_height,
             hovered_block_index: None,
+            is_context_menu_open: terminal_view_render_context.is_context_menu_open,
             overflow_menu_button: None,
             save_as_workflow_button: None,
             snackbar_toggle_button: None,
@@ -1036,6 +1039,12 @@ impl BlockListElement {
         app: &AppContext,
     ) -> Self {
         self.hovered_block_index = Some(block_index);
+        let tooltip = |label| {
+            (!self.is_context_menu_open).then_some(ToolbeltButtonTooltip {
+                label,
+                tool_tip_below_button: should_render_tooltip_below_button,
+            })
+        };
         let icon_color = self
             .warp_theme
             .sub_text_color(self.warp_theme.surface_2())
@@ -1052,7 +1061,7 @@ impl BlockListElement {
             SavePosition::new(
                 render_hoverable_block_button(
                     icon,
-                    None,
+                    tooltip("More actions..."),
                     false,
                     true,
                     self.mouse_states.overflow_menu_button_mouse_state.clone(),
@@ -1130,10 +1139,7 @@ impl BlockListElement {
                 // disable save as workflow button + show different tooltip messaging.
                 render_hoverable_block_button(
                     icon,
-                    Some(ToolbeltButtonTooltip {
-                        label: SAVE_AS_WORKFLOW_SECRETS_TEXT.to_owned(),
-                        tool_tip_below_button: should_render_tooltip_below_button,
-                    }),
+                    tooltip(SAVE_AS_WORKFLOW_SECRETS_TEXT),
                     false,
                     false,
                     self.mouse_states
@@ -1150,10 +1156,7 @@ impl BlockListElement {
             } else {
                 render_hoverable_block_button(
                     icon,
-                    Some(ToolbeltButtonTooltip {
-                        label: SAVE_AS_WORKFLOW_TEXT.to_owned(),
-                        tool_tip_below_button: should_render_tooltip_below_button,
-                    }),
+                    tooltip(SAVE_AS_WORKFLOW_TEXT),
                     false,
                     true,
                     self.mouse_states
@@ -4693,7 +4696,7 @@ impl ScrollableElement for BlockListElement {
 }
 
 pub struct ToolbeltButtonTooltip {
-    pub label: String,
+    pub label: &'static str,
     pub tool_tip_below_button: bool,
 }
 
@@ -4712,7 +4715,12 @@ where
     F: 'static + FnMut(&mut EventContext, &AppContext, Vector2F),
 {
     let mut button = Hoverable::new(mouse_state, |state| {
-        let mut container = icon.with_corner_radius(CornerRadius::with_all(Radius::Pixels(5.)));
+        let radius = if crate::warp_lite::is_active() {
+            Radius::Percentage(50.)
+        } else {
+            Radius::Pixels(5.)
+        };
+        let mut container = icon.with_corner_radius(CornerRadius::with_all(radius));
 
         container = if state.is_clicked() || state.is_hovered() {
             container.with_background(theme.surface_2())
@@ -4722,9 +4730,14 @@ where
         let mut stack = Stack::new().with_child(container.finish());
 
         if let Some(tooltip_info) = tooltip_info
+            && !should_ignore_mouse_events
             && state.is_hovered()
+            && !state.is_clicked()
         {
-            let tool_tip = ui_builder.tool_tip(tooltip_info.label).build().finish();
+            let tool_tip = ui_builder
+                .tool_tip(text_owned(tooltip_info.label))
+                .build()
+                .finish();
             // Adjust the position of the tooltip depending on whether it is showing on the snackbar header
             let (parent_anchor, child_anchor, offset) = if tooltip_info.tool_tip_below_button {
                 (
@@ -4743,7 +4756,7 @@ where
                 tool_tip,
                 OffsetPositioning::offset_from_parent(
                     offset,
-                    ParentOffsetBounds::Unbounded,
+                    ParentOffsetBounds::WindowByPosition,
                     parent_anchor,
                     child_anchor,
                 ),

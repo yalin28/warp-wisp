@@ -10,6 +10,7 @@ use warpui::{AppContext, Element, SingletonEntity};
 
 use crate::appearance::Appearance;
 use crate::localization::text_owned;
+use crate::menu::inset_menu_container;
 use crate::tab_configs::TabConfig;
 use crate::terminal::available_shells::AvailableShell;
 use crate::workspace::WorkspaceAction;
@@ -184,17 +185,15 @@ pub(crate) fn render_action_sidecar(
         );
     }
 
-    ConstrainedBox::new(
+    let panel = if crate::warp_lite::is_active() {
+        inset_menu_container(column.finish(), appearance)
+    } else {
         Container::new(column.finish())
-            .with_padding_left(SIDECAR_PADDING)
-            .with_padding_right(SIDECAR_PADDING)
-            .with_padding_top(SIDECAR_PADDING)
-            .with_padding_bottom(SIDECAR_PADDING)
             .with_background(theme.surface_2())
             .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
             .with_border(Border::all(1.).with_border_fill(theme.outline()))
-            .finish(),
-    )
-    .with_width(SIDECAR_WIDTH)
-    .finish()
+    };
+    ConstrainedBox::new(panel.with_uniform_padding(SIDECAR_PADDING).finish())
+        .with_width(SIDECAR_WIDTH)
+        .finish()
 }

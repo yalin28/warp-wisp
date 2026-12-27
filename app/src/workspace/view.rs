@@ -1652,19 +1652,19 @@ impl Workspace {
         // panel's right-click handler that opens the new-session dropdown).
         // `with_safe_triangle` lets the move-to-group sidecar suppress hover
         // on intermediate items as the cursor moves toward it.
-        let tab_right_click_menu = ctx.add_typed_action_view(|_| {
-            let menu = Menu::new()
-                .with_safe_triangle()
-                .prevent_interaction_with_other_elements();
-            if crate::warp_lite::is_active() {
-                menu.with_width(242.).with_menu_variant(MenuVariant::Inset)
-            } else {
-                menu
-            }
-        });
+        let tab_right_click_menu =
+            ctx.add_typed_action_view(|_| Menu::context_menu().with_safe_triangle());
         ctx.subscribe_to_view(&tab_right_click_menu, move |me, _, event, ctx| {
             me.handle_tab_right_click_menu_event(event, ctx);
         });
+
+        let scrollable_variant = || {
+            if crate::warp_lite::is_active() {
+                MenuVariant::InsetScrollable(Default::default())
+            } else {
+                MenuVariant::scrollable()
+            }
+        };
 
         // Currently setting the width to 300 px as a middle ground that looks
         // ok when the shells show the path to the executables, and when they
@@ -1672,23 +1672,18 @@ impl Workspace {
         // `max_width` and `min_width` instead, so we can allow the menu to
         // grow as needed.
         let new_session_menu = ctx.add_typed_action_view(|ctx| {
-            if FeatureFlag::ShellSelector.is_enabled() {
+            let menu = Menu::new()
+                .with_width(NEW_SESSION_MENU_WIDTH)
+                .with_menu_variant(scrollable_variant())
+                .with_safe_triangle()
+                .with_ignore_hover_when_covered()
+                .prevent_interaction_with_other_elements();
+            if !crate::warp_lite::is_active() && FeatureFlag::ShellSelector.is_enabled() {
                 let theme = Appearance::as_ref(ctx).theme();
-                Menu::new()
-                    .with_width(NEW_SESSION_MENU_WIDTH)
-                    .with_menu_variant(MenuVariant::scrollable())
-                    .with_border(Border::all(1.).with_border_color(theme.outline().into()))
+                menu.with_border(Border::all(1.).with_border_color(theme.outline().into()))
                     .with_drop_shadow()
-                    .with_safe_triangle()
-                    .with_ignore_hover_when_covered()
-                    .prevent_interaction_with_other_elements()
             } else {
-                Menu::new()
-                    .with_width(NEW_SESSION_MENU_WIDTH)
-                    .with_menu_variant(MenuVariant::scrollable())
-                    .with_safe_triangle()
-                    .with_ignore_hover_when_covered()
-                    .prevent_interaction_with_other_elements()
+                menu
             }
         });
         ctx.subscribe_to_view(&new_session_menu, move |me, _, event, ctx| {
@@ -1699,7 +1694,7 @@ impl Workspace {
             let mut menu = Menu::new()
                 .without_item_action_dispatch()
                 .with_width(NEW_SESSION_SIDECAR_WIDTH)
-                .with_menu_variant(MenuVariant::scrollable());
+                .with_menu_variant(scrollable_variant());
             menu.set_height(400.);
             menu
         });
@@ -1713,7 +1708,7 @@ impl Workspace {
             let mut menu = Menu::new()
                 .with_width(MOVE_TO_GROUP_SIDECAR_WIDTH)
                 .with_drop_shadow()
-                .with_menu_variant(MenuVariant::scrollable());
+                .with_menu_variant(scrollable_variant());
             menu.set_height(300.);
             menu
         });
@@ -2497,11 +2492,7 @@ impl Workspace {
         Self::subscribe_to_tab_config_errors(toast_stack.clone(), ctx);
         Self::subscribe_to_settings_errors(ctx);
 
-        let user_menu = ctx.add_typed_action_view(|_| {
-            Menu::new()
-                .with_drop_shadow()
-                .prevent_interaction_with_other_elements()
-        });
+        let user_menu = ctx.add_typed_action_view(|_| Menu::context_menu().with_drop_shadow());
         ctx.subscribe_to_view(&user_menu, |me, _, event, ctx| {
             if let MenuEvent::Close { .. } = event {
                 me.is_user_menu_open = false;

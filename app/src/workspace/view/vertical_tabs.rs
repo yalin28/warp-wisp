@@ -49,6 +49,9 @@ use crate::context_chips::github_pr_display_text_from_url;
 use crate::drive::DriveObjectType;
 use crate::drive::cloud_object_styling::warp_drive_icon_color;
 use crate::editor::EditorView;
+use crate::menu::{
+    INSET_MENU_PADDING, INSET_MENU_ROW_RADIUS, INSET_MENU_WIDTH, inset_menu_container,
+};
 use crate::pane_group::pane::IPaneType;
 use crate::pane_group::{PaneGroup, PaneId, TabBarHoverIndex, TerminalPane, WorkflowPane};
 use crate::safe_triangle::SafeTriangle;
@@ -6112,23 +6115,48 @@ pub(super) fn render_settings_popup(
         appearance,
         theme,
     ));
+    let (popup, width) = if crate::warp_lite::is_active() {
+        let popup = inset_menu_container(popup_col.finish(), appearance)
+            .with_uniform_padding(INSET_MENU_PADDING);
+        (popup, INSET_MENU_WIDTH)
+    } else {
+        let popup = Container::new(popup_col.finish())
+            .with_vertical_padding(8.)
+            .with_background(internal_colors::neutral_1(theme))
+            .with_border(Border::all(1.).with_border_fill(internal_colors::fg_overlay_1(theme)))
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
+                SETTINGS_POPUP_CORNER_RADIUS,
+            )))
+            .with_drop_shadow(DropShadow::default());
+        (popup, 200.)
+    };
     EventHandler::new(
-        ConstrainedBox::new(
-            Container::new(popup_col.finish())
-                .with_vertical_padding(8.)
-                .with_background(internal_colors::neutral_1(theme))
-                .with_border(Border::all(1.).with_border_fill(internal_colors::fg_overlay_1(theme)))
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
-                    SETTINGS_POPUP_CORNER_RADIUS,
-                )))
-                .with_drop_shadow(DropShadow::default())
-                .finish(),
-        )
-        .with_width(200.)
-        .finish(),
+        ConstrainedBox::new(popup.finish())
+            .with_width(width)
+            .finish(),
     )
     .on_left_mouse_down(|_, _, _| DispatchEventResult::StopPropagation)
     .finish()
+}
+
+fn render_settings_option_row(
+    row: Box<dyn Element>,
+    hovered: bool,
+    theme: &WarpTheme,
+) -> Box<dyn Element> {
+    let mut container = Container::new(row)
+        .with_horizontal_padding(16.)
+        .with_vertical_padding(2.);
+    if hovered {
+        container = if crate::warp_lite::is_active() {
+            container
+                .with_corner_radius(CornerRadius::with_all(INSET_MENU_ROW_RADIUS))
+                .with_background(theme.foreground().with_opacity(7))
+        } else {
+            container.with_background(internal_colors::fg_overlay_1(theme))
+        };
+    }
+    container.finish()
 }
 
 fn render_compact_subtitle_option(
@@ -6169,13 +6197,7 @@ fn render_compact_subtitle_option(
             )
             .finish();
 
-        let mut container = Container::new(row)
-            .with_horizontal_padding(16.)
-            .with_vertical_padding(2.);
-        if hover_state.is_hovered() {
-            container = container.with_background(internal_colors::fg_overlay_1(theme));
-        }
-        container.finish()
+        render_settings_option_row(row, hover_state.is_hovered(), theme)
     })
     .on_click(move |ctx, _, _| {
         ctx.dispatch_typed_action(WorkspaceAction::SetVerticalTabsCompactSubtitle(value));
@@ -6222,13 +6244,7 @@ fn render_tab_item_mode_option(
             )
             .finish();
 
-        let mut container = Container::new(row)
-            .with_horizontal_padding(16.)
-            .with_vertical_padding(2.);
-        if hover_state.is_hovered() {
-            container = container.with_background(internal_colors::fg_overlay_1(theme));
-        }
-        container.finish()
+        render_settings_option_row(row, hover_state.is_hovered(), theme)
     })
     .on_click(move |ctx, _, _| {
         ctx.dispatch_typed_action(WorkspaceAction::SetVerticalTabsTabItemMode(value));
@@ -6275,13 +6291,7 @@ fn render_primary_info_option(
             )
             .finish();
 
-        let mut container = Container::new(row)
-            .with_horizontal_padding(16.)
-            .with_vertical_padding(2.);
-        if hover_state.is_hovered() {
-            container = container.with_background(internal_colors::fg_overlay_1(theme));
-        }
-        container.finish()
+        render_settings_option_row(row, hover_state.is_hovered(), theme)
     })
     .on_click(move |ctx, _, _| {
         ctx.dispatch_typed_action(WorkspaceAction::SetVerticalTabsPrimaryInfo(value));
@@ -6376,13 +6386,7 @@ fn render_show_toggle_option(
         }
         let row = row.finish();
 
-        let mut container = Container::new(row)
-            .with_horizontal_padding(16.)
-            .with_vertical_padding(2.);
-        if hover_state.is_hovered() {
-            container = container.with_background(internal_colors::fg_overlay_1(theme));
-        }
-        container.finish()
+        render_settings_option_row(row, hover_state.is_hovered(), theme)
     })
     .on_click(move |ctx, _, _| {
         ctx.dispatch_typed_action(action.clone());

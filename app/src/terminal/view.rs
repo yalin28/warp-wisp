@@ -3644,9 +3644,12 @@ impl TerminalView {
         });
 
         let context_menu = ctx.add_typed_action_view(|_| {
-            Menu::new()
-                .prevent_interaction_with_other_elements()
-                .with_drop_shadow()
+            let menu = Menu::context_menu();
+            if crate::warp_lite::is_active() {
+                menu
+            } else {
+                menu.with_width(CONTEXT_MENU_WIDTH).with_drop_shadow()
+            }
         });
         ctx.subscribe_to_view(&context_menu, move |me, _, event, ctx| {
             me.handle_menu_event(event, ctx);
@@ -21705,7 +21708,7 @@ impl TerminalView {
             render_hoverable_block_button(
                 icon,
                 Some(ToolbeltButtonTooltip {
-                    label: "Filter block output".to_string(),
+                    label: "Filter block output",
                     tool_tip_below_button,
                 }),
                 should_disable_filter_button,
@@ -21789,7 +21792,11 @@ impl TerminalView {
         render_hoverable_block_button(
             icon,
             Some(ToolbeltButtonTooltip {
-                label: "Bookmark this block to quickly scroll to it".to_string(),
+                label: if is_bookmarked {
+                    "Remove bookmark"
+                } else {
+                    "Bookmark block"
+                },
                 tool_tip_below_button,
             }),
             false,
@@ -21823,6 +21830,11 @@ impl TerminalView {
             move |state| {
                 let icon_color: ColorU = theme.sub_text_color(theme.surface_2()).into();
                 let icon_path = "bundled/svg/vertical_align_bottom.svg";
+                let radius = if crate::warp_lite::is_active() {
+                    Radius::Percentage(50.)
+                } else {
+                    Radius::Pixels(JUMP_TO_BOTTOM_OF_BLOCK_CORNER_RADIUS_PX.as_f32())
+                };
 
                 let container = Container::new(
                     ConstrainedBox::new(Icon::new(icon_path, icon_color).finish())
@@ -21831,9 +21843,7 @@ impl TerminalView {
                         .finish(),
                 )
                 .with_uniform_padding(JUMP_TO_BOTTOM_OF_BLOCK_BUTTON_PADDING_PX.as_f32())
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
-                    JUMP_TO_BOTTOM_OF_BLOCK_CORNER_RADIUS_PX.as_f32(),
-                )));
+                .with_corner_radius(CornerRadius::with_all(radius));
 
                 let container = if state.is_hovered() || state.is_clicked() {
                     container.with_background(theme.surface_2())
@@ -21843,20 +21853,20 @@ impl TerminalView {
 
                 let mut stack = Stack::new().with_child(container.finish());
 
-                if state.is_hovered() {
+                if state.is_hovered() && !self.is_context_menu_open() {
                     let input_mode = *InputModeSettings::as_ref(app).input_mode.value();
                     let tool_tip_text = if overhanging_block.is_most_recent_block()
                         && input_mode.is_inverted_blocklist()
                         && is_long_running_command
                     {
-                        "Lock scrolling at bottom of block".to_string()
+                        "Lock scrolling at bottom of block"
                     } else {
-                        "Jump to the bottom of this block".to_string()
+                        "Jump to the bottom of this block"
                     };
 
                     let tool_tip = appearance
                         .ui_builder()
-                        .tool_tip(tool_tip_text)
+                        .tool_tip(crate::localization::text_owned(tool_tip_text))
                         .build()
                         .finish();
 
@@ -21864,7 +21874,7 @@ impl TerminalView {
                         tool_tip,
                         OffsetPositioning::offset_from_parent(
                             vec2f(0., JUMP_TO_BOTTOM_OF_BLOCK_TOOLTIP_OFFSET_Y_PX.as_f32()),
-                            ParentOffsetBounds::Unbounded,
+                            ParentOffsetBounds::WindowByPosition,
                             ParentAnchor::TopRight,
                             ChildAnchor::BottomRight,
                         ),

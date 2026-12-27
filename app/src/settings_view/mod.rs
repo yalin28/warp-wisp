@@ -911,11 +911,7 @@ impl SettingsView {
             },
         );
 
-        let context_menu = ctx.add_typed_action_view(|_| {
-            Menu::new()
-                .prevent_interaction_with_other_elements()
-                .with_drop_shadow()
-        });
+        let context_menu = ctx.add_typed_action_view(|_| Menu::context_menu().with_drop_shadow());
         ctx.subscribe_to_view(&context_menu, move |me, _, event, ctx| {
             me.handle_menu_event(event, ctx);
         });
