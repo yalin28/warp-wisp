@@ -98,7 +98,7 @@ WarpWisp 使用独立的应用图标。macOS 直接打包 [WarpWisp.icns](../../
 | `release` | 受保护的发布分支，通过本仓库的 `dev → release` 拉取请求发版。禁止直接推送和强推。 |
 | `upstream/master` | 官方仓库的远端跟踪分支，只用于获取更新。 |
 
-历史节点保留为 `archive/upstream-base`（官方分叉点）、`archive/prototype`（早期版本）和 `archive/v2`（第二版）三个 Git 标签。
+仓库仅保留一个归档标签 `archive/upstream-base`，用于标记 WarpWisp 与官方 Warp 的分叉点。
 
 ### 同步上游
 
