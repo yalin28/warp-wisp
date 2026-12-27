@@ -1246,13 +1246,18 @@ fn terminal_stack_width(layers: usize, compact: bool) -> f32 {
     let (width, offset) = if compact {
         (COMPACT_BADGE_WIDTH, 3.)
     } else {
-        (TERMINAL_BADGE_WIDTH, 4.)
+        (TERMINAL_BADGE_WIDTH, 5.5)
     };
     width + layers.saturating_sub(1) as f32 * offset
 }
 
 pub(crate) fn terminal_badge(compact: bool) -> Box<dyn Element> {
-    let width = terminal_stack_width(1, compact);
+    terminal_card(compact, 0.)
+}
+
+fn terminal_card(compact: bool, inset: f32) -> Box<dyn Element> {
+    let (height, radius) = if compact { (12., 3.25) } else { (19., 5.25) };
+    // Clip the opaque artwork here so the SVG's antialiased corners aren't alpha-blended twice.
     ConstrainedBox::new(
         Image::new(
             AssetSource::Bundled {
@@ -1260,10 +1265,12 @@ pub(crate) fn terminal_badge(compact: bool) -> Box<dyn Element> {
             },
             CacheOption::BySize,
         )
+        .stretch()
+        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(radius)))
         .finish(),
     )
-    .with_width(width)
-    .with_height(width * 2. / 3.)
+    .with_width(terminal_stack_width(1, compact))
+    .with_height(height - 2. * inset)
     .finish()
 }
 
@@ -1275,8 +1282,10 @@ fn terminal_stack(layers: usize, compact: bool) -> Box<dyn Element> {
     let mut stack = Stack::new();
     for layer in (0..layers).rev() {
         let right_edge = terminal_stack_width(layer + 1, compact);
+        let inset = layer as f32 * 0.5;
         stack.add_child(
-            Container::new(terminal_badge(compact))
+            Container::new(terminal_card(compact, inset))
+                .with_vertical_margin(inset)
                 .with_margin_left(right_edge - terminal_stack_width(1, compact))
                 .with_margin_right(width - right_edge)
                 .finish(),
@@ -2346,12 +2355,12 @@ impl<'a> TabComponent<'a> {
             {
                 let divider = ConstrainedBox::new(
                     Rect::new()
-                        .with_background(theme.foreground().with_opacity(14))
+                        .with_background(theme.foreground().with_opacity(13))
                         .with_corner_radius(CornerRadius::with_all(Radius::Pixels(0.5)))
                         .finish(),
                 )
                 .with_width(1.)
-                .with_height(16.)
+                .with_height(18.)
                 .finish();
                 capsule.add_positioned_child(
                     divider,
