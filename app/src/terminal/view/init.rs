@@ -70,7 +70,7 @@ pub fn init(app: &mut AppContext) {
     init_overlapping_keybindings(app);
     // Register input mode bindings before warpify bindings so ctrl-i warpifies
     // instead of opening inline agent when a warpify banner is visible.
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         register_input_mode_bindings(app);
     }
 
@@ -284,7 +284,7 @@ pub fn init(app: &mut AppContext) {
             "Toggle CLI Agent Rich Input",
             TerminalAction::ToggleCLIAgentRichInput,
         )
-        .with_enabled(|| !crate::warp_lite::is_active())
+        .with_enabled(|| !crate::warp_wisp::is_active())
         .with_key_binding("ctrl-g")
         .with_context_predicate(
             // Case 1: Open from terminal during CLI agent session
@@ -316,7 +316,7 @@ pub fn init(app: &mut AppContext) {
                 interaction_source: InteractionSource::Keybinding,
             }),
         )
-        .with_enabled(|| !crate::warp_lite::is_active())
+        .with_enabled(|| !crate::warp_wisp::is_active())
         .with_mac_key_binding(if FeatureFlag::AgentView.is_enabled() {
             "ctrl-enter"
         } else {
@@ -699,7 +699,7 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(id!("Terminal"))]);
     }
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         app.register_editable_bindings([
             EditableBinding::new(
                 "terminal:share_current_session",
@@ -752,7 +752,7 @@ pub fn init(app: &mut AppContext) {
     .with_enabled(|| cfg!(feature = "local_fs") && ChannelState::enable_debug_features())
     .with_context_predicate(id!("Terminal"))]);
 
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return;
     }
 

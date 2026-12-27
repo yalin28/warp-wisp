@@ -55,7 +55,7 @@ pub fn disable_undo_close() -> TestStep {
 }
 
 #[cfg(target_os = "macos")]
-pub fn check_lite_native_menus() -> Vec<TestStep> {
+pub fn check_wisp_native_menus() -> Vec<TestStep> {
     use warpui::platform::menu::MenuItem;
 
     use crate::app_menus;
@@ -118,20 +118,28 @@ pub fn check_lite_native_menus() -> Vec<TestStep> {
                     AppLanguage::English => assert_eq!(
                         titles,
                         [
-                            "Warp Lite",
-                            "File",
-                            "Edit",
-                            "View",
-                            "Tab",
-                            "Blocks",
-                            "Window"
+                            "WarpWisp", "File", "Edit", "View", "Tab", "Blocks", "Window", "Help"
                         ]
                     ),
                     AppLanguage::SimplifiedChinese => assert_eq!(
                         titles,
-                        ["Warp Lite", "文件", "编辑", "视图", "标签页", "块", "窗口"]
+                        [
+                            "WarpWisp",
+                            "文件",
+                            "编辑",
+                            "视图",
+                            "标签页",
+                            "块",
+                            "窗口",
+                            "帮助"
+                        ]
                     ),
                 }
+                let help = bar.menus.last().unwrap();
+                let licenses = localization::text_owned("Licenses and Source...");
+                assert!(help.menu_items.iter().any(|item| {
+                    matches!(item, MenuItem::Custom(custom) if custom.properties.name == licenses)
+                }));
                 for menu in &bar.menus {
                     check_items(&menu.menu_items);
                 }
@@ -190,7 +198,7 @@ pub fn check_lite_native_menus() -> Vec<TestStep> {
 }
 
 #[cfg(target_os = "macos")]
-pub fn check_lite_local_entries() -> TestStep {
+pub fn check_wisp_local_entries() -> TestStep {
     use std::fs;
 
     use url::Url;

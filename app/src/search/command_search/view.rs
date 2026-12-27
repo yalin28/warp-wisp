@@ -136,7 +136,7 @@ impl CommandSearchView {
             SearchBar::new(
                 mixer.clone(),
                 search_bar_state.clone(),
-                if crate::warp_lite::is_active() {
+                if crate::warp_wisp::is_active() {
                     "Search history"
                 } else {
                     DEFAULT_PLACEHOLDER_TEXT
@@ -264,7 +264,7 @@ impl CommandSearchView {
                 );
             }
 
-            let history_delay = Duration::from_millis(if crate::warp_lite::is_active() {
+            let history_delay = Duration::from_millis(if crate::warp_wisp::is_active() {
                 16
             } else {
                 50
@@ -892,7 +892,7 @@ impl View for CommandSearchView {
     fn accessibility_contents(&self, _ctx: &AppContext) -> Option<AccessibilityContent> {
         Some(AccessibilityContent::new(
             localization::text_owned("Command Search"),
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 localization::text_owned(
                     "Use Up and Down to browse history, Enter to insert the selected command, and Escape to close.",
                 )

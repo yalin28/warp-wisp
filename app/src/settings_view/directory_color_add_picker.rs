@@ -16,6 +16,7 @@ use warpui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 
+use super::controls;
 use crate::ai::persisted_workspace::PersistedWorkspace;
 use crate::appearance::Appearance;
 use crate::ui_components::icons;
@@ -43,7 +44,7 @@ const MENU_WIDTH: f32 = 340.;
 /// - [`DirectoryColorAddPickerEvent::RequestAddFromFilePicker`] when the user clicks
 ///   the pinned footer or the fallback button.
 pub(super) struct DirectoryColorAddPicker {
-    button: ViewHandle<ActionButton>,
+    button: Option<ViewHandle<ActionButton>>,
     dropdown: ViewHandle<FilterableDropdown<DirectoryColorAddPickerAction>>,
     footer_mouse_state: MouseStateHandle,
     has_dropdown_items: bool,
@@ -110,18 +111,18 @@ impl DirectoryColorAddPicker {
             }
         });
 
-        let button = ctx.add_typed_action_view(|_ctx| {
-            ActionButton::new_localized(BUTTON_LABEL, SecondaryTheme)
-                .with_icon(icons::Icon::Plus)
-                .on_click(|ctx| {
-                    ctx.dispatch_typed_action(DirectoryColorAddPickerAction::AddNewDirectory);
-                })
+        let button = (!crate::warp_wisp::is_active()).then(|| {
+            ctx.add_typed_action_view(|_ctx| {
+                ActionButton::new_localized(BUTTON_LABEL, SecondaryTheme)
+                    .with_icon(icons::Icon::Plus)
+                    .on_click(|ctx| {
+                        ctx.dispatch_typed_action(DirectoryColorAddPickerAction::AddNewDirectory);
+                    })
+            })
         });
 
         let dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = FilterableDropdown::new(ctx);
-            dropdown.set_top_bar_max_width(MENU_WIDTH);
-            dropdown.set_menu_width(MENU_WIDTH, ctx);
+            let mut dropdown = controls::filterable_dropdown(MENU_WIDTH, ctx);
             dropdown.set_menu_header_to_static(BUTTON_LABEL);
             dropdown
         });
@@ -257,11 +258,22 @@ impl View for DirectoryColorAddPicker {
         "DirectoryColorAddPicker"
     }
 
-    fn render(&self, _app: &AppContext) -> Box<dyn Element> {
+    fn render(&self, app: &AppContext) -> Box<dyn Element> {
         if self.has_dropdown_items {
             ChildView::new(&self.dropdown).finish()
+        } else if let Some(button) = &self.button {
+            ChildView::new(button).finish()
         } else {
-            ChildView::new(&self.button).finish()
+            controls::action_button(
+                Appearance::as_ref(app),
+                self.footer_mouse_state.clone(),
+                icons::Icon::Plus,
+                crate::localization::text_owned(BUTTON_LABEL),
+            )
+            .on_click(|ctx, _, _| {
+                ctx.dispatch_typed_action(DirectoryColorAddPickerAction::AddNewDirectory)
+            })
+            .finish()
         }
     }
 }

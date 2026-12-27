@@ -109,7 +109,7 @@ impl QuitScope<'_> {
 
     /// Count of shared sessions in this scope.
     fn shared_sessions(&self, ctx: &AppContext) -> usize {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return 0;
         }
         match self {

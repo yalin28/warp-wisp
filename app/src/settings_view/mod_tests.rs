@@ -13,7 +13,7 @@ use super::*;
 use crate::appearance::Appearance;
 
 #[test]
-fn warp_lite_keeps_local_settings_sections() {
+fn warp_wisp_keeps_local_settings_sections() {
     let preserved = [
         SettingsSection::Appearance,
         SettingsSection::Features,
@@ -621,6 +621,8 @@ fn local_about_and_privacy_search_filters_rows_and_restores_them() {
                 "正则表达式",
                 "about",
                 "版本",
+                "license",
+                "许可",
                 "settings.toml",
                 "打开配置文件",
             ] {

@@ -22,7 +22,7 @@ pub struct LaunchConfig {
 
 impl LaunchConfig {
     pub(crate) fn is_supported(&self) -> bool {
-        !crate::warp_lite::is_active()
+        !crate::warp_wisp::is_active()
             || self
                 .windows
                 .iter()

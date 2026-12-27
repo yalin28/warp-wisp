@@ -5,9 +5,10 @@ use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
 
 use crate::appearance::Appearance;
-use crate::editor::{EditorView, Event, SingleLineEditorOptions, TextOptions};
+use crate::editor::{EditorView, Event, SingleLineEditorOptions};
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::TelemetryEvent;
+use crate::settings_view::controls::{self, settings_dropdown};
 use crate::settings_view::settings_text_input;
 use crate::terminal::available_shells::{AvailableShell, AvailableShells};
 use crate::terminal::local_tty::shell::is_valid_path_or_command_for_supported_shell;
@@ -81,8 +82,10 @@ impl StartupShellView {
         });
 
         let shell_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
-            dropdown.set_top_bar_max_width(200.);
+            let mut dropdown = settings_dropdown(ctx);
+            if !crate::warp_wisp::is_active() {
+                dropdown.set_top_bar_max_width(200.);
+            }
             dropdown
         });
 
@@ -91,7 +94,7 @@ impl StartupShellView {
         let shell_editor = ctx.add_typed_action_view(|ctx| {
             let appearance_handle = Appearance::handle(ctx);
             let options = SingleLineEditorOptions {
-                text: TextOptions::ui_font_size(appearance_handle.as_ref(ctx)),
+                text: controls::editor_text(appearance_handle.as_ref(ctx)),
                 ..Default::default()
             };
             let mut editor = EditorView::single_line(options, ctx);
@@ -207,6 +210,17 @@ impl View for StartupShellView {
     /// Renders controls to change the default shell for new sessions.
     fn render(&self, app: &warpui::AppContext) -> Box<dyn warpui::Element> {
         let appearance = Appearance::as_ref(app);
+        if crate::warp_wisp::is_active() {
+            return controls::path_setting(
+                "Default shell for new sessions",
+                &self.shell_dropdown,
+                self.should_display_editor
+                    .then_some(&self.custom_path_editor),
+                self.is_custom_path_valid,
+                appearance,
+                app,
+            );
+        }
         let theme = appearance.theme();
 
         let mut row = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
@@ -222,8 +236,10 @@ impl View for StartupShellView {
             row.add_child(
                 Shrinkable::new(
                     1.,
-                    settings_text_input(&self.custom_path_editor, appearance, app)
-                        .with_style(UiComponentStyles {
+                    settings_text_input(
+                        &self.custom_path_editor,
+                        appearance,
+                        UiComponentStyles {
                             border_color,
                             // Make sure the editor is the same height as the dropdown it's next to.
                             height: Some(TOP_MENU_BAR_HEIGHT),
@@ -232,9 +248,11 @@ impl View for StartupShellView {
                             font_size: Some(appearance.ui_font_size()),
                             background: Some(theme.surface_2().into()),
                             ..Default::default()
-                        })
-                        .build()
-                        .finish(),
+                        },
+                        app,
+                    )
+                    .build()
+                    .finish(),
                 )
                 .finish(),
             )

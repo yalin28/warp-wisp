@@ -54,8 +54,8 @@ pub fn test_settings_search_subpage_still_renders_content() -> Builder {
         ))
 }
 
-pub fn test_lite_settings_search() -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+pub fn test_wisp_settings_search() -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     FeatureFlag::DirectoryTabColors.set_enabled(true);
     FeatureFlag::SettingsFile.set_enabled(true);
     let mut builder = new_builder()
@@ -247,5 +247,5 @@ pub fn test_lite_settings_search() -> Builder {
         .with_step(TestStep::new("Keyboard shortcuts").with_take_screenshot("shortcuts.png"))
         .with_step(open_settings_page(SettingsSection::About))
         .with_step(assert_settings_section(SettingsSection::Privacy))
-        .with_step(TestStep::new("Lite build").with_take_screenshot("about.png"))
+        .with_step(TestStep::new("WarpWisp build").with_take_screenshot("about.png"))
 }

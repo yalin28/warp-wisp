@@ -118,7 +118,7 @@ impl PromptDisplay {
         });
 
         // Subscribe todo list updates to refresh the todo list chip visibility
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &BlocklistAIHistoryModel::handle(ctx),
                 |me, _, event, ctx| {

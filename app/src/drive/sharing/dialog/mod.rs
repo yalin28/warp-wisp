@@ -258,7 +258,7 @@ impl SharingDialog {
             },
         );
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &BlocklistAIHistoryModel::handle(ctx),
                 |me, _, event, ctx| {

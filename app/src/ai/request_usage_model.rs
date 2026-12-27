@@ -213,7 +213,7 @@ impl AIRequestUsageModel {
     pub fn new(ai_client: Arc<dyn AIClient>, ctx: &mut ModelContext<Self>) -> Self {
         // Check if the user has cached request limit info from before.
         // This is only used to show the latest known value before we finish refreshing from the server below.
-        let cached_request_limit_info = if crate::warp_lite::is_active() {
+        let cached_request_limit_info = if crate::warp_wisp::is_active() {
             None
         } else {
             get_cached_request_limit_info(ctx)
@@ -491,7 +491,7 @@ impl AIRequestUsageModel {
     /// BYOK is allowed, or loaded AWS credentials for an enabled Bedrock host.
     #[cfg(any(feature = "ai_providers", test))]
     fn has_usable_byo_inference_path(ctx: &AppContext) -> bool {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return false;
         }
         let user_workspaces = UserWorkspaces::as_ref(ctx);

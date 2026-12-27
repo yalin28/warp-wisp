@@ -164,12 +164,12 @@ impl Input {
 
         let mode = self.suggestions_mode_model.as_ref(app);
         let positioner = self.inline_terminal_menu_positioner.as_ref(app);
-        let lite = crate::warp_lite::is_active();
+        let wisp = crate::warp_wisp::is_active();
         let menu = if positioner.should_hide_inline_menu_for_pane_size(app) {
             None
         } else if mode.is_inline_history_menu() {
             Some(ChildView::new(&self.inline_history_menu_view).finish())
-        } else if lite {
+        } else if wisp {
             None
         } else if mode.is_slash_commands() {
             Some(ChildView::new(&self.inline_slash_commands_view).finish())

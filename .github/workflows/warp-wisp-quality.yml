@@ -1,0 +1,54 @@
+name: WarpWisp Rust Quality
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - '**/*.rs'
+      - '**/Cargo.toml'
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .cargo/config.toml
+      - .clippy.toml
+      - .rustfmt.toml
+      - .config/nextest.toml
+      - script/format
+      - script/install_cargo_binstall
+      - .github/actions/warp-wisp-rust/action.yml
+      - .github/workflows/warp-wisp-quality.yml
+  pull_request:
+    branches: [release]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    if: >-
+      github.repository == 'yalin28/warp-wisp' &&
+      (github.event_name != 'pull_request' ||
+        (github.event.pull_request.head.repo.full_name == github.repository &&
+         github.event.pull_request.head.ref == 'dev' && !github.event.pull_request.draft &&
+         (github.event.action != 'edited' || github.event.changes.base.ref.from != '')))
+    concurrency:
+      group: warp-wisp-quality-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Check Rust formatting
+        run: ./script/format --check
+      - uses: ./.github/actions/warp-wisp-rust
+        with:
+          target: aarch64-apple-darwin
+          core-tests: 'true'
+      - name: Test terminal and completions
+        run: cargo nextest run --locked --no-fail-fast -p warp_terminal -p warp_completer --lib
+      - name: Lint terminal and completions
+        if: github.event_name != 'push'
+        run: cargo clippy --locked -p warp_terminal -p warp_completer --all-targets -- -D warnings

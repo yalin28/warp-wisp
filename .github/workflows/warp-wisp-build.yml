@@ -1,0 +1,220 @@
+name: Build WarpWisp macOS
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        required: true
+        type: string
+      intel_runner:
+        type: boolean
+        default: true
+      release:
+        type: boolean
+        default: false
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+      artifact:
+        value: ${{ jobs.build.outputs.artifact }}
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TZ: Asia/Shanghai
+  BUILD_SHA: ${{ inputs.commit }}
+  RESOURCES_ARTIFACT: WarpWisp-resources-${{ inputs.commit }}
+
+jobs:
+  resources:
+    name: Intel resources
+    if: inputs.intel_runner != (github.run_attempt > 1)
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    # The build regenerates both files locally if the second Mac is unavailable.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: ./.github/actions/warp-wisp-rust
+        with:
+          target: x86_64-apple-darwin
+      - name: Generate settings on Intel
+        run: |
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          ./script/macos/build_warp_wisp_schema
+      - name: Generate third-party licenses
+        run: |
+          ./script/install_cargo_release_deps --no-build-deps
+          python3 script/macos/warp_wisp_licenses.py "$FEATURES" > "$RUNNER_TEMP/warp-wisp-licenses.txt"
+          grep -Fq "https://github.com/$GITHUB_REPOSITORY/tree/$BUILD_SHA" "$RUNNER_TEMP/warp-wisp-licenses.txt"
+          git diff --exit-code -- Cargo.lock
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.RESOURCES_ARTIFACT }}
+          path: |
+            ${{ runner.temp }}/settings_schema.json
+            ${{ runner.temp }}/warp-wisp-licenses.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  build:
+    # A rerun switches pools if GitHub cannot allocate the preferred architecture.
+    runs-on: ${{ inputs.intel_runner != (github.run_attempt > 1) && 'macos-26-intel' || 'macos-26' }}
+    timeout-minutes: 180
+    env:
+      CARGO_PROFILE_RELEASE_WISP_DEBUG: 0
+      # Keep host proc-macro dylibs loadable on macOS. The bundler strips the app before signing.
+      CARGO_PROFILE_RELEASE_WISP_STRIP: none
+      ARTIFACT: WarpWisp-${{ inputs.release && 'release' || 'preflight' }}-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      version: ${{ steps.stage.outputs.version }}
+      artifact: ${{ env.ARTIFACT }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the build commit
+        env:
+          IS_RELEASE: ${{ inputs.release }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          if [[ "$IS_RELEASE" == true && -n "$(git tag --points-at HEAD --list 'v[0-9][0-9].*')" ]]; then
+            echo "::error::This commit already has a WarpWisp release tag."
+            exit 1
+          fi
+
+      - uses: ./.github/actions/warp-wisp-rust
+        with:
+          target: aarch64-apple-darwin
+
+      - name: Install create-dmg 1.3.0
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --connect-timeout 15 --max-time 120 \
+            https://github.com/create-dmg/create-dmg/archive/refs/tags/v1.3.0.tar.gz -o create-dmg.tar.gz
+          echo "c50d2bc97c3d6292642bac55f530d247eaf4bf65ee605f26b4caf339383e381c  create-dmg.tar.gz" | shasum -a 256 -c -
+          tar -xzf create-dmg.tar.gz
+          echo "$RUNNER_TEMP/create-dmg-1.3.0" >> "$GITHUB_PATH"
+
+      - name: Install Cargo packaging tools
+        run: |
+          ./script/install_cargo_bundle
+          ./script/install_cargo_release_deps --no-build-deps
+
+      - name: Compile Apple Silicon application
+        run: |
+          cargo build --locked --timings --profile release-wisp --target aarch64-apple-darwin \
+            -p warp-wisp --bin warp-wisp --no-default-features --features "$FEATURES"
+
+      - name: Export settings from the arm64 application
+        if: runner.arch == 'ARM64'
+        run: |
+          target/aarch64-apple-darwin/release-wisp/warp-wisp dump-settings-schema "$RUNNER_TEMP/settings_schema.json"
+
+      - name: Wait for this run's Intel resources
+        id: resources
+        if: runner.arch == 'X64'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..30}; do
+            if state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest" \
+                --jq '.jobs[] | select(.name | endswith("Intel resources")) | .conclusion // .status'); then
+              case "$state" in
+                success) echo "ready=true" >> "$GITHUB_OUTPUT"; break ;;
+                queued|waiting|pending|in_progress|requested) ;;
+                *) break ;;
+              esac
+            elif (( attempt >= 3 )); then
+              break
+            fi
+            sleep 20
+          done
+      - name: Download settings and licenses from this run
+        id: download
+        if: steps.resources.outputs.ready == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.RESOURCES_ARTIFACT }}
+          path: ${{ runner.temp }}/intel-resources
+          digest-mismatch: error
+      - name: Prepare verified resources on Intel
+        if: runner.arch == 'X64'
+        env:
+          DOWNLOADED: ${{ steps.download.outcome }}
+        run: |
+          if [[ "$DOWNLOADED" == success ]]; then
+            resources="$RUNNER_TEMP/intel-resources"
+            grep -Fq "https://github.com/$GITHUB_REPOSITORY/tree/$BUILD_SHA" "$resources/warp-wisp-licenses.txt"
+            # The offline notice check still needs the sources normally fetched by the generator.
+            cargo metadata --locked --format-version 1 --manifest-path app/Cargo.toml \
+              --no-default-features --features "$FEATURES" --filter-platform aarch64-apple-darwin > /dev/null
+            cp "$resources/settings_schema.json" "$RUNNER_TEMP/settings_schema.json"
+            echo "WARP_WISP_LICENSES_SOURCE=$resources/warp-wisp-licenses.txt" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Intel resources unavailable. Regenerating settings and licenses on the build Mac."
+            ./script/macos/build_warp_wisp_schema
+          fi
+
+      - name: Sign and package the compiled application
+        env:
+          SETTINGS_SCHEMA_SOURCE: ${{ runner.temp }}/settings_schema.json
+        run: |
+          test -s "$SETTINGS_SCHEMA_SOURCE"
+          ./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign --skip-build
+          git diff --exit-code -- Cargo.lock
+
+      - name: Verify application, installation and DMG
+        run: |
+          out=target/release-lto/bundle/osx
+          cmp "$RUNNER_TEMP/settings_schema.json" "$out/WarpWisp.app/Contents/Resources/settings_schema.json"
+          test "$(lipo -archs "$out/WarpWisp.app/Contents/MacOS/warp-wisp")" = arm64
+          ./script/macos/test_warp_wisp_bundle --verify-license-sources "$out/WarpWisp.app"
+          ./script/macos/test_warp_wisp_install "$out/WarpWisp.app"
+          ./script/macos/verify_warp_wisp_dmg "$out/WarpWisp.dmg" "$out/WarpWisp.app"
+
+      - name: Stage verified files and checksum
+        id: stage
+        env:
+          IS_RELEASE: ${{ inputs.release }}
+        run: |
+          out=target/release-lto/bundle/osx
+          resources="$out/WarpWisp.app/Contents/Resources"
+          grep -Fq "https://github.com/$GITHUB_REPOSITORY/tree/$BUILD_SHA" "$resources/THIRD_PARTY_LICENSES.txt"
+          version=$(plutil -extract CFBundleShortVersionString raw "$out/WarpWisp.app/Contents/Info.plist")
+          dmg="WarpWisp-$version-macos-arm64.dmg"
+          if [[ "$IS_RELEASE" != true ]]; then
+            dmg="WarpWisp-preflight-${BUILD_SHA:0:9}-macos-arm64.dmg"
+          fi
+          mkdir dist
+          cp "$resources/FORK_NOTICE.md" "$resources/THIRD_PARTY_LICENSES.txt" dist/
+          mv "$out/WarpWisp.dmg" "dist/$dmg"
+          (cd dist && shasum -a 256 "$dmg" > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the verified package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: Upload Cargo build timings
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: WarpWisp-timings-${{ github.run_id }}-${{ github.run_attempt }}
+          path: target/cargo-timings/cargo-timing.html
+          retention-days: 7

@@ -175,7 +175,7 @@ impl warpui::View for View {
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
-        let shortcuts = crate::warp_lite::is_active()
+        let shortcuts = crate::warp_wisp::is_active()
             && self.active_query_filter(app) == Some(QueryFilter::Actions);
 
         let body = if self.search_bar.as_ref(app).should_show_zero_state(app) {

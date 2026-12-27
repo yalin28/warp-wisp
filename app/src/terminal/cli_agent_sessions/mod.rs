@@ -376,7 +376,7 @@ impl CLIAgentSessionsModel {
     }
 
     pub(crate) fn for_terminal(id: EntityId, ctx: &AppContext) -> Option<&CLIAgentSession> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return None;
         }
         Self::as_ref(ctx).session(id)

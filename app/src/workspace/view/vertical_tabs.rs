@@ -49,6 +49,9 @@ use crate::context_chips::github_pr_display_text_from_url;
 use crate::drive::DriveObjectType;
 use crate::drive::cloud_object_styling::warp_drive_icon_color;
 use crate::editor::EditorView;
+use crate::menu::{
+    INSET_MENU_PADDING, INSET_MENU_ROW_RADIUS, INSET_MENU_WIDTH, inset_menu_container,
+};
 use crate::pane_group::pane::IPaneType;
 use crate::pane_group::{PaneGroup, PaneId, TabBarHoverIndex, TerminalPane, WorkflowPane};
 use crate::safe_triangle::SafeTriangle;
@@ -1056,7 +1059,7 @@ fn summary_conversation_status_for_terminal(
     terminal_view: &TerminalView,
     app: &AppContext,
 ) -> Option<ConversationStatus> {
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return None;
     }
     let cli_agent_session = CLIAgentSessionsModel::for_terminal(terminal_view.id(), app);
@@ -1449,7 +1452,7 @@ fn render_detail_kind_badge_icon(
         TypedPane::Terminal(terminal_pane) => {
             let terminal_view = terminal_pane.terminal_view(app);
             let terminal_view = terminal_view.as_ref(app);
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 return WarpIcon::Terminal.to_warpui_icon(disabled_text).finish();
             }
             let cli_agent_session = CLIAgentSessionsModel::for_terminal(terminal_view.id(), app);
@@ -1467,8 +1470,7 @@ fn render_detail_kind_badge_icon(
                 .selected_conversation_display_title(app)
                 .is_some()
             {
-                // Local agent conversation: use the Warp agent logo glyph to
-                // match the icon-with-status rendering for the tab row.
+                // Match the icon-with-status rendering for the tab row.
                 WarpIcon::Agent
             } else {
                 WarpIcon::Terminal
@@ -1496,6 +1498,20 @@ fn render_detail_kind_badge_icon(
             typed.icon().to_warpui_icon(fill).finish()
         }
     }
+}
+
+fn control_bar_tooltip_position() -> OffsetPositioning {
+    let (parent, child) = if crate::warp_wisp::is_active() {
+        (ParentAnchor::BottomRight, ChildAnchor::TopRight)
+    } else {
+        (ParentAnchor::BottomMiddle, ChildAnchor::TopMiddle)
+    };
+    OffsetPositioning::offset_from_parent(
+        vec2f(0., 4.),
+        ParentOffsetBounds::WindowByPosition,
+        parent,
+        child,
+    )
 }
 
 fn render_settings_button(
@@ -1539,17 +1555,10 @@ fn render_settings_button(
                     .tool_tip(crate::localization::text_owned("View options"))
                     .build()
                     .finish();
-                let mut stack = Stack::new().with_child(button_container);
-                stack.add_positioned_overlay_child(
-                    tooltip,
-                    OffsetPositioning::offset_from_parent(
-                        vec2f(0., 4.),
-                        ParentOffsetBounds::WindowByPosition,
-                        ParentAnchor::BottomMiddle,
-                        ChildAnchor::TopMiddle,
-                    ),
-                );
-                stack.finish()
+                Stack::new()
+                    .with_child(button_container)
+                    .with_positioned_overlay_child(tooltip, control_bar_tooltip_position())
+                    .finish()
             } else {
                 button_container
             }
@@ -1625,17 +1634,10 @@ fn render_new_tab_button(
                     .build()
                     .finish()
             };
-            let mut stack = Stack::new().with_child(button);
-            stack.add_positioned_overlay_child(
-                tooltip,
-                OffsetPositioning::offset_from_parent(
-                    vec2f(0., 4.),
-                    ParentOffsetBounds::WindowByPosition,
-                    ParentAnchor::BottomMiddle,
-                    ChildAnchor::TopMiddle,
-                ),
-            );
-            stack.finish()
+            Stack::new()
+                .with_child(button)
+                .with_positioned_overlay_child(tooltip, control_bar_tooltip_position())
+                .finish()
         } else {
             button
         };
@@ -2633,8 +2635,8 @@ fn render_group_action_buttons(
     })
     .finish();
 
-    let close_button = if crate::warp_lite::uses_capsule_tab_bar() {
-        crate::tab::lite_tab_close_button(close_mouse_state, theme)
+    let close_button = if crate::warp_wisp::uses_capsule_tab_bar() {
+        crate::tab::wisp_tab_close_button(close_mouse_state, theme)
     } else {
         Hoverable::new(close_mouse_state, move |button_state| {
             let mut container = Container::new(
@@ -3324,7 +3326,7 @@ fn resolve_icon_with_status_variant(
             let terminal_view = terminal_view.as_ref(app);
             match terminal_view_agent_icon_variant(terminal_view, app) {
                 Some(variant) => variant,
-                None if crate::warp_lite::is_active() => IconWithStatusVariant::NeutralElement {
+                None if crate::warp_wisp::is_active() => IconWithStatusVariant::NeutralElement {
                     icon_element: crate::tab::terminal_badge(true),
                 },
                 None => {
@@ -4238,7 +4240,7 @@ fn preferred_agent_tab_titles(
 }
 
 fn terminal_agent_text(terminal_view: &TerminalView, app: &AppContext) -> TerminalAgentText {
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return TerminalAgentText::default();
     }
     let cli_agent_session = CLIAgentSessionsModel::for_terminal(terminal_view.id(), app);
@@ -4308,7 +4310,7 @@ impl PaneGroup {
             | IPaneType::EnvVarCollection
             | IPaneType::AIFact
             | IPaneType::AIDocument
-                if crate::warp_lite::is_active() =>
+                if crate::warp_wisp::is_active() =>
             {
                 TypedPane::Other
             }
@@ -4378,7 +4380,7 @@ fn cloud_agent_working_directory_and_env(
     working_directory: Option<&str>,
     app: &AppContext,
 ) -> Option<String> {
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return None;
     }
     if !terminal_view.is_ambient_agent_session(app) {
@@ -5455,7 +5457,7 @@ fn render_terminal_diff_stats_badge(
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
-    if crate::warp_lite::is_active() {
+    if crate::warp_wisp::is_active() {
         return render_badge_container(
             render_vtab_diff_stats_content(git_line_changes, appearance),
             internal_colors::fg_overlay_1(theme),
@@ -6112,23 +6114,48 @@ pub(super) fn render_settings_popup(
         appearance,
         theme,
     ));
+    let (popup, width) = if crate::warp_wisp::is_active() {
+        let popup = inset_menu_container(popup_col.finish(), appearance)
+            .with_uniform_padding(INSET_MENU_PADDING);
+        (popup, INSET_MENU_WIDTH)
+    } else {
+        let popup = Container::new(popup_col.finish())
+            .with_vertical_padding(8.)
+            .with_background(internal_colors::neutral_1(theme))
+            .with_border(Border::all(1.).with_border_fill(internal_colors::fg_overlay_1(theme)))
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
+                SETTINGS_POPUP_CORNER_RADIUS,
+            )))
+            .with_drop_shadow(DropShadow::default());
+        (popup, 200.)
+    };
     EventHandler::new(
-        ConstrainedBox::new(
-            Container::new(popup_col.finish())
-                .with_vertical_padding(8.)
-                .with_background(internal_colors::neutral_1(theme))
-                .with_border(Border::all(1.).with_border_fill(internal_colors::fg_overlay_1(theme)))
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
-                    SETTINGS_POPUP_CORNER_RADIUS,
-                )))
-                .with_drop_shadow(DropShadow::default())
-                .finish(),
-        )
-        .with_width(200.)
-        .finish(),
+        ConstrainedBox::new(popup.finish())
+            .with_width(width)
+            .finish(),
     )
     .on_left_mouse_down(|_, _, _| DispatchEventResult::StopPropagation)
     .finish()
+}
+
+fn render_settings_option_row(
+    row: Box<dyn Element>,
+    hovered: bool,
+    theme: &WarpTheme,
+) -> Box<dyn Element> {
+    let mut container = Container::new(row)
+        .with_horizontal_padding(16.)
+        .with_vertical_padding(2.);
+    if hovered {
+        container = if crate::warp_wisp::is_active() {
+            container
+                .with_corner_radius(CornerRadius::with_all(INSET_MENU_ROW_RADIUS))
+                .with_background(theme.foreground().with_opacity(7))
+        } else {
+            container.with_background(internal_colors::fg_overlay_1(theme))
+        };
+    }
+    container.finish()
 }
 
 fn render_compact_subtitle_option(
@@ -6169,13 +6196,7 @@ fn render_compact_subtitle_option(
             )
             .finish();
 
-        let mut container = Container::new(row)
-            .with_horizontal_padding(16.)
-            .with_vertical_padding(2.);
-        if hover_state.is_hovered() {
-            container = container.with_background(internal_colors::fg_overlay_1(theme));
-        }
-        container.finish()
+        render_settings_option_row(row, hover_state.is_hovered(), theme)
     })
     .on_click(move |ctx, _, _| {
         ctx.dispatch_typed_action(WorkspaceAction::SetVerticalTabsCompactSubtitle(value));
@@ -6222,13 +6243,7 @@ fn render_tab_item_mode_option(
             )
             .finish();
 
-        let mut container = Container::new(row)
-            .with_horizontal_padding(16.)
-            .with_vertical_padding(2.);
-        if hover_state.is_hovered() {
-            container = container.with_background(internal_colors::fg_overlay_1(theme));
-        }
-        container.finish()
+        render_settings_option_row(row, hover_state.is_hovered(), theme)
     })
     .on_click(move |ctx, _, _| {
         ctx.dispatch_typed_action(WorkspaceAction::SetVerticalTabsTabItemMode(value));
@@ -6275,13 +6290,7 @@ fn render_primary_info_option(
             )
             .finish();
 
-        let mut container = Container::new(row)
-            .with_horizontal_padding(16.)
-            .with_vertical_padding(2.);
-        if hover_state.is_hovered() {
-            container = container.with_background(internal_colors::fg_overlay_1(theme));
-        }
-        container.finish()
+        render_settings_option_row(row, hover_state.is_hovered(), theme)
     })
     .on_click(move |ctx, _, _| {
         ctx.dispatch_typed_action(WorkspaceAction::SetVerticalTabsPrimaryInfo(value));
@@ -6376,13 +6385,7 @@ fn render_show_toggle_option(
         }
         let row = row.finish();
 
-        let mut container = Container::new(row)
-            .with_horizontal_padding(16.)
-            .with_vertical_padding(2.);
-        if hover_state.is_hovered() {
-            container = container.with_background(internal_colors::fg_overlay_1(theme));
-        }
-        container.finish()
+        render_settings_option_row(row, hover_state.is_hovered(), theme)
     })
     .on_click(move |ctx, _, _| {
         ctx.dispatch_typed_action(action.clone());
@@ -6786,7 +6789,7 @@ fn render_terminal_detail_section(
     let text_colors = detail_sidecar_text_colors(theme);
     let working_directory = resolved_terminal_working_directory(terminal_view, app);
     let git_branch = terminal_view.current_git_branch(app);
-    let cli_agent_session = if crate::warp_lite::is_active() {
+    let cli_agent_session = if crate::warp_wisp::is_active() {
         None
     } else {
         CLIAgentSessionsModel::for_terminal(terminal_view.id(), app)

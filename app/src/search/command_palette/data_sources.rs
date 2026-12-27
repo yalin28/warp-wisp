@@ -46,7 +46,7 @@ impl DataSourceStore {
         let sessions_data_source =
             ctx.add_model(|_| navigation::DataSource::new(active_session_handle));
 
-        let warp_drive_data_source = (!crate::warp_lite::is_active())
+        let warp_drive_data_source = (!crate::warp_wisp::is_active())
             .then(|| ctx.add_model(|ctx| warp_drive::DataSource::new(window_id, ctx)));
 
         let launch_config_data_source = ctx.add_model(launch_config::DataSource::new);
@@ -208,7 +208,7 @@ impl DataSourceStore {
         summary: &ItemSummary,
         app: &AppContext,
     ) -> Option<QueryResult<CommandPaletteItemAction>> {
-        if crate::warp_lite::is_active()
+        if crate::warp_wisp::is_active()
             && matches!(
                 summary,
                 ItemSummary::CloudObject

@@ -64,7 +64,7 @@ impl GuiSlashCommandDataSource {
         is_cloud_mode_v2: bool,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             Self::subscribe_to_command_changes(&args, ctx);
         }
         let GuiDataSourceArgs {
@@ -169,7 +169,7 @@ impl GuiSlashCommandDataSource {
     }
 
     pub(crate) fn command_is_active(&self, command: &StaticCommand, ctx: &AppContext) -> bool {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return false;
         }
         let availability = self.availability(ctx);
@@ -185,7 +185,7 @@ impl GuiSlashCommandDataSource {
     }
 
     fn recompute_active_commands(&mut self, ctx: &mut ModelContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let availability = self.availability(ctx);

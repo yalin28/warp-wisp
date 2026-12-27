@@ -56,7 +56,7 @@ impl HeaderToolbarItemKind {
                     && *TabSettings::as_ref(app).use_vertical_tabs
             }
             Self::ToolsPanel => true,
-            Self::CodeReview => cfg!(feature = "local_fs") && !crate::warp_lite::is_active(),
+            Self::CodeReview => cfg!(feature = "local_fs") && !crate::warp_wisp::is_active(),
         }
     }
 

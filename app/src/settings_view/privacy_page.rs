@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -45,6 +44,7 @@ use crate::modal::{Modal, ModalEvent, ModalViewState};
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::TelemetryEvent;
 use crate::settings::{AISettings, CustomSecretRegex, PrivacySettings, RegexDisplayInfo};
+use crate::settings_view::controls::{self, SettingsSwitch as _, settings_dropdown};
 use crate::settings_view::privacy::AddRegexModalViewState;
 use crate::settings_view::render_body_item_label;
 use crate::settings_view::settings_page::CONTENT_FONT_SIZE;
@@ -179,7 +179,7 @@ impl PrivacyPageView {
         });
 
         let secret_display_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
             dropdown.set_menu_header_text_override(crate::localization::text_owned);
             dropdown.set_items(
                 SecretDisplayMode::all_modes()
@@ -232,12 +232,12 @@ impl PrivacyPageView {
                     ],
                 ),
             ],
-            None,
+            Some(PageTitle::new("About & privacy")),
         )
     }
 
     fn build_page() -> PageType<Self> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Self::local_page();
         }
         let mut widgets: Vec<Box<dyn SettingsWidget<View = Self>>> = vec![
@@ -822,9 +822,17 @@ impl SecretRedactionWidget {
 
     /// Renders a section title with consistent styling
     fn render_section_title(&self, title: String, appearance: &Appearance) -> Box<dyn Element> {
-        Text::new_inline(title, appearance.ui_font_family(), FONT_SIZE)
-            .with_color(appearance.theme().active_ui_text_color().into())
-            .finish()
+        Text::new_inline(
+            title,
+            appearance.ui_font_family(),
+            if crate::warp_wisp::is_active() {
+                controls::LABEL_SIZE
+            } else {
+                FONT_SIZE
+            },
+        )
+        .with_color(appearance.theme().active_ui_text_color().into())
+        .finish()
     }
 
     /// Renders a description paragraph with consistent styling
@@ -1034,23 +1042,17 @@ impl SecretRedactionWidget {
                         ))
                         .with_child(
                             Container::new(
-                                ui_builder
-                                    .button(
-                                        ButtonVariant::Secondary,
-                                        self.add_all_button_mouse_state.clone(),
-                                    )
-                                    .with_text_and_icon_label(Self::add_button(
-                                        crate::localization::text_owned("Add all"),
-                                        appearance,
-                                    ))
-                                    .with_style(Self::add_button_style())
-                                    .build()
-                                    .on_click(move |ctx, _, _| {
-                                        ctx.dispatch_typed_action(
-                                            PrivacyPageAction::AddAllRecommendedRegexes,
-                                        );
-                                    })
-                                    .finish(),
+                                Self::add_button(
+                                    "Add all",
+                                    self.add_all_button_mouse_state.clone(),
+                                    appearance,
+                                )
+                                .on_click(move |ctx, _, _| {
+                                    ctx.dispatch_typed_action(
+                                        PrivacyPageAction::AddAllRecommendedRegexes,
+                                    );
+                                })
+                                .finish(),
                             )
                             .with_margin_bottom(8.)
                             .finish(),
@@ -1136,8 +1138,12 @@ impl SecretRedactionWidget {
             .finish()
     }
 
-    fn add_button(text: impl Into<Cow<'static, str>>, appearance: &Appearance) -> TextAndIcon {
-        TextAndIcon::new(
+    fn add_button(text: &str, state: MouseStateHandle, appearance: &Appearance) -> Hoverable {
+        let text = crate::localization::text_owned(text);
+        if crate::warp_wisp::is_active() {
+            return controls::action_button(appearance, state, Icon::Plus, text);
+        }
+        let label = TextAndIcon::new(
             TextAndIconAlignment::IconFirst,
             text,
             Icon::Plus.to_warpui_icon(appearance.theme().active_ui_text_color()),
@@ -1145,7 +1151,13 @@ impl SecretRedactionWidget {
             MainAxisAlignment::SpaceBetween,
             vec2f(16., 16.),
         )
-        .with_inner_padding(3.)
+        .with_inner_padding(3.);
+        appearance
+            .ui_builder()
+            .button(ButtonVariant::Secondary, state)
+            .with_text_and_icon_label(label)
+            .with_style(Self::add_button_style())
+            .build()
     }
 
     fn add_button_style() -> UiComponentStyles {
@@ -1177,7 +1189,7 @@ impl SettingsWidget for VersionWidget {
     type View = PrivacyPageView;
 
     fn search_terms(&self) -> &str {
-        "general about warp lite version build 通用 关于 版本 构建"
+        "general about warp wisp version build fork license agpl 通用 关于 版本 构建 分支 许可"
     }
 
     fn render(&self, _: &Self::View, appearance: &Appearance, _: &AppContext) -> Box<dyn Element> {
@@ -1185,6 +1197,7 @@ impl SettingsWidget for VersionWidget {
         let label = appearance
             .ui_builder()
             .span(version.clone())
+            .with_style(UiComponentStyles::default().set_font_size(controls::DETAIL_SIZE))
             .build()
             .finish();
         let copy = appearance
@@ -1195,7 +1208,7 @@ impl SettingsWidget for VersionWidget {
                 ctx.dispatch_typed_action(WorkspaceAction::CopyVersion(version.clone()));
             });
         render_body_item::<PrivacyPageAction>(
-            "Warp Lite".into(),
+            "WarpWisp".into(),
             None,
             LocalOnlyIconState::Hidden,
             ToggleState::Enabled,
@@ -1206,7 +1219,7 @@ impl SettingsWidget for VersionWidget {
                 .with_child(label)
                 .with_child(copy.finish())
                 .finish(),
-            None,
+            Some("Independent fork of Warp · AGPL-3.0-only".into()),
         )
     }
 }
@@ -1238,7 +1251,7 @@ impl SettingsWidget for SettingsFileWidget {
                 appearance,
                 self.open.clone(),
             ))
-            .with_width(178.)
+            .with_width(controls::CONTROL_WIDTH)
             .finish(),
             None,
         )
@@ -1302,7 +1315,7 @@ impl SettingsWidget for SecretRedactionWidget {
             self.render_info("Enabled by your organization.".to_string(), appearance)
         } else {
             ui_builder
-                .switch(self.switch_state.clone())
+                .settings_switch(self.switch_state.clone())
                 .check(*safe_mode_settings.safe_mode_enabled.value())
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -1312,7 +1325,7 @@ impl SettingsWidget for SecretRedactionWidget {
         };
 
         let mut column = Flex::column();
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             column.add_child(render_body_item::<PrivacyPageAction>(
                 SAFE_MODE_TITLE.into(),
                 None,
@@ -1404,28 +1417,45 @@ impl SettingsWidget for SecretRedactionWidget {
                 )
                 .finish();
 
-            // Create the horizontal row with left content and dropdown
-            let dropdown_row = Flex::row()
-                .with_cross_axis_alignment(CrossAxisAlignment::Start)
-                .with_child(
-                    Shrinkable::new(
-                        1.0,
-                        Container::new(left_content)
-                            .with_padding_right(16.) // Space between left content and dropdown
-                            .finish(),
+            let mode = ChildView::new(&view.secret_redaction_display_dropdown).finish();
+            let dropdown_row = if crate::warp_wisp::is_active() {
+                super::settings_page::settings_row(left_content, mode)
+            } else {
+                Flex::row()
+                    .with_cross_axis_alignment(CrossAxisAlignment::Start)
+                    .with_child(
+                        Shrinkable::new(
+                            1.0,
+                            Container::new(left_content)
+                                .with_padding_right(16.)
+                                .finish(),
+                        )
+                        .finish(),
                     )
-                    .finish(),
-                )
-                .with_child(ChildView::new(&view.secret_redaction_display_dropdown).finish())
-                .finish();
+                    .with_child(mode)
+                    .finish()
+            };
 
             column.add_child(
                 Container::new(dropdown_row)
-                    .with_margin_top(8.)
+                    .with_margin_top(if crate::warp_wisp::is_active() {
+                        16.
+                    } else {
+                        8.
+                    })
                     .with_margin_bottom(styles::DESCRIPTION_MARGIN_BOTTOM)
                     .finish(),
             );
 
+            let add_button = Self::add_button(
+                "Add regex",
+                self.add_regex_button_mouse_state.clone(),
+                appearance,
+            )
+            .on_click(move |ctx, _, _| {
+                ctx.dispatch_typed_action(PrivacyPageAction::ShowAddRegexModal);
+            })
+            .finish();
             // User regexes section
             column.add_child(
                 Flex::row()
@@ -1451,23 +1481,7 @@ impl SettingsWidget for SecretRedactionWidget {
                         )
                         .finish(),
                     )
-                    .with_child(
-                        ui_builder
-                            .button(
-                                ButtonVariant::Secondary,
-                                self.add_regex_button_mouse_state.clone(),
-                            )
-                            .with_text_and_icon_label(Self::add_button(
-                                crate::localization::text_owned("Add regex"),
-                                appearance,
-                            ))
-                            .with_style(Self::add_button_style())
-                            .build()
-                            .on_click(move |ctx, _, _| {
-                                ctx.dispatch_typed_action(PrivacyPageAction::ShowAddRegexModal);
-                            })
-                            .finish(),
-                    )
+                    .with_child(add_button)
                     .finish(),
             );
 
@@ -1635,7 +1649,7 @@ impl SettingsWidget for AppAnalyticsWidget {
         };
 
         let switch = ui_builder
-            .switch(self.switch_state.clone())
+            .settings_switch(self.switch_state.clone())
             .check(is_checked);
         let switch = if is_toggleable {
             switch
@@ -1739,7 +1753,7 @@ impl SettingsWidget for CrashReportsWidget {
                 ToggleState::Enabled,
                 appearance,
                 ui_builder
-                    .switch(self.switch_state.clone())
+                    .settings_switch(self.switch_state.clone())
                     .check(privacy_settings.is_crash_reporting_enabled)
                     .build()
                     .on_click(move |ctx, _, _| {
@@ -1824,7 +1838,7 @@ impl SettingsWidget for CloudConversationStorageWidget {
         };
 
         let switch = ui_builder
-            .switch(self.switch_state.clone())
+            .settings_switch(self.switch_state.clone())
             .check(is_checked);
         let switch = if matches!(toggle_state, ToggleState::Enabled) {
             switch
@@ -2109,7 +2123,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         flags::SAFE_MODE_FLAG,
     ));
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         toggle_binding_pairs.extend([
             ToggleSettingActionPair::new(
                 "app analytics",

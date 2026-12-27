@@ -310,7 +310,7 @@ impl InlineModelSelectorView {
             },
         );
         #[cfg(any(feature = "ai_providers", test))]
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(&ApiKeyManager::handle(ctx), |me, _, event, ctx| {
                 if !matches!(event, ApiKeyManagerEvent::KeysUpdated) {
                     return;
@@ -341,7 +341,7 @@ impl InlineModelSelectorView {
             | CLISubagentEvent::ControlHandedBackAfterTransfer => {}
         });
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &BlocklistAIHistoryModel::handle(ctx),
                 move |me, _, event, ctx| {

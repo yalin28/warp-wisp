@@ -8,11 +8,11 @@ fn test_data_dir_path() {
     // ChannelState, by default, is configured for Channel::Oss.
     cfg_if::cfg_if! {
         if #[cfg(target_os = "macos")] {
-            assert_eq!(data_dir(), home_dir.join(".warp-lite"));
+            assert_eq!(data_dir(), home_dir.join(".warp-wisp"));
         } else if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
-            assert_eq!(data_dir(), home_dir.join(".local/share/warp-lite"));
+            assert_eq!(data_dir(), home_dir.join(".local/share/warp-wisp"));
         } else if #[cfg(windows)] {
-            assert_eq!(data_dir(), home_dir.join("AppData\\Roaming\\warp\\WarpLite\\data"));
+            assert_eq!(data_dir(), home_dir.join("AppData\\Roaming\\yalin28\\WarpWisp\\data"));
         } else {
             unimplemented!("Need to update tests for current platform!");
         }
@@ -25,11 +25,11 @@ fn test_config_local_dir_path() {
     // ChannelState, by default, is configured for Channel::Oss.
     cfg_if::cfg_if! {
         if #[cfg(target_os = "macos")] {
-            assert_eq!(config_local_dir(), home_dir.join(".warp-lite"));
+            assert_eq!(config_local_dir(), home_dir.join(".warp-wisp"));
         } else if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
-            assert_eq!(config_local_dir(), home_dir.join(".config/warp-lite"));
+            assert_eq!(config_local_dir(), home_dir.join(".config/warp-wisp"));
         } else if #[cfg(windows)] {
-            assert_eq!(config_local_dir(), home_dir.join("AppData\\Local\\warp\\WarpLite\\config"));
+            assert_eq!(config_local_dir(), home_dir.join("AppData\\Local\\yalin28\\WarpWisp\\config"));
         } else {
             unimplemented!("Need to update tests for current platform!");
         }
@@ -82,7 +82,7 @@ fn test_macos_tui_config_dir_name_keeps_established_names() {
 fn test_gui_app_id_maps_oss_tui_to_oss_gui() {
     let gui_app_id = gui_app_id_for_channel(Channel::Oss, AppId::new("dev", "warp", "WarpTui"));
 
-    assert_eq!(gui_app_id.to_string(), "dev.warp.WarpLite");
+    assert_eq!(gui_app_id.to_string(), "io.github.yalin28.WarpWisp");
 }
 
 #[test]
@@ -92,13 +92,13 @@ fn test_gui_config_and_mcp_paths_resolve_explicit_sources() {
 
     cfg_if::cfg_if! {
         if #[cfg(target_os = "macos")] {
-            assert_eq!(gui_config_dir, home_dir.join(".warp-lite"));
+            assert_eq!(gui_config_dir, home_dir.join(".warp-wisp"));
         } else if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
-            assert_eq!(gui_config_dir, home_dir.join(".config/warp-lite"));
+            assert_eq!(gui_config_dir, home_dir.join(".config/warp-wisp"));
         } else if #[cfg(windows)] {
             assert_eq!(
                 gui_config_dir,
-                home_dir.join("AppData\\Local\\warp\\WarpLite\\config")
+                home_dir.join("AppData\\Local\\yalin28\\WarpWisp\\config")
             );
         } else {
             unimplemented!("Need to update tests for current platform!");
@@ -111,8 +111,8 @@ fn test_gui_config_and_mcp_paths_resolve_explicit_sources() {
 fn test_warp_home_config_dir_path() {
     let home_dir = home_dir().expect("Should be able to compute home directory");
     let expected_dir_name = match ChannelState::data_profile() {
-        Some(data_profile) => format!(".warp-lite-{data_profile}"),
-        None => ".warp-lite".to_string(),
+        Some(data_profile) => format!(".warp-wisp-{data_profile}"),
+        None => ".warp-wisp".to_string(),
     };
 
     assert_eq!(
@@ -151,11 +151,11 @@ fn test_cache_dir_path() {
     // ChannelState, by default, is configured for Channel::Oss.
     cfg_if::cfg_if! {
         if #[cfg(target_os = "macos")] {
-            assert_eq!(cache_dir(), home_dir.join("Library/Application Support/dev.warp.WarpLite"));
+            assert_eq!(cache_dir(), home_dir.join("Library/Application Support/io.github.yalin28.WarpWisp"));
         } else if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
-            assert_eq!(cache_dir(), home_dir.join(".cache/warp-lite"));
+            assert_eq!(cache_dir(), home_dir.join(".cache/warp-wisp"));
         } else if #[cfg(windows)] {
-            assert_eq!(cache_dir(), home_dir.join("AppData\\Local\\warp\\WarpLite\\cache"));
+            assert_eq!(cache_dir(), home_dir.join("AppData\\Local\\yalin28\\WarpWisp\\cache"));
         } else {
             unimplemented!("Need to update tests for current platform!");
         }
@@ -168,11 +168,11 @@ fn test_state_dir_path() {
     cfg_if::cfg_if! {
         // ChannelState, by default, is configured for Channel::Oss.
         if #[cfg(target_os = "macos")] {
-            assert_eq!(state_dir(), home_dir.join("Library/Application Support/dev.warp.WarpLite"));
+            assert_eq!(state_dir(), home_dir.join("Library/Application Support/io.github.yalin28.WarpWisp"));
         } else if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
-            assert_eq!(state_dir(), home_dir.join(".local/state/warp-lite"));
+            assert_eq!(state_dir(), home_dir.join(".local/state/warp-wisp"));
         } else if #[cfg(windows)] {
-            assert_eq!(state_dir(), home_dir.join("AppData\\Local\\warp\\WarpLite\\data"));
+            assert_eq!(state_dir(), home_dir.join("AppData\\Local\\yalin28\\WarpWisp\\data"));
         } else {
             unimplemented!("Need to update tests for current platform!");
         }
@@ -228,15 +228,16 @@ fn test_project_path_for_warp_dev_app_id() {
 
 #[test]
 fn test_project_path_for_oss_app_id() {
-    let project_dirs = project_dirs_for_app_id(AppId::new("dev", "warp", "WarpLite"), None)
-        .expect("should be able to compute project dirs");
+    let project_dirs =
+        project_dirs_for_app_id(AppId::new("io.github", "yalin28", "WarpWisp"), None)
+            .expect("should be able to compute project dirs");
     cfg_if::cfg_if! {
         if #[cfg(target_os = "macos")] {
-            assert_eq!(project_dirs.project_path(), "dev.warp.WarpLite");
+            assert_eq!(project_dirs.project_path(), "io.github.yalin28.WarpWisp");
         } else if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
-            assert_eq!(project_dirs.project_path(), "warp-lite");
+            assert_eq!(project_dirs.project_path(), "warp-wisp");
         } else if #[cfg(windows)] {
-            assert_eq!(project_dirs.project_path(), "warp\\WarpLite");
+            assert_eq!(project_dirs.project_path(), "yalin28\\WarpWisp");
         } else {
             unimplemented!("Need to update tests for current platform!");
         }

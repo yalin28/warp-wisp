@@ -88,7 +88,7 @@ impl SkillProvider {
             | SkillProvider::Cursor
             | SkillProvider::Copilot
             | SkillProvider::Github
-            | SkillProvider::Kiro => Icon::WarpLogoLight,
+            | SkillProvider::Kiro => Icon::Terminal,
         }
     }
 

@@ -358,11 +358,11 @@ pub fn test_restore_snapshot_with_notebooks() -> Builder {
     )
 }
 
-pub fn test_lite_restore_mixed_notebook_window() -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+pub fn test_wisp_restore_mixed_notebook_window() -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     restore_snapshot_with_removed_panes(
         "restored_notebooks.sqlite",
-        "test_lite_restore_mixed_notebook_window",
+        "test_wisp_restore_mixed_notebook_window",
     )
     .with_step(
         TestStep::new("Keep the original terminal UUID").add_assertion(|app, window_id| {
@@ -378,11 +378,11 @@ pub fn test_lite_restore_mixed_notebook_window() -> Builder {
     )
 }
 
-pub fn test_lite_restore_workflow_only_window() -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+pub fn test_wisp_restore_workflow_only_window() -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     restore_snapshot_with_removed_panes(
         "restored_workflows.sqlite",
-        "test_lite_restore_workflow_only_window",
+        "test_wisp_restore_workflow_only_window",
     )
     .with_step(
         TestStep::new("Restore exactly one local tab").add_assertion(|app, window_id| {

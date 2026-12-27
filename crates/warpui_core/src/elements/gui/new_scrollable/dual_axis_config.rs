@@ -2,7 +2,7 @@ use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{Vector2F, vec2f};
 
 use super::util::{scroll_clipped_scrollable_handle_with_delta, scroll_delta_for_axis};
-use super::{NewScrollableElement, SingleAxisConfig};
+use super::{NewScrollableElement, ScrollInput, SingleAxisConfig};
 use crate::elements::new_scrollable::ScrollableAxis;
 use crate::elements::new_scrollable::util::child_constraint_for_axis;
 use crate::elements::{
@@ -68,6 +68,7 @@ impl AxisConfiguration {
         viewport_size: Vector2F,
         delta: Pixels,
         axis: Axis,
+        input: ScrollInput,
         ctx: &mut EventContext,
     ) {
         match self {
@@ -82,6 +83,7 @@ impl AxisConfiguration {
                         .into_pixels(),
                     viewport_size.along(axis).into_pixels(),
                     delta,
+                    input,
                     ctx,
                 );
             }
@@ -696,6 +698,7 @@ impl DualAxisConfig {
         viewport_size: Vector2F,
         delta: Pixels,
         axis: Axis,
+        input: ScrollInput,
         ctx: &mut EventContext,
     ) {
         // Early return if scroll delta is below sensitivity threshold.
@@ -710,10 +713,10 @@ impl DualAxisConfig {
                 child,
             } => match axis {
                 Axis::Horizontal => {
-                    horizontal.scroll_to(child.as_mut(), viewport_size, delta, axis, ctx)
+                    horizontal.scroll_to(child.as_mut(), viewport_size, delta, axis, input, ctx)
                 }
                 Axis::Vertical => {
-                    vertical.scroll_to(child.as_mut(), viewport_size, delta, axis, ctx)
+                    vertical.scroll_to(child.as_mut(), viewport_size, delta, axis, input, ctx)
                 }
             },
             Self::Clipped {
@@ -731,6 +734,7 @@ impl DualAxisConfig {
                     child_size.along(axis).into_pixels(),
                     viewport_size.along(axis).into_pixels(),
                     delta,
+                    input,
                     ctx,
                 )
             }
@@ -801,8 +805,8 @@ fn paint_clipped_internal(
     // If the child is clipped on an axis, the offset there is just the scroll_start
     // of the scroll handle.
     let offset = vec2f(
-        horizontal.scroll_start().as_f32(),
-        vertical.scroll_start().as_f32(),
+        horizontal.paint_scroll_start(ctx),
+        vertical.paint_scroll_start(ctx),
     );
     let child_origin = origin - offset;
 

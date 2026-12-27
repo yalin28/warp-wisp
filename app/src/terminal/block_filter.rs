@@ -24,6 +24,7 @@ use crate::editor::{
     SingleLineEditorOptions, TextOptions, ValidInputType,
 };
 use crate::localization::text_owned;
+use crate::menu::inset_menu_container;
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::TelemetryEvent;
 use crate::terminal::model::terminal_model::BlockIndex;
@@ -457,7 +458,7 @@ impl BlockFilterEditor {
                     tooltip,
                     OffsetPositioning::offset_from_parent(
                         vec2f(0., -5.),
-                        ParentOffsetBounds::Unbounded,
+                        ParentOffsetBounds::WindowByPosition,
                         ParentAnchor::TopMiddle,
                         ChildAnchor::BottomMiddle,
                     ),
@@ -672,22 +673,21 @@ impl View for BlockFilterEditor {
             + (2. * BLOCK_FILTER_BAR_PADDING)
             + if cfg!(windows) { 2. } else { 0. };
 
-        let block_filter_bar = Container::new(
-            ConstrainedBox::new(
-                Container::new(block_filter_row.finish())
-                    .with_background(appearance.theme().surface_2())
-                    .finish(),
-            )
+        let content = ConstrainedBox::new(block_filter_row.finish())
             .with_height(block_filter_bar_height)
             .with_width(BLOCK_FILTER_BAR_WIDTH)
-            .finish(),
-        )
+            .finish();
+        let block_filter_bar = if crate::warp_wisp::is_active() {
+            inset_menu_container(content, appearance)
+        } else {
+            Container::new(content)
+                .with_background(appearance.theme().surface_2())
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
+                    BLOCK_FILTER_EDITOR_BORDER_RADIUS,
+                )))
+                .with_drop_shadow(DropShadow::default())
+        }
         .with_uniform_padding(BLOCK_FILTER_BAR_PADDING)
-        .with_background(appearance.theme().surface_2())
-        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
-            BLOCK_FILTER_EDITOR_BORDER_RADIUS,
-        )))
-        .with_drop_shadow(DropShadow::default())
         .finish();
 
         Dismiss::new(block_filter_bar)

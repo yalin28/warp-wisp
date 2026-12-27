@@ -107,8 +107,8 @@ pub fn test_settings_file_hot_reload_applies_new_values() -> Builder {
         )
 }
 
-pub fn test_lite_saved_appearance() -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+pub fn test_wisp_saved_appearance() -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     FeatureFlag::SettingsFile.set_enabled(true);
     FeatureFlag::VerticalTabs.set_enabled(true);
 
@@ -132,7 +132,7 @@ enabled = true
         })
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
         .with_step(
-            TestStep::new("Load saved appearance in Lite").with_action(|app, _, _| {
+            TestStep::new("Load saved appearance in WarpWisp").with_action(|app, _, _| {
                 app.read(|ctx| {
                     let theme = ThemeSettings::as_ref(ctx);
                     assert_eq!(*theme.theme_kind.value(), ThemeKind::Dark);
@@ -144,7 +144,7 @@ enabled = true
                 });
             }),
         )
-        .with_step(execute_echo_str(0, "Warp Lite"))
+        .with_step(execute_echo_str(0, "WarpWisp"))
         .with_step(execute_echo_str(0, "Local session"))
         .with_step(
             TestStep::new("Restored tab orientation and dividers")

@@ -728,13 +728,13 @@ pub struct LLMPreferences {
 
 impl LLMPreferences {
     pub fn new(ctx: &mut ModelContext<Self>) -> Self {
-        let models_by_feature = if crate::warp_lite::is_active() {
+        let models_by_feature = if crate::warp_wisp::is_active() {
             Default::default()
         } else {
             get_cached_models(ctx).unwrap_or_default()
         };
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(&NetworkStatus::handle(ctx), |me, _, event, ctx| {
                 if let NetworkStatusEvent::NetworkStatusChanged {
                     new_status: NetworkStatusKind::Online,
@@ -778,7 +778,7 @@ impl LLMPreferences {
 
         let base_llm_for_terminal_view = HashMap::new();
         #[cfg(any(feature = "ai_providers", test))]
-        let custom_llms = if crate::warp_lite::is_active() {
+        let custom_llms = if crate::warp_wisp::is_active() {
             Vec::new()
         } else {
             build_custom_llm_infos(ApiKeyManager::as_ref(ctx).keys())
@@ -1424,7 +1424,7 @@ impl LLMPreferences {
                 .new_choices
                 .clone()
                 .into_iter()
-                .filter(|choice| !choice.display_name.starts_with("lite"))
+                .filter(|choice| !choice.display_name.starts_with("wisp"))
                 .collect();
 
             filter_choices

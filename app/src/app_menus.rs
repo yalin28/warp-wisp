@@ -79,13 +79,11 @@ pub fn menu_bar(ctx: &mut AppContext) -> MenuBar {
         make_new_tab_menu(ctx),
         make_new_blocks_menu(ctx),
     ];
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         menus.extend([make_new_ai_menu(ctx), make_new_drive_menu(ctx)]);
     }
     menus.push(make_new_window_menu());
-    if !crate::warp_lite::is_active() {
-        menus.push(make_new_help_menu());
-    }
+    menus.push(make_new_help_menu());
     MenuBar::new(menus)
 }
 
@@ -179,7 +177,7 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
         menu_items.push(MenuItem::Services);
     }
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         menu_items.push(MenuItem::Separator);
         menu_items.push(link_menu_item(
             "Privacy Policy...",
@@ -200,8 +198,8 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
     menu_items.push(MenuItem::Separator);
     menu_items.push(standard_menu_item(
         StandardAction::Hide,
-        if crate::warp_lite::is_active() {
-            "Hide Warp Lite"
+        if crate::warp_wisp::is_active() {
+            "Hide WarpWisp"
         } else {
             "Hide Warp"
         },
@@ -213,8 +211,8 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
     menu_items.push(standard_menu_item(StandardAction::ShowAllApps, "Show All"));
     menu_items.push(MenuItem::Separator);
     menu_items.push(MenuItem::Custom(CustomMenuItem::new(
-        &menu_text(if crate::warp_lite::is_active() {
-            "Set Warp Lite as Default Terminal"
+        &menu_text(if crate::warp_wisp::is_active() {
+            "Set WarpWisp as Default Terminal"
         } else {
             "Set Warp as Default Terminal"
         }),
@@ -238,15 +236,15 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
     menu_items.push(MenuItem::Separator);
     menu_items.push(standard_menu_item(
         StandardAction::Quit,
-        if crate::warp_lite::is_active() {
-            "Quit Warp Lite"
+        if crate::warp_wisp::is_active() {
+            "Quit WarpWisp"
         } else {
             "Quit Warp"
         },
     ));
     Menu::new(
-        menu_text(if crate::warp_lite::is_active() {
-            "Warp Lite"
+        menu_text(if crate::warp_wisp::is_active() {
+            "WarpWisp"
         } else {
             "Warp"
         }),
@@ -381,7 +379,7 @@ fn make_new_edit_menu(ctx: &AppContext) -> Menu {
 
 fn make_new_view_menu(ctx: &AppContext) -> Menu {
     let mut items = vec![];
-    if !FeatureFlag::WarpLite.is_enabled() {
+    if !FeatureFlag::WarpWisp.is_enabled() {
         items.extend([
             updateable_custom_item_without_checkmark(CustomAction::ToggleLeftPanel, ctx),
             MenuItem::Separator,
@@ -394,7 +392,7 @@ fn make_new_view_menu(ctx: &AppContext) -> Menu {
         updateable_custom_item_without_checkmark(CustomAction::FilesPalette, ctx),
         updateable_custom_item_without_checkmark(CustomAction::ToggleProjectExplorer, ctx),
     ]);
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         items.push(updateable_custom_item_without_checkmark(
             CustomAction::ToggleConversationListView,
             ctx,
@@ -914,13 +912,17 @@ fn link_menu_item(title: &'static str, link: Cow<'static, str>) -> MenuItem {
 }
 
 fn make_new_help_menu() -> Menu {
-    Menu::new(
-        menu_text("Help"),
-        vec![link_menu_item(
-            "GitHub Issues...",
-            links::GITHUB_ISSUES_URL.into(),
-        )],
-    )
+    let mut items = vec![link_menu_item(
+        "GitHub Issues...",
+        links::github_issues_url().into(),
+    )];
+    if crate::warp_wisp::is_active() {
+        items.push(link_menu_item(
+            "Licenses and Source...",
+            "https://github.com/yalin28/warp-wisp/blob/dev/FORK_NOTICE.md".into(),
+        ));
+    }
+    Menu::new(menu_text("Help"), items)
 }
 
 fn make_launch_config_menu_items(ctx: &mut AppContext) -> Vec<MenuItem> {

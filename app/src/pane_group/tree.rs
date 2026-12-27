@@ -26,7 +26,7 @@ pub(in crate::pane_group) const DEFAULT_FLEX_VALUE: f32 = 1.0;
 pub(in crate::pane_group) const DEFAULT_FLEX_SIZE: PaneFlex = PaneFlex(DEFAULT_FLEX_VALUE);
 
 pub fn get_divider_thickness() -> f32 {
-    if crate::warp_lite::uses_continuous_terminal_chrome() {
+    if crate::warp_wisp::uses_continuous_terminal_chrome() {
         1.0
     } else {
         2.0
@@ -552,7 +552,7 @@ impl PaneData {
             PaneNode::Leaf(pane) => pane.render(app),
             PaneNode::Branch(node) => {
                 let panes = node.render(theme, &self.hidden_panes, app);
-                if crate::warp_lite::is_active() && self.visible_pane_count() > 1 {
+                if crate::warp_wisp::is_active() && self.visible_pane_count() > 1 {
                     Container::new(panes)
                         .with_background(theme.surface_1())
                         .with_horizontal_padding(3.)
@@ -1162,7 +1162,7 @@ impl PaneBranch {
         // Add actual dividers as positioned children anchored to their placeholders
         // (the reason we have to do it this way is explained in the large comment above)
         for (divider, position_id) in divider_positions {
-            let divider_element = if crate::warp_lite::uses_continuous_terminal_chrome() {
+            let divider_element = if crate::warp_wisp::uses_continuous_terminal_chrome() {
                 create_minimalist_divider(self.axis, divider, theme)
             } else {
                 create_divider(self.axis, divider, theme)
@@ -1500,7 +1500,7 @@ fn create_minimalist_divider(
     let border_id = item.id;
     let mouse_state = item.mouse_state.clone();
     let hoverable = Hoverable::new(item.mouse_state.clone(), |state| {
-        let color = if crate::warp_lite::is_active() {
+        let color = if crate::warp_wisp::is_active() {
             if state.is_hovered() {
                 theme.foreground().with_opacity(24)
             } else {

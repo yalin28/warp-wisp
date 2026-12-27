@@ -35,7 +35,7 @@ impl SyncDataSource for PlanMenuDataSource {
         query: &Query,
         app: &AppContext,
     ) -> Result<Vec<QueryResult<Self::Action>>, DataSourceRunErrorWrapper> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Ok(vec![]);
         }
         let doc_model = AIDocumentModel::as_ref(app);

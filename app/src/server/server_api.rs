@@ -408,7 +408,7 @@ pub struct ServerApi {
 impl ServerApi {
     fn base_client(&self) -> &Arc<BaseClient> {
         self.base_client.get_or_init(|| {
-            // Shared GUI models retain a ServerApi handle. Lite has no account or auth event loop.
+            // Shared GUI models retain a ServerApi handle. WarpWisp has no account or auth event loop.
             let (sender, _) = async_channel::bounded(1);
             Arc::new(BaseClient::new(
                 Arc::new(http_client::Client::offline()),
@@ -438,7 +438,7 @@ impl ServerApi {
         if let Some(provider) = &iap_token_provider {
             client.set_iap_token_provider(provider.clone());
         }
-        let mut telemetry_api = (!crate::warp_lite::is_active()).then(TelemetryApi::new);
+        let mut telemetry_api = (!crate::warp_wisp::is_active()).then(TelemetryApi::new);
         if ContextFlag::NetworkLogConsole.is_enabled() {
             NetworkLogModel::handle(ctx).update(ctx, |model, model_ctx| {
                 model.install_on_clients(
@@ -502,7 +502,7 @@ impl ServerApi {
             tx,
             None,
             None,
-            (!crate::warp_lite::is_active()).then(TelemetryApi::new),
+            (!crate::warp_wisp::is_active()).then(TelemetryApi::new),
         )
     }
 
@@ -521,7 +521,7 @@ impl ServerApi {
             event_sender,
             None,
             None,
-            (!crate::warp_lite::is_active()).then(TelemetryApi::new),
+            (!crate::warp_wisp::is_active()).then(TelemetryApi::new),
         )
     }
 
@@ -1023,7 +1023,7 @@ impl ServerApiProvider {
         iap_token_provider: Option<Arc<dyn http_client::iap::IapTokenProvider>>,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Self {
                 server_api: Arc::new(ServerApi {
                     base_client: Default::default(),
@@ -1079,7 +1079,7 @@ impl ServerApiProvider {
         experiments: Vec<ServerExperiment>,
         ctx: &mut ModelContext<Self>,
     ) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         ServerExperiments::handle(ctx).update(ctx, |state, ctx| {
@@ -1121,7 +1121,7 @@ impl ServerApiProvider {
 
     pub(crate) fn ai_client(&self) -> Option<Arc<dyn AIClient>> {
         #[cfg(any(test, feature = "server_transport"))]
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             return Some(self.get_ai_client());
         }
         None

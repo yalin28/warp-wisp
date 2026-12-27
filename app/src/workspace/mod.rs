@@ -93,7 +93,7 @@ pub fn init(app: &mut AppContext) {
     view::codex_modal::init(app);
     view::free_ai_removal_modal::init(app);
     view::global_search::view::GlobalSearchView::init(app);
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         header_toolbar_editor::init(app);
         app.register_editable_bindings([EditableBinding::new(
             TOGGLE_RIGHT_PANEL_BINDING_NAME,
@@ -134,7 +134,7 @@ pub fn init(app: &mut AppContext) {
         ),
     ]);
 
-    if !crate::warp_lite::is_active() && ChannelState::enable_debug_features() {
+    if !crate::warp_wisp::is_active() && ChannelState::enable_debug_features() {
         let crash_description = if cfg!(target_os = "macos") {
             "Crash the app (for testing sentry-cocoa)"
         } else {
@@ -646,7 +646,7 @@ pub fn init(app: &mut AppContext) {
         .with_enabled(|| ContextFlag::CreateNewSession.is_enabled()),
         EditableBinding::new(
             "workspace:toggle_left_panel",
-            BindingDescription::new(if crate::warp_lite::is_active() {
+            BindingDescription::new(if crate::warp_wisp::is_active() {
                 "Open directory"
             } else {
                 "Open Left Panel"
@@ -1026,7 +1026,7 @@ pub fn init(app: &mut AppContext) {
         .with_enabled(|| ContextFlag::LaunchConfigurations.is_enabled()),
     ]);
 
-    if cfg!(not(target_family = "wasm")) && !crate::warp_lite::is_active() {
+    if cfg!(not(target_family = "wasm")) && !crate::warp_wisp::is_active() {
         app.register_editable_bindings([EditableBinding::new(
             "workspace:export_all_warp_drive_objects",
             "Export all Warp Drive objects",
@@ -1039,7 +1039,7 @@ pub fn init(app: &mut AppContext) {
     // Oz and Warp Control CLI install/uninstall actions (macOS only)
     #[cfg(target_os = "macos")]
     {
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             app.register_editable_bindings([
                 EditableBinding::new(
                     "workspace:install_cli",
@@ -1095,7 +1095,7 @@ pub fn init(app: &mut AppContext) {
     ]);
 
     #[cfg(any(test, feature = "cloud_sync"))]
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         app.register_editable_bindings([
             EditableBinding::new(
                 "workspace:import_to_personal_drive",
@@ -1115,7 +1115,7 @@ pub fn init(app: &mut AppContext) {
     // Register a debug-only action for writing the user's access token to the system clipboard
     // to aid debugging and development.
     #[cfg(not(feature = "skip_login"))]
-    if !crate::warp_lite::is_active() && ChannelState::enable_debug_features() {
+    if !crate::warp_wisp::is_active() && ChannelState::enable_debug_features() {
         app.register_editable_bindings([EditableBinding::new(
             "workspace:copy_access_token_to_clipboard",
             "Copy access token to clipboard",
@@ -1143,7 +1143,7 @@ pub fn init(app: &mut AppContext) {
         .with_group(bindings::BindingGroup::Folders.as_str()),
     ]);
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         app.register_editable_bindings([EditableBinding::new(
             JUMP_TO_LATEST_TOAST_BINDING_NAME,
             "Jump to latest agent task",
@@ -1372,8 +1372,8 @@ fn add_open_setting_pages_as_editable_binding(app: &mut AppContext) {
             "workspace:show_settings_about_page",
             BindingDescription::new("Open Settings: About").with_custom_description(
                 bindings::MAC_MENUS_CONTEXT,
-                if crate::warp_lite::is_active() {
-                    "About Warp Lite"
+                if crate::warp_wisp::is_active() {
+                    "About WarpWisp"
                 } else {
                     "About Warp"
                 },

@@ -500,7 +500,7 @@ impl SingletonEntity for WarpifySettings {}
 /// logic.
 impl WarpifySettings {
     pub fn ssh_wrapper_enabled(&self) -> bool {
-        !crate::warp_lite::is_active() && *self.enable_ssh_warpification.value()
+        !crate::warp_wisp::is_active() && *self.enable_ssh_warpification.value()
     }
 
     fn is_built_in_subshell_match(command: &str) -> bool {
@@ -528,7 +528,7 @@ impl WarpifySettings {
         }
 
         if let Some(ssh) = SshWarpifyCommand::matches(command) {
-            if crate::warp_lite::is_active() {
+            if crate::warp_wisp::is_active() {
                 return false;
             }
             if ssh.is_ssh_like_command() {
@@ -564,7 +564,7 @@ impl WarpifySettings {
 
     /// Returns whether the one-time tmux SSH deprecation notice should be shown to the user.
     pub fn should_show_tmux_deprecation_notice(&self) -> bool {
-        !crate::warp_lite::is_active() && *self.ssh_tmux_deprecation_notice_pending.value()
+        !crate::warp_wisp::is_active() && *self.ssh_tmux_deprecation_notice_pending.value()
     }
 
     /// Marks the one-time tmux SSH deprecation notice as shown so it is not shown again.

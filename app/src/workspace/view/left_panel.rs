@@ -13,6 +13,7 @@ use warpui::elements::{
 };
 use warpui::fonts::Weight;
 use warpui::platform::Cursor;
+use warpui::ui_components::button::ButtonTooltipPosition;
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
@@ -306,7 +307,7 @@ impl LeftPanelView {
                 resizable_state_handle(600.0)
             }
         };
-        let conversation_list_view = (!crate::warp_lite::is_active()).then(|| {
+        let conversation_list_view = (!crate::warp_wisp::is_active()).then(|| {
             let conversation_list_view = ctx.add_typed_action_view(ConversationListView::new);
 
             ctx.subscribe_to_view(&conversation_list_view, |_me, _, event, ctx| match event {
@@ -937,6 +938,11 @@ impl LeftPanelView {
             icon_color,
         )
         .with_tooltip(move || tooltip)
+        .with_tooltip_position(if crate::warp_wisp::is_active() {
+            ButtonTooltipPosition::BelowRight
+        } else {
+            ButtonTooltipPosition::Below
+        })
         .build()
         .on_click(move |ctx, _, _| {
             ctx.dispatch_typed_action(WorkspaceAction::ToggleLeftPanel);
@@ -1007,6 +1013,11 @@ impl LeftPanelView {
             mouse_state.clone(),
         )
         .with_tooltip(move || tooltip)
+        .with_tooltip_position(if crate::warp_wisp::is_active() {
+            ButtonTooltipPosition::BelowLeft
+        } else {
+            ButtonTooltipPosition::Below
+        })
         .with_style(UiComponentStyles {
             font_color: Some(icon_color),
             height: Some(24.),
@@ -1077,7 +1088,7 @@ impl LeftPanelView {
                     send_telemetry_from_ctx!(TelemetryEvent::GlobalSearchOpened, ctx);
                 }
             }
-            LeftPanelAction::ConversationListView if crate::warp_lite::is_active() => (),
+            LeftPanelAction::ConversationListView if crate::warp_wisp::is_active() => (),
             LeftPanelAction::ConversationListView => {
                 active_view_state::set(self, ToolPanelView::ConversationListView, ctx);
                 if self.active_view_availability(ctx) == ToolPanelAvailability::Available {

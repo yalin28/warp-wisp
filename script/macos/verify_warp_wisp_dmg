@@ -1,0 +1,23 @@
+#!/bin/bash
+# Verify the exact application that a user will drag out of the disk image.
+set -euo pipefail
+
+dmg="${1:?Expected a DMG path}"
+app="${2:?Expected a verified WarpWisp.app path}"
+hdiutil verify "$dmg"
+mountpoint="$(mktemp -d)"
+mounted=false
+cleanup() {
+    if [[ "$mounted" == true ]]; then
+        hdiutil detach "$mountpoint"
+    fi
+    if [[ -d "$mountpoint" ]]; then
+        rmdir "$mountpoint"
+    fi
+}
+trap cleanup EXIT
+hdiutil attach -nobrowse -noautoopen -readonly -mountpoint "$mountpoint" "$dmg"
+mounted=true
+test "$(readlink "$mountpoint/Applications")" = /Applications
+codesign --verify --deep --strict "$mountpoint/WarpWisp.app"
+diff -qr "$app" "$mountpoint/WarpWisp.app"

@@ -14,9 +14,11 @@ use warpui::{
 };
 
 use crate::appearance::Appearance;
-use crate::editor::{self, EditorView, SingleLineEditorOptions, TextOptions};
-use crate::settings_view::features_page::render_group;
-use crate::settings_view::settings_page::{LocalOnlyIconState, ToggleState, render_body_item};
+use crate::editor::{self, EditorView, SingleLineEditorOptions};
+use crate::settings_view::controls::{self, SettingsSwitch as _};
+use crate::settings_view::settings_page::{
+    LocalOnlyIconState, ToggleState, render_body_item, render_group, value_row,
+};
 use crate::settings_view::settings_text_input;
 use crate::undo_close::UndoCloseSettings;
 use crate::undo_close::settings::UndoCloseEnabled;
@@ -44,7 +46,7 @@ impl UndoCloseView {
         let grace_period_editor = ctx.add_typed_action_view(|ctx| {
             EditorView::single_line(
                 SingleLineEditorOptions {
-                    text: TextOptions::ui_font_size(Appearance::as_ref(ctx)),
+                    text: controls::editor_text(Appearance::as_ref(ctx)),
                     ..Default::default()
                 },
                 ctx,
@@ -124,11 +126,17 @@ impl UndoCloseView {
 
         let editor_style = UiComponentStyles {
             border_color,
-            width: Some(40.),
+            width: Some(controls::control_width(40.)),
             padding: Some(Coords::uniform(5.)),
             background: Some(theme.surface_2().into()),
             ..Default::default()
         };
+        let input = settings_text_input(&self.grace_period_editor, appearance, editor_style, ctx)
+            .build()
+            .finish();
+        if crate::warp_wisp::is_active() {
+            return value_row("Grace period (seconds)", input, appearance);
+        }
         Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
@@ -145,12 +153,7 @@ impl UndoCloseView {
                 .with_padding_right(8.5)
                 .finish(),
             )
-            .with_child(
-                settings_text_input(&self.grace_period_editor, appearance, ctx)
-                    .with_style(editor_style)
-                    .build()
-                    .finish(),
-            )
+            .with_child(input)
             .finish()
     }
 }
@@ -185,7 +188,7 @@ impl View for UndoCloseView {
                 ToggleState::Enabled,
                 appearance,
                 ui_builder
-                    .switch(self.switch_state.clone())
+                    .settings_switch(self.switch_state.clone())
                     .check(enabled)
                     .build()
                     .on_click(move |ctx, _, _| {

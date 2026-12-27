@@ -1,0 +1,23 @@
+[Desktop Entry]
+# The version of the desktop entry spec this conforms to.
+Version=1.0
+
+Type=Application
+
+Name=WarpWisp
+GenericName=TerminalEmulator
+
+Exec=warp-wisp %U
+StartupWMClass=io.github.yalin28.WarpWisp
+
+Keywords=shell;prompt;command;commandline;cmd;
+
+Icon=io.github.yalin28.WarpWisp
+
+Categories=System;TerminalEmulator;
+
+# Don't run this application within a terminal.
+Terminal=false
+
+# Register ourselves as the handler for warpwisp:// URLs.
+MimeType=x-scheme-handler/warpwisp;

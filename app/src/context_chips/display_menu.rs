@@ -38,6 +38,7 @@ use crate::cloud_object::model::generic_string_model::StringModel;
 use crate::editor::{
     EditorOptions, EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, TextOptions,
 };
+use crate::menu::inset_menu_container;
 use crate::server::ids::{ClientId, HashableId, ServerId, SyncId};
 use crate::ui_components::icons::Icon;
 use crate::view_components::copyable_text_field::{
@@ -89,12 +90,12 @@ pub enum ChipMenuType {
 }
 
 impl ChipMenuType {
-    fn is_lite_picker(self) -> bool {
-        matches!(self, Self::Directories | Self::Branches) && crate::warp_lite::is_active()
+    fn is_wisp_picker(self) -> bool {
+        matches!(self, Self::Directories | Self::Branches) && crate::warp_wisp::is_active()
     }
 
     fn selection_colors(self, theme: &WarpTheme) -> (ColorU, Fill) {
-        if self.is_lite_picker() {
+        if self.is_wisp_picker() {
             let accent = theme.accent();
             return (theme.font_color(accent).into_solid(), accent);
         }
@@ -111,7 +112,7 @@ impl ChipMenuType {
     }
 
     fn style_row(self, row: Container, divider: Border) -> Container {
-        if self.is_lite_picker() {
+        if self.is_wisp_picker() {
             row.with_horizontal_margin(PICKER_INSET)
                 .with_horizontal_padding(LABEL_HORIZONTAL_PADDING - PICKER_INSET)
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
@@ -1362,8 +1363,8 @@ impl View for DisplayChipMenu {
         // Create vertical flex container for main content + search input + sticky fixed footer option
         let mut main_container = Flex::column();
 
-        let lite_picker = self.chip_menu_type.is_lite_picker();
-        let border_radius = Radius::Pixels(if lite_picker { 10. } else { 6. });
+        let wisp_picker = self.chip_menu_type.is_wisp_picker();
+        let border_radius = Radius::Pixels(6.);
 
         match self.chip_menu_type {
             ChipMenuType::Environments => {
@@ -1401,7 +1402,7 @@ impl View for DisplayChipMenu {
                         .finish();
 
                     let search = Container::new(search_input).with_vertical_padding(2.);
-                    let search = if lite_picker {
+                    let search = if wisp_picker {
                         search
                             .with_uniform_margin(PICKER_INSET)
                             .with_horizontal_padding(SEARCH_INPUT_HORIZONTAL_PADDING - PICKER_INSET)
@@ -1436,25 +1437,21 @@ impl View for DisplayChipMenu {
         }
 
         let menu_card = {
-            let menu_container = Container::new(main_container.finish())
-                .with_background(theme.surface_2())
-                .with_corner_radius(CornerRadius::with_all(border_radius));
-
-            let menu_container = match self.chip_menu_type {
-                ChipMenuType::Directories | ChipMenuType::Branches if lite_picker => menu_container
-                    .with_background(theme.background())
-                    .with_border(
-                        Border::all(1.).with_border_fill(internal_colors::fg_overlay_2(theme)),
-                    )
-                    .with_drop_shadow(DropShadow::default()),
-                ChipMenuType::Environments => menu_container
-                    .with_border(
-                        Border::all(1.)
-                            .with_border_fill(Fill::Solid(internal_colors::neutral_4(theme))),
-                    )
-                    .with_drop_shadow(Self::figma_menu_drop_shadow()),
-                ChipMenuType::Directories | ChipMenuType::Branches | ChipMenuType::CodeReview => {
-                    menu_container.with_drop_shadow(DropShadow::default())
+            let menu_container = if wisp_picker {
+                inset_menu_container(main_container.finish(), appearance)
+            } else {
+                let container = Container::new(main_container.finish())
+                    .with_background(theme.surface_2())
+                    .with_corner_radius(CornerRadius::with_all(border_radius));
+                if self.chip_menu_type == ChipMenuType::Environments {
+                    container
+                        .with_border(
+                            Border::all(1.)
+                                .with_border_fill(Fill::Solid(internal_colors::neutral_4(theme))),
+                        )
+                        .with_drop_shadow(Self::figma_menu_drop_shadow())
+                } else {
+                    container.with_drop_shadow(DropShadow::default())
                 }
             };
 

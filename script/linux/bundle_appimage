@@ -23,7 +23,9 @@ else
   CHANNEL_SUFFIX="${BINARY_NAME#warp}"
 fi
 PACKAGE_NAME="warp-terminal$CHANNEL_SUFFIX"
-
+if [[ "$RELEASE_CHANNEL" == oss && "$ARTIFACT" == app ]]; then
+  PACKAGE_NAME="$BINARY_NAME"
+fi
 
 # Adding NO_STRIP to stop linuxdeploy from attempting to strip symbols
 # from binaries built on a different arch than the current symbol.

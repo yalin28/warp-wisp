@@ -275,7 +275,7 @@ impl BlocklistAIActionModel {
         team_context_resolver: TeamContextResolver,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
-        let executor = (!crate::warp_lite::is_active()).then(|| {
+        let executor = (!crate::warp_wisp::is_active()).then(|| {
             let executor = ctx.add_model(|ctx| {
                 BlocklistAIActionExecutor::new(
                     terminal_model,

@@ -223,7 +223,7 @@ pub(crate) fn create_terminal_view_surface(
                 ctx,
             );
 
-            if !crate::warp_lite::is_active() {
+            if !crate::warp_wisp::is_active() {
                 terminal_manager.session_sharer = wire_up_terminal_view_session_sharing(
                     view,
                     current_prompt,
@@ -1375,6 +1375,7 @@ impl TerminalManager<TerminalView> {
                     terminal_view.update(ctx, |view, ctx| {
                         view.submit_text_to_cli_agent_pty(request.prompt.clone(), ctx);
                     });
+                    #[cfg(any(test, feature = "server_transport"))]
                     return;
                 }
 

@@ -444,6 +444,11 @@ pub enum FullscreenState {
 }
 
 pub trait Window: 'static + WindowContext + std::any::Any {
+    /// Coalesce interactive updates into the next display refresh.
+    fn request_animation_frame(&self) {
+        self.request_redraw();
+    }
+
     fn minimize(&self);
     fn toggle_maximized(&self);
     fn toggle_fullscreen(&self);

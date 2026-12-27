@@ -29,6 +29,7 @@ use crate::integration_testing::view_getters::{
 };
 use crate::settings::PrivacySettings;
 use crate::terminal::input::InputSuggestionsMode;
+use crate::terminal::model::blocks::BlockFilter;
 use crate::terminal::model::terminal_model::BlockIndex;
 use crate::terminal::shell::ShellType;
 
@@ -338,12 +339,12 @@ pub fn execute_command(
         let terminal_view = terminal_view(app, window_id, tab_idx, pane_idx);
         terminal_view.read(app, |view, _ctx| {
             let model = view.model.lock();
-            // After the last test step, there should always be a block here, but for
-            // some reason, it sometimes doesn't exist.
-            let last_block = model
-                .block_list()
-                .last_non_hidden_block()
-                .expect("Block should exist");
+            // A prompt callback can append background output after the command finishes.
+            let blocks = model.block_list();
+            let last_block = blocks
+                .last_matching_block_by_index(BlockFilter::commands())
+                .and_then(|index| blocks.block_at(index))
+                .expect("Command block should exist");
             match expected_exit_code {
                 ExpectedExitStatus::Success => {
                     if last_block.exit_code().value() != 0 {

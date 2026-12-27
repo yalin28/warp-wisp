@@ -65,35 +65,24 @@ pub fn render_git_diff_stats_content(
     icon_size: f32,
     font_family: FamilyId,
     font_size: f32,
+    color: ColorU,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
-    let theme = appearance.theme();
     let mut git_content = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
 
     // Determine if there are any changes
     let has_changes = line_changes.lines_added > 0 || line_changes.lines_removed > 0;
 
-    // Add icon based on whether there are changes
-    let icon_element = if has_changes {
-        // Use file icon when there are changes
-        Icon::File
-            .to_warpui_icon(Fill::Solid(internal_colors::neutral_6(theme)))
-            .finish()
-    } else {
-        // Use diff icon when there are no changes
-        Icon::Diff
-            .to_warpui_icon(Fill::Solid(internal_colors::neutral_6(theme)))
-            .finish()
-    };
+    let icon = if has_changes { Icon::File } else { Icon::Diff };
 
     git_content.add_child(
         Container::new(
-            ConstrainedBox::new(icon_element)
+            ConstrainedBox::new(icon.to_warpui_icon(Fill::Solid(color)).finish())
                 .with_height(icon_size)
                 .with_width(icon_size)
                 .finish(),
         )
-        .with_margin_right(4.)
+        .with_margin_right(spacing::UDI_CHIP_ICON_GAP)
         .finish(),
     );
 
@@ -106,7 +95,7 @@ pub fn render_git_diff_stats_content(
             font_family,
             font_size,
         )
-        .with_color(Fill::Solid(internal_colors::neutral_6(theme)).into())
+        .with_color(Fill::Solid(color).into())
         .with_line_height_ratio(appearance.line_height_ratio())
         .with_style(Properties::default().weight(Weight::Semibold))
         .finish(),
@@ -116,7 +105,7 @@ pub fn render_git_diff_stats_content(
     if has_changes {
         counts_row.add_child(
             Text::new_inline(" • ", font_family, font_size)
-                .with_color(Fill::Solid(internal_colors::neutral_6(theme)).into())
+                .with_color(Fill::Solid(color).into())
                 .with_line_height_ratio(appearance.line_height_ratio())
                 .with_style(Properties::default().weight(Weight::Semibold))
                 .finish(),
@@ -195,12 +184,14 @@ fn git_branch_status_count(
     font_size: f32,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
-    let mut content = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
-    add_git_branch_status_child(
-        &mut content,
-        git_branch_status_icon(icon, color, font_size - GIT_BRANCH_STATUS_STATUS_ICON_INSET),
-        GIT_BRANCH_STATUS_COUNT_GAP,
-    );
+    let mut content = Flex::row()
+        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+        .with_spacing(GIT_BRANCH_STATUS_COUNT_GAP);
+    content.add_child(git_branch_status_icon(
+        icon,
+        color,
+        font_size - GIT_BRANCH_STATUS_STATUS_ICON_INSET,
+    ));
     content.add_child(git_branch_status_text(
         count,
         color,
@@ -209,14 +200,6 @@ fn git_branch_status_count(
         appearance,
     ));
     content.finish()
-}
-
-fn add_git_branch_status_child(content: &mut Flex, child: Box<dyn Element>, margin_right: f32) {
-    content.add_child(
-        Container::new(child)
-            .with_margin_right(margin_right)
-            .finish(),
-    );
 }
 
 const PROMPT_CHIP_DISPLAY_ID: &str = "PromptChipDisplay";
@@ -231,7 +214,6 @@ const CHIP_MARGIN_RIGHT: f32 = 8.;
 const UDI_CHIP_MAX_NUM_CHARACTERS: usize = 40;
 
 const CHIP_CORNER_RADIUS: f32 = 4.0;
-const GIT_BRANCH_STATUS_MAIN_GAP: f32 = 4.0;
 const GIT_BRANCH_STATUS_COUNT_GAP: f32 = 2.0;
 /// Ahead/behind/rebased icons render slightly smaller than the branch icon so
 /// the counts read as secondary to the branch name.
@@ -1127,7 +1109,7 @@ impl DisplayChip {
         }
 
         // Cache the code review keybinding and subscribe to changes.
-        let code_review_keybinding = if crate::warp_lite::is_active() {
+        let code_review_keybinding = if crate::warp_wisp::is_active() {
             None
         } else {
             ctx.subscribe_to_model(
@@ -1353,6 +1335,16 @@ impl DisplayChip {
         row.finish()
     }
 
+    fn chip_color(&self, appearance: &Appearance, default: ColorU) -> ColorU {
+        if self.is_in_agent_view {
+            agent_view_chip_color(appearance)
+        } else if crate::warp_wisp::is_active() {
+            appearance.theme().active_ui_text_color().into_solid()
+        } else {
+            default
+        }
+    }
+
     fn git_branch_chip(
         &self,
         menu_open: bool,
@@ -1360,18 +1352,14 @@ impl DisplayChip {
         app: &AppContext,
     ) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
-        let font_color = if self.is_in_agent_view {
-            agent_view_chip_color(appearance)
-        } else {
-            appearance.theme().ansi_fg_green()
-        };
+        let font_color = self.chip_color(appearance, appearance.theme().ansi_fg_green());
 
         let is_interactive =
             !self.is_shared_session_viewer && !self.is_cli_agent_session_active(app);
         let is_in_agent_view = self.is_in_agent_view;
         let chip_text = self.text.clone();
         let hover = Hoverable::new(self.mouse_state.clone(), move |state| {
-            let hovered = state.is_hovered() && is_interactive;
+            let hovered = state.is_hovered() && is_interactive && !menu_open;
             let mut config =
                 UdiChipConfig::new_with_icon(Icon::GitBranch, font_color, chip_text.clone())
                     .with_hovered(hovered);
@@ -1381,7 +1369,7 @@ impl DisplayChip {
             let chip_element = render_udi_chip(config, appearance);
 
             let mut stack = Stack::new().with_child(chip_element);
-            if state.is_hovered() && is_interactive && !menu_open {
+            if hovered {
                 let tool_tip = appearance
                     .ui_builder()
                     .tool_tip(localization::text_owned("Change git branch"))
@@ -1428,11 +1416,7 @@ impl DisplayChip {
 
     fn github_pull_request_chip(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
-        let font_color = if self.is_in_agent_view {
-            agent_view_chip_color(appearance)
-        } else {
-            appearance.theme().ansi_fg_green()
-        };
+        let font_color = self.chip_color(appearance, appearance.theme().ansi_fg_green());
         let chip_text =
             github_pr_display_text_from_url(&self.text).unwrap_or_else(|| self.text.clone());
         let url = self.text.clone();
@@ -1480,12 +1464,8 @@ impl DisplayChip {
     ) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
-        // Same color as the plain git branch chip (see `git_branch_chip`).
-        let font_color = if self.is_in_agent_view {
-            agent_view_chip_color(appearance)
-        } else {
-            theme.ansi_fg_green()
-        };
+        let font_color = self.chip_color(appearance, theme.ansi_fg_green());
+        let is_wisp_terminal = crate::warp_wisp::is_active() && !self.is_in_agent_view;
         let font_family = if self.is_in_agent_view || !FeatureFlag::AgentView.is_enabled() {
             appearance.ui_font_family()
         } else {
@@ -1508,36 +1488,34 @@ impl DisplayChip {
                 .map(|status| status.branch.clone())
                 .unwrap_or_else(|| fallback_branch.clone());
 
-            let mut content = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
-            add_git_branch_status_child(
-                &mut content,
-                // Standard chips size their icon to the font size (see
-                // `render_udi_chip`), which keeps this chip the same height.
-                git_branch_status_icon(Icon::GitBranch, font_color, font_size),
-                GIT_BRANCH_STATUS_MAIN_GAP,
-            );
-            add_git_branch_status_child(
-                &mut content,
-                git_branch_status_text(branch, font_color, font_family, font_size, appearance),
-                GIT_BRANCH_STATUS_MAIN_GAP,
-            );
+            let mut content = Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(spacing::UDI_CHIP_ICON_GAP);
+            content.add_child(git_branch_status_icon(
+                Icon::GitBranch,
+                font_color,
+                font_size,
+            ));
+            content.add_child(git_branch_status_text(
+                branch,
+                font_color,
+                font_family,
+                font_size,
+                appearance,
+            ));
 
             if let Some(status) = tracking_status.as_ref() {
                 let show_rebased = status.is_rebased();
                 let ahead = status.ahead_display_count();
                 let behind = status.behind_display_count();
                 if show_rebased || ahead.is_some() || behind.is_some() {
-                    add_git_branch_status_child(
-                        &mut content,
-                        git_branch_status_text(
-                            "•".to_string(),
-                            font_color,
-                            font_family,
-                            font_size,
-                            appearance,
-                        ),
-                        GIT_BRANCH_STATUS_MAIN_GAP,
-                    );
+                    content.add_child(git_branch_status_text(
+                        "•".to_string(),
+                        font_color,
+                        font_family,
+                        font_size,
+                        appearance,
+                    ));
                 }
 
                 if show_rebased {
@@ -1548,18 +1526,14 @@ impl DisplayChip {
                     ));
                 } else {
                     if let Some(ahead) = ahead {
-                        add_git_branch_status_child(
-                            &mut content,
-                            git_branch_status_count(
-                                Icon::ArrowUp,
-                                ahead,
-                                font_color,
-                                font_family,
-                                font_size,
-                                appearance,
-                            ),
-                            GIT_BRANCH_STATUS_MAIN_GAP,
-                        );
+                        content.add_child(git_branch_status_count(
+                            Icon::ArrowUp,
+                            ahead,
+                            font_color,
+                            font_family,
+                            font_size,
+                            appearance,
+                        ));
                     }
                     if let Some(behind) = behind {
                         content.add_child(git_branch_status_count(
@@ -1574,14 +1548,18 @@ impl DisplayChip {
                 }
             }
 
-            // Shared container so padding, border, and corner radius stay
-            // consistent with the other UDI chips.
-            let mut chip_element = chip_container(content.finish(), None, appearance);
-            if state.is_hovered() && is_interactive {
-                chip_element = chip_element.with_background(theme.surface_2());
-            }
+            let hovered = state.is_hovered() && is_interactive && !menu_open;
+            let chip_element = if is_wisp_terminal {
+                render_wisp_terminal_chip(content.finish(), hovered, appearance)
+            } else {
+                let mut chip = chip_container(content.finish(), None, appearance);
+                if hovered {
+                    chip = chip.with_background(theme.surface_2());
+                }
+                chip.finish()
+            };
 
-            let mut stack = Stack::new().with_child(chip_element.finish());
+            let mut stack = Stack::new().with_child(chip_element);
             if state.is_hovered()
                 && !menu_open
                 && let Some(tooltip_text) = tooltip_text.clone()
@@ -1647,7 +1625,6 @@ impl DisplayChip {
 
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
-        let udi_icon_size = udi_icon_size(appearance, app);
         let font_size = udi_font_size(appearance);
         let font_family = if self.is_in_agent_view {
             appearance.ui_font_family()
@@ -1657,17 +1634,35 @@ impl DisplayChip {
             appearance.ui_font_family()
         };
 
+        let is_wisp_terminal = crate::warp_wisp::is_active() && !self.is_in_agent_view;
+        let (icon_size, color) = if is_wisp_terminal {
+            (font_size, theme.active_ui_text_color().into_solid())
+        } else {
+            (
+                udi_icon_size(appearance, app),
+                internal_colors::neutral_6(theme),
+            )
+        };
         let git_diff_stats_content = render_git_diff_stats_content(
             line_changes_info,
-            udi_icon_size,
+            icon_size,
             font_family,
             font_size,
+            color,
             appearance,
         );
 
+        if is_wisp_terminal {
+            return Some(render_wisp_terminal_chip(
+                git_diff_stats_content,
+                false,
+                appearance,
+            ));
+        }
+
         // Code review is only supported on local sessions and
         // on remote sessions with a connected host ID.
-        let supports_code_review = !crate::warp_lite::is_active()
+        let supports_code_review = !crate::warp_wisp::is_active()
             && self
                 .session_context
                 .as_ref()
@@ -1731,10 +1726,6 @@ impl DisplayChip {
             .with_child(diff_stats_display)
             .finish();
 
-        if crate::warp_lite::is_active() && !self.is_in_agent_view {
-            return Some(content);
-        }
-
         let button = Container::new(content)
             .with_background(theme.surface_1())
             .with_border(Border::all(1.0).with_border_color(internal_colors::neutral_3(theme)))
@@ -1773,89 +1764,45 @@ impl DisplayChip {
         let is_cli_agent_active = self.is_cli_agent_session_active(app);
         let allow_show_menu = show_menu && !is_in_active_ambient_agent && !is_cli_agent_active;
 
-        let button = if allow_show_menu {
-            let chip_text = self.text.clone();
-            let font_color = if self.is_in_agent_view {
-                agent_view_chip_color(appearance)
-            } else {
-                theme.ansi_fg_cyan()
-            };
-
-            let is_in_agent_view = self.is_in_agent_view;
-            Hoverable::new(self.mouse_state.clone(), move |state| {
-                let hovered = !menu_open && state.is_hovered();
-                let mut config =
-                    UdiChipConfig::new_with_icon(Icon::Folder, font_color, chip_text.clone())
-                        .with_hovered(hovered);
-                if is_in_agent_view {
-                    config = config.for_agent_view();
-                }
-
-                let chip_element = render_udi_chip(config, appearance);
-                let mut stack = Stack::new().with_child(chip_element);
-
-                if state.is_hovered() {
-                    let tool_tip = appearance
-                        .ui_builder()
-                        .tool_tip(localization::text_owned("Change working directory"))
-                        .build()
-                        .finish();
-
-                    stack.add_positioned_overlay_child(tool_tip, udi_tooltip_positioning());
-                }
-
-                stack.finish()
-            })
-            .on_click(|ctx, _app, _position| {
-                ctx.dispatch_typed_action(DisplayChipAction::ToggleMenu);
-            })
-            .with_cursor(Cursor::PointingHand)
-            .finish()
+        let font_color = if self.is_in_agent_view && is_in_active_ambient_agent {
+            theme
+                .disabled_text_color(blended_colors::neutral_1(theme).into())
+                .into_solid()
         } else {
-            // Non-interactive chip (either show_menu is false or in active ambient agent)
-            let font_color = if self.is_in_agent_view {
-                // Use disabled text color when in active ambient agent
-                if is_in_active_ambient_agent {
-                    theme
-                        .disabled_text_color(blended_colors::neutral_1(theme).into())
-                        .into_solid()
-                } else {
-                    // In agent view but the chip is non-interactive for reasons other than an active
-                    // ambient agent session. Keep the normal agent-view subtext styling (not disabled).
-                    agent_view_chip_color(appearance)
-                }
-            } else {
-                theme.ansi_fg_cyan()
-            };
-
-            let chip_text = self.text.clone();
-            let is_in_agent_view = self.is_in_agent_view;
-
-            Hoverable::new(self.mouse_state.clone(), move |state| {
-                let mut config =
-                    UdiChipConfig::new_with_icon(Icon::Folder, font_color, chip_text.clone());
-                if is_in_agent_view {
-                    config = config.for_agent_view();
-                }
-
-                let chip_element = render_udi_chip(config, appearance);
-                let mut stack = Stack::new().with_child(chip_element);
-
-                if state.is_hovered() && !is_cli_agent_active {
-                    let tool_tip = appearance
-                        .ui_builder()
-                        .tool_tip(localization::text_owned("Working directory"))
-                        .build()
-                        .finish();
-
-                    stack.add_positioned_overlay_child(tool_tip, udi_tooltip_positioning());
-                }
-
-                stack.finish()
-            })
-            .with_cursor(Cursor::Arrow)
-            .finish()
+            self.chip_color(appearance, theme.ansi_fg_cyan())
         };
+        let mut config = UdiChipConfig::new_with_icon(Icon::Folder, font_color, self.text.clone());
+        if self.is_in_agent_view {
+            config = config.for_agent_view();
+        }
+
+        let button = Hoverable::new(self.mouse_state.clone(), |state| {
+            let hovered = allow_show_menu && !menu_open && state.is_hovered();
+            let chip = render_udi_chip(config.with_hovered(hovered), appearance);
+
+            let mut stack = Stack::new().with_child(chip);
+            if state.is_hovered() && !is_cli_agent_active {
+                let tooltip = if allow_show_menu {
+                    localization::text_owned("Change working directory")
+                } else {
+                    localization::text_owned("Working directory")
+                };
+                let tool_tip = appearance.ui_builder().tool_tip(tooltip).build().finish();
+                stack.add_positioned_overlay_child(tool_tip, udi_tooltip_positioning());
+            }
+            stack.finish()
+        });
+
+        let button = if allow_show_menu {
+            button
+                .on_click(|ctx, _app, _position| {
+                    ctx.dispatch_typed_action(DisplayChipAction::ToggleMenu);
+                })
+                .with_cursor(Cursor::PointingHand)
+        } else {
+            button.with_cursor(Cursor::Arrow)
+        }
+        .finish();
 
         #[cfg(feature = "integration_tests")]
         let button =
@@ -1886,11 +1833,7 @@ impl DisplayChip {
 
     fn ssh_chip(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
-        let color = if self.is_in_agent_view {
-            agent_view_chip_color(appearance)
-        } else {
-            appearance.theme().ansi_fg_blue()
-        };
+        let color = self.chip_color(appearance, appearance.theme().ansi_fg_blue());
 
         let mut config = UdiChipConfig::new_with_icon(Icon::User, color, self.text.clone());
         if self.is_in_agent_view {
@@ -1901,11 +1844,7 @@ impl DisplayChip {
 
     fn subshell_chip(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
-        let color = if self.is_in_agent_view {
-            agent_view_chip_color(appearance)
-        } else {
-            appearance.theme().ansi_fg_blue()
-        };
+        let color = self.chip_color(appearance, appearance.theme().ansi_fg_blue());
         let mut config = UdiChipConfig::new_with_icon(Icon::Terminal, color, self.text.clone());
         if self.is_in_agent_view {
             config = config.for_agent_view();
@@ -1916,11 +1855,7 @@ impl DisplayChip {
 
     fn virtual_environment_chip(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
-        let color = if self.is_in_agent_view {
-            agent_view_chip_color(appearance)
-        } else {
-            appearance.theme().ansi_fg_yellow()
-        };
+        let color = self.chip_color(appearance, appearance.theme().ansi_fg_yellow());
         let mut config = UdiChipConfig::new_with_icon(Icon::Terminal, color, self.text.clone());
         if self.is_in_agent_view {
             config = config.for_agent_view();
@@ -1931,11 +1866,7 @@ impl DisplayChip {
 
     fn conda_environment_chip(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
-        let color = if self.is_in_agent_view {
-            agent_view_chip_color(appearance)
-        } else {
-            appearance.theme().ansi_fg_yellow()
-        };
+        let color = self.chip_color(appearance, appearance.theme().ansi_fg_yellow());
         let mut config = UdiChipConfig::new_with_icon(Icon::Terminal, color, self.text.clone());
         if self.is_in_agent_view {
             config = config.for_agent_view();
@@ -1954,12 +1885,8 @@ impl DisplayChip {
 
         let chip_text = self.text.clone();
         let is_in_agent_view = self.is_in_agent_view;
+        let color = self.chip_color(appearance, appearance.theme().ansi_fg_green());
         let hoverable = Hoverable::new(self.mouse_state.clone(), move |state| {
-            let color = if is_in_agent_view {
-                agent_view_chip_color(appearance)
-            } else {
-                appearance.theme().ansi_fg_green()
-            };
             let hovered = state.is_hovered() && !popup_open;
             let mut config = UdiChipConfig::new_with_icon(Icon::NodeJS, color, chip_text.clone())
                 .with_hovered(hovered);
@@ -2030,7 +1957,14 @@ impl DisplayChip {
             DisplayChipKind::GitDiffStats { line_changes_info } => {
                 self.git_diff_stats_chip(line_changes_info, app)
             }
-            _ => {
+            DisplayChipKind::Text => {
+                if crate::warp_wisp::is_active() && !self.is_in_agent_view {
+                    let label = self.chip_kind.display_value(self.value.as_ref()?);
+                    let color = appearance.theme().active_ui_text_color().into_solid();
+                    let config = UdiChipConfig::new(color, label).with_truncate_text(false);
+                    return Some(render_udi_chip(config, appearance));
+                }
+
                 let mut text = Text::new_inline(String::new(), font_family, font_size)
                     .with_line_height_ratio(appearance.line_height_ratio());
 
@@ -2331,7 +2265,7 @@ pub(crate) fn chip_container(
         .with_horizontal_padding(spacing::UDI_CHIP_HORIZONTAL_PADDING)
 }
 
-pub(crate) fn render_udi_chip(config: UdiChipConfig, appearance: &Appearance) -> Box<dyn Element> {
+fn udi_chip_content(config: &UdiChipConfig, appearance: &Appearance) -> Box<dyn Element> {
     let font_size = udi_font_size(appearance);
     let icon_size = font_size;
 
@@ -2372,11 +2306,11 @@ pub(crate) fn render_udi_chip(config: UdiChipConfig, appearance: &Appearance) ->
 
     content.add_child(rendered_text.finish());
 
-    if let Some(keystroke) = config.keystroke {
+    if let Some(keystroke) = &config.keystroke {
         content.add_child(
             appearance
                 .ui_builder()
-                .keyboard_shortcut(&keystroke)
+                .keyboard_shortcut(keystroke)
                 .with_space_between_keys(4.)
                 .with_style(UiComponentStyles {
                     font_size: Some(appearance.monospace_font_size() - 4.),
@@ -2392,17 +2326,32 @@ pub(crate) fn render_udi_chip(config: UdiChipConfig, appearance: &Appearance) ->
         );
     }
 
-    let mut container = if crate::warp_lite::is_active()
-        && !config.is_in_agent_view
-        && config.border_override.is_none()
+    content.finish()
+}
+
+fn render_wisp_terminal_chip(
+    content: Box<dyn Element>,
+    hovered: bool,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let mut chip = Container::new(content)
+        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+        .with_horizontal_padding(8.)
+        .with_vertical_padding(4.);
+    if hovered {
+        chip = chip.with_background(appearance.theme().foreground().with_opacity(5));
+    }
+    chip.finish()
+}
+
+pub(crate) fn render_udi_chip(config: UdiChipConfig, appearance: &Appearance) -> Box<dyn Element> {
+    let content = udi_chip_content(&config, appearance);
+    if crate::warp_wisp::is_active() && !config.is_in_agent_view && config.border_override.is_none()
     {
-        Container::new(content.finish())
-            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(CHIP_CORNER_RADIUS)))
-            .with_vertical_padding(spacing::UDI_CHIP_VERTICAL_PADDING)
-            .with_horizontal_padding(2.)
-    } else {
-        chip_container(content.finish(), config.border_override, appearance)
-    };
+        return render_wisp_terminal_chip(content, config.hovered, appearance);
+    }
+
+    let mut container = chip_container(content, config.border_override, appearance);
     if config.hovered {
         container = container.with_background(appearance.theme().surface_2());
     }

@@ -1,8 +1,8 @@
 use super::*;
 
 #[test]
-fn lite_startup_skips_both_persisted_and_pending_credentials() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(true);
+fn wisp_startup_skips_both_persisted_and_pending_credentials() {
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     for api_key in [None, Some("unused".to_owned())] {
         let app = LaunchMode::App {
             args: Default::default(),
@@ -23,7 +23,7 @@ fn lite_startup_skips_both_persisted_and_pending_credentials() {
 
 #[test]
 fn app_api_key_requires_validation() {
-    let _full = FeatureFlag::WarpLite.override_enabled(false);
+    let _full = FeatureFlag::WarpWisp.override_enabled(false);
     let app = LaunchMode::App {
         args: Default::default(),
         api_key: Some("app-api-key".to_owned()),
@@ -53,7 +53,7 @@ fn tui_api_key_requires_validation() {
 #[cfg(feature = "firebase_auth")]
 #[test]
 fn startup_without_api_key_loads_persisted_auth() {
-    let _full = FeatureFlag::WarpLite.override_enabled(false);
+    let _full = FeatureFlag::WarpWisp.override_enabled(false);
     let app = LaunchMode::App {
         args: Default::default(),
         api_key: None,

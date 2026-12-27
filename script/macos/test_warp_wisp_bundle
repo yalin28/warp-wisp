@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Check a signed WarpWisp release, including resources embedded by RustEmbed."""
+
+import argparse
+import json
+import mmap
+import plistlib
+import subprocess
+from pathlib import Path
+
+from warp_wisp_licenses import COMPONENT_NOTICES, ROOT, reachability_license
+from warp_wisp_version import release_number, release_prefix
+
+
+def check_dependency_notices(notices):
+    metadata = subprocess.check_output(
+        [
+            "cargo", "metadata", "--format-version", "1", "--locked", "--offline",
+            "--manifest-path", "app/Cargo.toml", "--no-default-features",
+            "--features", "release_bundle,extern_plist,gui,warp_wisp",
+            "--filter-platform", "aarch64-apple-darwin",
+        ],
+        cwd=ROOT,
+    )
+    checked = set()
+    for package in json.loads(metadata)["packages"]:
+        name = package["name"]
+        if name not in COMPONENT_NOTICES:
+            continue
+        if f"  - {name} {package['version']}\n" not in notices:
+            continue
+        directory = Path(package["manifest_path"]).parent
+        for filename in COMPONENT_NOTICES[name]:
+            expected = (directory / filename).read_text().strip()
+            if not expected or expected not in notices:
+                raise SystemExit(f"Missing or outdated license for {name}/{filename}")
+        checked.add(name)
+    if missing := COMPONENT_NOTICES.keys() - checked:
+        raise SystemExit(f"Review dependency notice coverage for {sorted(missing)}")
+
+
+def check_licenses(resources):
+    repo = Path(__file__).resolve().parents[2]
+    for filename in ("LICENSE-AGPL", "LICENSE-MIT", "FORK_NOTICE.md"):
+        if (resources / filename).read_bytes() != (repo / filename).read_bytes():
+            raise SystemExit(f"Bundled {filename} differs from the repository")
+    notices = (resources / "THIRD_PARTY_LICENSES.txt").read_text()
+    for required in (
+        "Warp and the Warp logo are trademarks of Denver Technologies, Inc.",
+        "FORK_NOTICE.md",
+        "https://github.com/warpdotdev/command-corrections/pull/78",
+        "Copyright (c) 2015-2022 Vladimir Iakovlev",
+        "XZ Utils Licensing",
+        "For Zstandard software",
+        "libgit2 is Copyright",
+        "LINKING EXCEPTION",
+        "External runtime dependency sources",
+        "Hack Font (MIT)",
+        "Roboto 2.137 (Apache-2.0)",
+        "Roboto Flex Semibold (OFL-1.1)",
+        "Copyright (c) 2015 Vincent Breitmoser",
+        "Copyright (c) 2018-2020 bat-developers",
+        "Reachability (BSD-2-Clause)",
+    ):
+        if required not in notices:
+            raise SystemExit(f"Missing license notice: {required}")
+    supplement = (repo / "app/channels/oss/THIRD_PARTY_NOTICES.txt").read_text()
+    if not supplement.strip() or supplement not in notices:
+        raise SystemExit("Missing or outdated supplemental notices")
+    if reachability_license() not in notices:
+        raise SystemExit("Missing or outdated Reachability license")
+    for filename in ("LICENSE-APACHE.txt", "LICENSE.txt"):
+        license_text = (repo / "app/assets/bundled/fonts/roboto" / filename).read_text()
+        if not license_text.strip() or license_text not in notices:
+            raise SystemExit(f"Missing or outdated Roboto license: {filename}")
+
+
+def check_definitions(schema):
+    definitions = {f"#/$defs/{name}": value for name, value in schema["$defs"].items()}
+    pending = [schema["properties"]]
+    seen = set()
+    while pending:
+        node = pending.pop()
+        if isinstance(node, list):
+            pending.extend(node)
+        elif isinstance(node, dict):
+            ref = node.get("$ref")
+            if ref is not None and ref not in seen:
+                if ref not in definitions:
+                    raise SystemExit(f"Unresolved settings reference: {ref}")
+                seen.add(ref)
+                pending.append(definitions[ref])
+            pending.extend(node.values())
+    unused = definitions.keys() - seen
+    if unused:
+        raise SystemExit(f"Unused settings definitions: {sorted(unused)}")
+    print(f"All {len(seen)} settings definitions reachable, no unresolved references")
+
+
+def check_bundle(app):
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+    contents = app / "Contents"
+    info = plistlib.loads((contents / "Info.plist").read_bytes())
+    if (
+        info["CFBundleIdentifier"] != "io.github.yalin28.WarpWisp"
+        or info["CFBundleName"] != "WarpWisp"
+        or info["CFBundleExecutable"] != "warp-wisp"
+    ):
+        raise SystemExit("Expected a WarpWisp bundle")
+    prefix = release_prefix(info["CFBundleVersion"])
+    version = info["CFBundleShortVersionString"]
+    if not release_number(prefix, version):
+        raise SystemExit(f"Expected WarpWisp CalVer {prefix}.R with R >= 1, got {version}")
+    schemes = {
+        scheme
+        for entry in info["CFBundleURLTypes"]
+        for scheme in entry["CFBundleURLSchemes"]
+    }
+    if schemes != {"warpwisp"}:
+        raise SystemExit(f"Unexpected URL schemes: {schemes}")
+
+    resources = contents / "Resources"
+    check_licenses(resources)
+    if "NSDockTilePlugIn" in info or any(contents.rglob("*.docktileplugin")):
+        raise SystemExit("Unexpected Dock icon switcher")
+    if any(
+        "A program in Warp wants" in value
+        for key, value in info.items() if key.endswith("UsageDescription")
+    ):
+        raise SystemExit("Unexpected upstream name in a macOS permission prompt")
+    for path in (
+        resources / "WarpWisp.icns",
+        resources / "bin/warp-wisp",
+    ):
+        if not path.is_file() or not path.stat().st_size:
+            raise SystemExit(f"Missing or empty bundle file: {path}")
+    if info.get("CFBundleIconFile") != "WarpWisp.icns" or "CFBundleIconName" in info:
+        raise SystemExit("Expected the standalone WarpWisp.icns as the app icon")
+    icon_file = Path(__file__).resolve().parents[2] / "app/channels/oss/icon/WarpWisp.icns"
+    if (resources / "WarpWisp.icns").read_bytes() != icon_file.read_bytes():
+        raise SystemExit("Bundled app icon differs from the WarpWisp icon")
+    frameworks = contents / "Frameworks"
+    if frameworks.exists() and any(frameworks.iterdir()):
+        raise SystemExit("Unexpected bundled frameworks, review the WarpWisp dependency list")
+    schema = json.loads((resources / "settings_schema.json").read_text())
+    groups = schema["properties"]
+    icon = groups["appearance"]["properties"]["icon"]["properties"]
+    if "app_icon" in icon or "AppIcon" in schema["$defs"] or "show_dock_icon" not in icon:
+        raise SystemExit("Expected Dock visibility without a custom app icon setting")
+    for group in ("account", "agents", "cloud_platform", "warp_drive"):
+        if group in groups:
+            raise SystemExit(f"Unexpected settings group: {group}")
+    for group, key in (
+        ("warpify", "ssh"), ("code", "indexing"), ("general", "autoupdate_enabled"),
+        ("privacy", "telemetry_enabled"), ("privacy", "crash_reporting_enabled"),
+        ("appearance", "themes"), ("experimental", "async_find_enabled"),
+        ("system", "linux_selection_clipboard"), ("system", "preferred_graphics_backend"),
+    ):
+        if key in groups.get(group, {}).get("properties", {}):
+            raise SystemExit(f"Unexpected setting: {group}.{key}")
+    if (
+        "language" not in groups["general"]["properties"]
+        or "input" not in groups["terminal"]["properties"]
+        or "classic_completions_mode" in groups["terminal"]["properties"]["input"]["properties"]
+    ):
+        raise SystemExit("Unexpected language or terminal input settings")
+    check_definitions(schema)
+    print(schema["description"])
+    for name in ("bundled/skills", "bundled/mcp_skills", "async"):
+        if (resources / name).exists():
+            raise SystemExit(f"Unexpected bundled resource: {name}")
+
+    executable = contents / "MacOS" / info["CFBundleExecutable"]
+    assets = Path(__file__).resolve().parents[2] / "app/assets"
+    images = [
+        path
+        for path in (assets / "async").rglob("*")
+        if path.is_file() and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
+    ]
+    if not images:
+        raise SystemExit("Missing reference assets")
+    with executable.open("rb") as binary, mmap.mmap(
+        binary.fileno(), 0, access=mmap.ACCESS_READ
+    ) as data:
+        for marker in (
+            b"WarpDockTilePlugin", b"warpLogo", b"bundled/svg/warp-", b"bundled/svg/warp.svg",
+            b"bundled/png/blue.png", b"bundled/png/local.png", b"bundled/png/dev.png",
+        ):
+            if data.find(marker) >= 0:
+                raise SystemExit(f"Unexpected upstream brand asset: {marker.decode()}")
+        for name in (
+            "bootstrap/zsh_body.sh", "bootstrap/bash_body.sh", "bootstrap/fish.sh",
+            "svg/command.svg", "svg/terminal-card.svg", "syntax_theme/base16.tmTheme",
+        ):
+            if data.find((assets / "bundled" / name).read_bytes()) < 0:
+                raise SystemExit(f"Missing or outdated bundled asset: {name}")
+        embedded = [path.name for path in images if data.find(path.read_bytes()) >= 0]
+        if embedded:
+            raise SystemExit(f"Unexpected embedded images ({len(embedded)}): {', '.join(embedded)}")
+
+    size = sum(
+        path.stat().st_size
+        for path in app.rglob("*")
+        if path.is_file() and not path.is_symlink()
+    )
+    print(
+        f"WarpWisp {version} ({info['CFBundleVersion']}): {size / 2**20:.2f} MiB, "
+        f"executable {executable.stat().st_size / 2**20:.2f} MiB, "
+        f"0/{len(images)} excluded images found"
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("app", type=Path)
+    parser.add_argument(
+        "--verify-license-sources", action="store_true",
+        help="Compare component notices against the local Cargo source cache after a build",
+    )
+    args = parser.parse_args()
+    check_bundle(args.app)
+    if args.verify_license_sources:
+        check_dependency_notices(
+            (args.app / "Contents/Resources/THIRD_PARTY_LICENSES.txt").read_text()
+        )

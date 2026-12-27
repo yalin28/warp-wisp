@@ -38,7 +38,9 @@ use crate::util::time_format::format_approx_duration_from_now_sentence_case;
 pub const CHEVRON_RIGHT_ALIGN_SVG_PATH: &str = "bundled/svg/chevron-right-align.svg";
 
 const SUBMENU_OVERLAP: f32 = 8.;
-const INSET_MENU_PADDING: f32 = 5.;
+pub(crate) const INSET_MENU_WIDTH: f32 = 242.;
+pub(crate) const INSET_MENU_PADDING: f32 = 5.;
+pub(crate) const INSET_MENU_ROW_RADIUS: Radius = Radius::Pixels(6.);
 pub(crate) const MENU_VERTICAL_PADDING: f32 = 9.;
 pub const MENU_ITEM_VERTICAL_PADDING: f32 = 5.;
 pub const MENU_ITEM_HORIZONTAL_PADDING: f32 = 14.;
@@ -53,6 +55,25 @@ const DROP_SHADOW_COLOR: ColorU = ColorU {
     a: 48,
 };
 const SECONDARY_TEXT_RATIO: f32 = 0.9;
+
+pub(crate) fn inset_menu_container(
+    content: Box<dyn Element>,
+    appearance: &Appearance,
+) -> Container {
+    let theme = appearance.theme();
+    Container::new(content)
+        .with_background(theme.background())
+        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(11.)))
+        .with_foreground_border(
+            Border::all(0.5).with_border_fill(theme.foreground().with_opacity(18)),
+        )
+        .with_drop_shadow(DropShadow {
+            offset: vec2f(0., 4.),
+            blur_radius: 8.,
+            spread_radius: 24.,
+            color: theme.foreground().with_opacity(17).into_solid(),
+        })
+}
 
 #[derive(Clone, Debug)]
 /// At the current time, its not recommended to have more than 1 nested submenu due to
@@ -141,6 +162,7 @@ pub enum MenuVariant {
     Fixed,
     Inset,
     Scrollable(ClippedScrollStateHandle),
+    InsetScrollable(ClippedScrollStateHandle),
 }
 
 impl std::fmt::Debug for MenuVariant {
@@ -149,14 +171,19 @@ impl std::fmt::Debug for MenuVariant {
             Self::Fixed => write!(f, "Fixed"),
             Self::Inset => write!(f, "Inset"),
             Self::Scrollable(_) => write!(f, "Scrollable"),
+            Self::InsetScrollable(_) => write!(f, "InsetScrollable"),
         }
     }
 }
 
 impl MenuVariant {
+    fn is_inset(&self) -> bool {
+        matches!(self, Self::Inset | Self::InsetScrollable(_))
+    }
+
     fn background(&self, appearance: &Appearance) -> Fill {
         match self {
-            Self::Inset => appearance.theme().background(),
+            Self::Inset | Self::InsetScrollable(_) => appearance.theme().background(),
             Self::Fixed | Self::Scrollable(_) => appearance.theme().surface_2(),
         }
     }
@@ -1219,7 +1246,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
         app: &AppContext,
     ) -> Box<dyn Element> {
         let theme = appearance.theme();
-        let inset = matches!(variant, MenuVariant::Inset);
+        let inset = variant.is_inset();
         let vertical_padding = self.vertical_padding_override.unwrap_or(vertical_padding);
         let horizontal_padding = self
             .horizontal_padding_override
@@ -1227,7 +1254,9 @@ impl<A: Action + Clone> MenuItemFields<A> {
         let mut ret = Hoverable::new(self.mouse_state.clone(), |state| {
             let is_hovered = state.is_hovered() && !safe_zone_suppresses_hover;
             let is_hovered_or_selected = is_hovered || is_selected;
-            let default_hover_background = if self.highlight_on_hover {
+            let default_hover_background = if matches!(variant, MenuVariant::InsetScrollable(_)) {
+                theme.foreground().with_opacity(7)
+            } else if self.highlight_on_hover {
                 theme.accent_button_color()
             } else {
                 theme.dark_overlay()
@@ -1389,7 +1418,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
             .with_padding_right(horizontal_padding);
 
             let container = if inset {
-                container.with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                container.with_corner_radius(CornerRadius::with_all(INSET_MENU_ROW_RADIUS))
             } else {
                 container
             };
@@ -1656,7 +1685,7 @@ impl<A: Action + Clone> MenuItem<A> {
                     .finish()
             }
             MenuItem::Separator => {
-                let (color, height, padding) = if matches!(variant, MenuVariant::Inset) {
+                let (color, height, padding) = if variant.is_inset() {
                     (appearance.theme().foreground().with_opacity(14), 0.5, 9.)
                 } else {
                     (
@@ -2005,7 +2034,8 @@ impl<A: Action + Clone> SubMenu<A> {
         if matches!(
             selection_source,
             MenuSelectionSource::KeyboardOrProgrammatic
-        ) && let MenuVariant::Scrollable(scroll_state) = &self.menu_variant
+        ) && let MenuVariant::Scrollable(scroll_state)
+        | MenuVariant::InsetScrollable(scroll_state) = &self.menu_variant
         {
             scroll_state.scroll_to_position(ScrollTarget {
                 position_id: Self::save_position_id(self.depth),
@@ -2249,7 +2279,7 @@ impl<A: Action + Clone> SubMenu<A> {
                 ));
                 menus
             }
-            MenuVariant::Scrollable(scroll_state) => {
+            MenuVariant::Scrollable(scroll_state) | MenuVariant::InsetScrollable(scroll_state) => {
                 let items = self.items.clone();
                 // TODO(asweet): handle scrollable, or make scrollable nested items invalid
                 let column_of_items = Flex::column()
@@ -2288,7 +2318,11 @@ impl<A: Action + Clone> SubMenu<A> {
                         ClippedScrollable::vertical(
                             scroll_state.clone(),
                             column_of_items.finish(),
-                            ScrollbarWidth::Auto,
+                            if variant.is_inset() {
+                                ScrollbarWidth::Custom(5.)
+                            } else {
+                                ScrollbarWidth::Auto
+                            },
                             appearance.theme().nonactive_ui_detail().into(),
                             appearance.theme().active_ui_detail().into(),
                             warpui::elements::Fill::None,
@@ -2305,6 +2339,16 @@ impl<A: Action + Clone> SubMenu<A> {
 }
 
 impl<A: Action + Clone> Menu<A> {
+    pub(crate) fn context_menu() -> Self {
+        let menu = Self::new().prevent_interaction_with_other_elements();
+        if crate::warp_wisp::is_active() {
+            menu.with_width(INSET_MENU_WIDTH)
+                .with_menu_variant(MenuVariant::Inset)
+        } else {
+            menu
+        }
+    }
+
     pub fn new() -> Self {
         Self {
             prevent_interaction_with_other_elements: false,
@@ -2804,8 +2848,7 @@ impl<A: Action + Clone> SubMenu<A> {
         let selected_row_index = self.selected_row_index;
         let selected_item_index = self.selected_item_index;
 
-        let inset = matches!(self.menu_variant, MenuVariant::Inset);
-        let background_color = self.menu_variant.background(appearance);
+        let inset = self.menu_variant.is_inset();
         let content_width = if inset {
             submenu_width - 2. * INSET_MENU_PADDING
         } else {
@@ -2836,14 +2879,6 @@ impl<A: Action + Clone> SubMenu<A> {
             .into_iter()
             .enumerate()
             .for_each(|(depth, submenu)| {
-                let corner_radius = if inset {
-                    CornerRadius::with_all(Radius::Pixels(11.))
-                } else if flatten_bottom_corners && depth == 0 {
-                    CornerRadius::with_top(Radius::Pixels(5.))
-                } else {
-                    CornerRadius::with_all(Radius::Pixels(5.))
-                };
-
                 // At depth 0, place pinned header/footer inside the styled container
                 // so they inherit the menu box background, border, and corner radius.
                 let (content, top_padding, bottom_padding) = if depth == 0 {
@@ -2885,30 +2920,21 @@ impl<A: Action + Clone> SubMenu<A> {
                     (submenu, MENU_VERTICAL_PADDING, MENU_VERTICAL_PADDING)
                 };
 
-                let mut container = Container::new(content)
-                    .with_padding_top(top_padding)
-                    .with_padding_bottom(bottom_padding)
-                    .with_background(background_color)
-                    .with_corner_radius(corner_radius);
-
-                if inset {
-                    container = container
+                let mut container = if inset {
+                    inset_menu_container(content, appearance)
                         .with_uniform_padding(INSET_MENU_PADDING)
-                        .with_foreground_border(
-                            Border::all(0.5)
-                                .with_border_fill(appearance.theme().foreground().with_opacity(18)),
-                        )
-                        .with_drop_shadow(DropShadow {
-                            offset: vec2f(0., 4.),
-                            blur_radius: 8.,
-                            spread_radius: 24.,
-                            color: appearance
-                                .theme()
-                                .foreground()
-                                .with_opacity(17)
-                                .into_solid(),
-                        });
-                }
+                } else {
+                    let corner_radius = if flatten_bottom_corners && depth == 0 {
+                        CornerRadius::with_top(Radius::Pixels(5.))
+                    } else {
+                        CornerRadius::with_all(Radius::Pixels(5.))
+                    };
+                    Container::new(content)
+                        .with_padding_top(top_padding)
+                        .with_padding_bottom(bottom_padding)
+                        .with_background(self.menu_variant.background(appearance))
+                        .with_corner_radius(corner_radius)
+                };
                 if let Some(border) = border {
                     container = container.with_border(border);
                 }
@@ -2919,10 +2945,12 @@ impl<A: Action + Clone> SubMenu<A> {
                         .finish(),
                 );
 
-                if inset {
+                if matches!(self.menu_variant, MenuVariant::Inset) {
                     menu = menu.with_uniform_margin(8.);
+                } else if inset {
+                    menu = menu.with_vertical_margin(4.);
                 }
-                if with_drop_shadow {
+                if with_drop_shadow && !inset {
                     menu = menu.with_drop_shadow(DropShadow::new_with_standard_offset_and_spread(
                         DROP_SHADOW_COLOR,
                     ));

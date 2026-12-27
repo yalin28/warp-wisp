@@ -285,13 +285,17 @@ where
     A: DropdownItemAction,
 {
     pub fn new(ctx: &mut ViewContext<Self>) -> Self {
-        let dropdown = ctx.add_typed_action_view(|ctx| {
-            let theme = Appearance::as_ref(ctx).theme();
-            Menu::new()
-                .with_menu_variant(MenuVariant::scrollable())
-                .with_border(Border::all(1.).with_border_fill(theme.outline()))
-                .prevent_interaction_with_other_elements()
-        });
+        let menu = Menu::new()
+            .with_menu_variant(MenuVariant::scrollable())
+            .with_border(
+                Border::all(1.).with_border_fill(Appearance::as_ref(ctx).theme().outline()),
+            );
+        Self::new_with_menu(menu, ctx)
+    }
+
+    pub(crate) fn new_with_menu(menu: Menu<DropdownAction>, ctx: &mut ViewContext<Self>) -> Self {
+        let dropdown =
+            ctx.add_typed_action_view(|_| menu.prevent_interaction_with_other_elements());
         ctx.subscribe_to_view(&dropdown, move |me, _, event, ctx| {
             me.handle_menu_event(event, ctx);
         });

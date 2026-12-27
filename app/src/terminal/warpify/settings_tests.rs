@@ -7,7 +7,7 @@ use crate::features::FeatureFlag;
 use crate::test_util::settings::initialize_settings_for_tests;
 
 #[test]
-fn lite_ignores_ssh_autoinstall_without_overwriting_saved_settings() {
+fn wisp_ignores_ssh_autoinstall_without_overwriting_saved_settings() {
     App::test((), |mut app| async move {
         initialize_settings_for_tests(&mut app);
         WarpifySettings::handle(&app).update(&mut app, |settings, ctx| {
@@ -19,7 +19,7 @@ fn lite_ignores_ssh_autoinstall_without_overwriting_saved_settings() {
                 .ssh_extension_install_mode
                 .set_value(SshExtensionInstallMode::AlwaysInstall, ctx)
                 .unwrap();
-            let _lite = FeatureFlag::WarpLite.override_enabled(true);
+            let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
             assert!(!settings.ssh_wrapper_enabled());
             assert!(
                 !settings

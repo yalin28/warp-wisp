@@ -1,6 +1,8 @@
+use instant::Instant;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{Vector2F, vec2f};
 
+use super::ScrollInput;
 use crate::elements::{
     Axis, ClippedScrollStateHandle, RectFExt as _, ScrollToPositionMode,
     project_scroll_delta_by_sensitivity,
@@ -45,11 +47,23 @@ pub(super) fn scroll_clipped_scrollable_handle_with_delta(
     child_size: Pixels,
     viewport_size: Pixels,
     delta: Pixels,
+    input: ScrollInput,
     ctx: &mut EventContext,
 ) {
-    let scroll_start = handle.scroll_start();
-
-    if child_size > viewport_size {
+    if child_size > viewport_size && delta != Pixels::zero() {
+        if let ScrollInput::Wheel { phase } = input {
+            if handle.scroll_with_motion(
+                delta,
+                child_size - viewport_size,
+                viewport_size,
+                phase,
+                Instant::now(),
+            ) {
+                ctx.request_animation_frame();
+            }
+            return;
+        }
+        let scroll_start = handle.scroll_start();
         // The max scroll start here is the total child size - viewport size.
         // ==================
         // |                |

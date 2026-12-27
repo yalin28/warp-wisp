@@ -989,8 +989,8 @@ pub fn test_attach_tab_to_other_window_and_continue_drag() -> Builder {
 }
 
 #[cfg(target_os = "macos")]
-pub fn test_lite_drag_between_windows() -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+pub fn test_wisp_drag_between_windows() -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     FeatureFlag::DragTabsToWindows.set_enabled(true);
     attach_tab_to_other_window(new_builder().with_real_display())
 }
@@ -1521,7 +1521,7 @@ pub fn test_single_tab_handoff_continues_drag() -> Builder {
         .with_step(focus_saved_window(TARGET_WINDOW_KEY).add_assertion(assert_tab_count(1)))
 }
 
-fn open_lite_toolbar_actions() -> TestStep {
+fn open_wisp_toolbar_actions() -> TestStep {
     TestStep::new("Open commands and shortcuts from the title bar")
         .with_click_on_saved_position("workspace:toggle_command_palette")
         .add_assertion(assert_command_palette_is_open())
@@ -1532,14 +1532,14 @@ fn open_lite_toolbar_actions() -> TestStep {
         ]))
 }
 
-pub fn test_lite_tab_switching() -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+pub fn test_wisp_tab_switching() -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     new_builder()
         .with_real_display()
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
         .with_step(
             TestStep::new("Split and focus the second pane")
-                .with_click_on_saved_position("lite_split_right"),
+                .with_click_on_saved_position("wisp_split_right"),
         )
         .with_step(wait_until_bootstrapped_pane(0, 1))
         .with_step(TestStep::new("Leave a draft").with_typed_characters(&["a", "b"]))
@@ -1555,7 +1555,7 @@ pub fn test_lite_tab_switching() -> Builder {
         .with_step(
             TestStep::new("Inspect settings hover").with_take_screenshot("settings-hover.png"),
         )
-        .with_step(open_lite_toolbar_actions())
+        .with_step(open_wisp_toolbar_actions())
         .with_step(TestStep::new("Inspect shortcuts").with_take_screenshot("commands.png"))
         .with_step(
             TestStep::new("Find new tab in the actions list")
@@ -1632,8 +1632,8 @@ pub fn test_lite_tab_switching() -> Builder {
         )
 }
 
-pub fn test_lite_tab_close() -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+pub fn test_wisp_tab_close() -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     let mut builder = new_builder()
         .with_real_display()
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0));
@@ -1767,10 +1767,10 @@ pub fn test_lite_tab_close() -> Builder {
 }
 
 #[cfg(target_os = "macos")]
-pub fn test_lite_vim_session() -> Builder {
+pub fn test_wisp_vim_session() -> Builder {
     use warp::integration_testing::terminal::assert_active_block_received_precmd;
 
-    FeatureFlag::WarpLite.set_enabled(true);
+    FeatureFlag::WarpWisp.set_enabled(true);
     let mut steps = Vec::new();
     for round in 0..12 {
         let maximize = round % 2 == 0;
@@ -1781,7 +1781,7 @@ pub fn test_lite_vim_session() -> Builder {
         };
         steps.push(
             TestStep::new("Resize the active Vim pane")
-                .with_click_on_saved_position("lite_zoom_pane")
+                .with_click_on_saved_position("wisp_zoom_pane")
                 .add_assertion(move |app, window_id| {
                     pane_group_view(app, window_id, 0).read(app, |group, ctx| {
                         async_assert_eq!(group.is_focused_pane_maximized(ctx), maximize)
@@ -1813,7 +1813,7 @@ pub fn test_lite_vim_session() -> Builder {
         })
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
         .with_step(TestStep::new("Leave a draft").with_typed_characters(&["echo 草稿"]))
-        .with_step(TestStep::new("Split right").with_click_on_saved_position("lite_split_right"))
+        .with_step(TestStep::new("Split right").with_click_on_saved_position("wisp_split_right"))
         .with_step(wait_until_bootstrapped_pane(0, 1))
         .with_steps(run_alt_grid_program(
             r#"/usr/bin/vim -Nu NONE -i NONE -n "$HOME/中文 长文件.txt""#,
@@ -1831,7 +1831,7 @@ pub fn test_lite_vim_session() -> Builder {
         )
         .with_step(
             TestStep::new("Return to the original draft")
-                .with_click_on_saved_position("lite_close_pane")
+                .with_click_on_saved_position("wisp_close_pane")
                 .set_timeout(Duration::from_secs(5))
                 .add_assertion(assert_focused_pane_index(0, 0))
                 .add_assertion(assert_input_editor_contents(0, "echo 草稿")),
@@ -1839,7 +1839,7 @@ pub fn test_lite_vim_session() -> Builder {
 }
 
 #[cfg(target_os = "macos")]
-pub fn test_lite_frame_timing() -> Builder {
+pub fn test_wisp_frame_timing() -> Builder {
     use std::cell::Cell;
     use std::rc::Rc;
 
@@ -1849,7 +1849,7 @@ pub fn test_lite_frame_timing() -> Builder {
     };
     use warp::integration_testing::view_getters::input_view;
 
-    FeatureFlag::WarpLite.set_enabled(true);
+    FeatureFlag::WarpWisp.set_enabled(true);
     let sample = |label: &'static str, event: Event| {
         let drawn = Rc::new(Cell::new(false));
         let done = drawn.clone();
@@ -1865,7 +1865,7 @@ pub fn test_lite_frame_timing() -> Builder {
                         let frame_us = start.elapsed().as_micros();
                         let (dispatch_us, update_us) = timings.get();
                         println!(
-                            "lite-frame {label} {frame_us} us dispatch {dispatch_us} us update {update_us} us"
+                            "wisp-frame {label} {frame_us} us dispatch {dispatch_us} us update {update_us} us"
                         );
                         drawn.set(true);
                     });
@@ -1883,7 +1883,7 @@ pub fn test_lite_frame_timing() -> Builder {
         .with_real_display()
         .use_tmp_filesystem_for_test_root_directory()
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
-        .with_step(TestStep::new("Split right").with_click_on_saved_position("lite_split_right"))
+        .with_step(TestStep::new("Split right").with_click_on_saved_position("wisp_split_right"))
         .with_step(wait_until_bootstrapped_pane(0, 1))
         .with_step(TestStep::new("Size the test window").with_action(|app, window_id, _| {
             app.update(|ctx| {
@@ -1949,12 +1949,12 @@ pub fn test_lite_frame_timing() -> Builder {
 }
 
 // Manual real-display checks: the screenshots are reviewed at both logical window sizes.
-pub fn test_lite_layout_wide() -> Builder {
-    lite_layout(vec2f(1440., 900.))
+pub fn test_wisp_layout_wide() -> Builder {
+    wisp_layout(vec2f(1440., 900.))
 }
 
-pub fn test_lite_layout_narrow() -> Builder {
-    lite_layout(vec2f(960., 640.))
+pub fn test_wisp_layout_narrow() -> Builder {
+    wisp_layout(vec2f(960., 640.))
 }
 
 fn split_grid_sizes(app: &mut warpui_core::App, window_id: WindowId) -> [(usize, usize); 3] {
@@ -1966,8 +1966,8 @@ fn split_grid_sizes(app: &mut warpui_core::App, window_id: WindowId) -> [(usize,
     })
 }
 
-fn lite_layout(size: Vector2F) -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+fn wisp_layout(size: Vector2F) -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     FeatureFlag::VerticalTabs.set_enabled(true);
     let capture = |file: &'static str| TestStep::new(file).with_take_screenshot(file);
     let move_to_terminal = || {
@@ -2047,11 +2047,11 @@ fn lite_layout(size: Vector2F) -> Builder {
         if index == 3 {
             builder = builder
                 .with_step(
-                    TestStep::new("Split right").with_click_on_saved_position("lite_split_right"),
+                    TestStep::new("Split right").with_click_on_saved_position("wisp_split_right"),
                 )
                 .with_step(wait_until_bootstrapped_pane(3, 1))
                 .with_step(
-                    TestStep::new("Split down").with_click_on_saved_position("lite_split_down"),
+                    TestStep::new("Split down").with_click_on_saved_position("wisp_split_down"),
                 )
                 .with_step(wait_until_bootstrapped_pane(3, 2))
                 .with_step(capture("split.png"))
@@ -2140,7 +2140,7 @@ fn lite_layout(size: Vector2F) -> Builder {
                 )
                 .with_step(
                     TestStep::new("Zoom")
-                        .with_click_on_saved_position("lite_zoom_pane")
+                        .with_click_on_saved_position("wisp_zoom_pane")
                         .add_assertion(|app, window_id| {
                             pane_group_view(app, window_id, 3).read(app, |group, ctx| {
                                 async_assert!(group.is_focused_pane_maximized(ctx))
@@ -2150,7 +2150,7 @@ fn lite_layout(size: Vector2F) -> Builder {
                 .with_step(capture("zoom.png"))
                 .with_step(
                     TestStep::new("Restore")
-                        .with_click_on_saved_position("lite_zoom_pane")
+                        .with_click_on_saved_position("wisp_zoom_pane")
                         .add_assertion(|app, window_id| {
                             pane_group_view(app, window_id, 3).read(app, |group, ctx| {
                                 async_assert!(
@@ -2193,7 +2193,7 @@ fn lite_layout(size: Vector2F) -> Builder {
             }),
         )
         .with_step(capture("vertical.png"))
-        .with_step(open_lite_toolbar_actions())
+        .with_step(open_wisp_toolbar_actions())
         .with_step(close_command_palette())
         .with_step(
             TestStep::new("Switch tabs by number with vertical tabs")
@@ -2203,17 +2203,17 @@ fn lite_layout(size: Vector2F) -> Builder {
 }
 
 #[cfg(target_os = "macos")]
-pub fn test_lite_native_menus() -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+pub fn test_wisp_native_menus() -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     new_builder()
         .with_real_display()
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
-        .with_steps(warp::integration_testing::workspace::check_lite_native_menus())
+        .with_steps(warp::integration_testing::workspace::check_wisp_native_menus())
 }
 
 #[cfg(target_os = "macos")]
-pub fn test_lite_local_entries() -> Builder {
-    FeatureFlag::WarpLite.set_enabled(true);
+pub fn test_wisp_local_entries() -> Builder {
+    FeatureFlag::WarpWisp.set_enabled(true);
     FeatureFlag::SettingsFile.set_enabled(true);
     new_builder()
         .with_real_display()
@@ -2223,7 +2223,7 @@ pub fn test_lite_local_entries() -> Builder {
             let marker = config.with_file_name("unexpected-mcp-start");
             let server = serde_json::json!({
                 "mcpServers": {
-                    "lite-test": { "command": "/usr/bin/touch", "args": [marker] }
+                    "wisp-test": { "command": "/usr/bin/touch", "args": [marker] }
                 }
             });
             fs::write(config, server.to_string()).unwrap();
@@ -2249,7 +2249,7 @@ pub fn test_lite_local_entries() -> Builder {
         ))
         .with_step(warp::integration_testing::assertions::go_offline())
         .with_step(warp::integration_testing::assertions::go_online())
-        .with_step(warp::integration_testing::workspace::check_lite_local_entries())
+        .with_step(warp::integration_testing::workspace::check_wisp_local_entries())
         .with_step(
             TestStep::new("Local commands remain available")
                 .with_keystrokes(&[cmd_or_ctrl_shift("t")])

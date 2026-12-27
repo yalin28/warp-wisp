@@ -70,7 +70,7 @@ pub struct OneTimeModalModel {
 
 impl OneTimeModalModel {
     pub fn new(ctx: &mut ModelContext<Self>) -> Self {
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             // Subscribe to UserWorkspaces to detect when sunsetted_to_build_ts changes
             ctx.subscribe_to_model(
                 &crate::workspaces::user_workspaces::UserWorkspaces::handle(ctx),

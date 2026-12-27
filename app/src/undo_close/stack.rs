@@ -72,7 +72,7 @@ impl ClosedItem {
         match self {
             ClosedItem::Window(data) => {
                 let ClosedWindowData { window_id, .. } = *data;
-                if !crate::warp_lite::is_active() {
+                if !crate::warp_wisp::is_active() {
                     ActiveAgentViewsModel::handle(ctx).update(ctx, |model, ctx| {
                         model.remove_focused_state_for_window(window_id, ctx);
                     });
@@ -106,7 +106,7 @@ impl ClosedItem {
 
         ctx: &mut AppContext,
     ) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let history_model = BlocklistAIHistoryModel::handle(ctx);
@@ -136,7 +136,10 @@ impl ClosedItem {
     fn clean_up_pane_group(pane_group: &ViewHandle<PaneGroup>, ctx: &mut AppContext) {
         let window_id = pane_group.window_id(ctx);
 
-        if !ctx.is_window_open(window_id) {
+        if ctx
+            .view_with_id::<PaneGroup>(window_id, pane_group.id())
+            .is_none()
+        {
             return;
         }
 

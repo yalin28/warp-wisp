@@ -23,7 +23,7 @@ impl ConversationDataSource {
     /// Merges local conversations and cloud agent tasks, deduplicated by
     /// `server_conversation_token`.
     fn collect_conversations(app: &AppContext) -> Vec<ConversationContextItem> {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Vec::new();
         }
         let mut seen_tokens: HashSet<String> = HashSet::new();

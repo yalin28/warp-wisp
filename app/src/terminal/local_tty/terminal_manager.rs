@@ -392,7 +392,7 @@ impl<S> TerminalManager<S> {
         let model = Arc::new(FairMutex::new(model));
 
         #[cfg(feature = "agent_mode")]
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             // Have ApiKeyManager subscribe to block completion events for AWS credential refresh.
             // This must happen after `model` is created, since the subscription needs it to resolve
             // lazily-computed `UserBlockCompleted` fields.
@@ -1013,7 +1013,7 @@ fn local_init_script(starter: &ShellStarter, session_id: SessionId) -> String {
 
         // Only the system zsh is known to run with the same identity as the host app.
         // Send the hook without spawning hostname, whoami, od and tr in every new tab.
-        if crate::warp_lite::is_active()
+        if crate::warp_wisp::is_active()
             && let ShellStarter::Direct(shell) = starter
             && shell.shell_path() == std::path::Path::new("/bin/zsh")
             && let Ok(Some(user)) = User::from_uid(Uid::effective())

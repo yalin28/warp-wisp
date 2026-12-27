@@ -87,6 +87,15 @@ pub enum KeyState {
     Released,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ScrollPhase {
+    #[default]
+    Unspecified,
+    Tracking,
+    Ended,
+    Momentum,
+}
+
 /// TODO: for the events that have modifiers (e.g. cmd, shift), we should
 /// combine these into a Modifiers struct and pass these along from fn to fn.
 #[derive(Clone, Debug, strum_macros::EnumDiscriminants)]
@@ -103,6 +112,7 @@ pub enum Event {
         position: Vector2F,
         delta: Vector2F,
         precise: bool,
+        phase: ScrollPhase,
         modifiers: ModifiersState,
     },
     LeftMouseDown {
@@ -291,11 +301,13 @@ impl Scale for Event {
                 position,
                 delta,
                 precise,
+                phase,
                 modifiers,
             } => Event::ScrollWheel {
                 position: position.scale_up(zoom_factor),
                 delta,
                 precise,
+                phase,
                 modifiers,
             },
             Event::LeftMouseDown {

@@ -67,9 +67,9 @@ cleanup_dmg_files() {
         return
     fi
     if [[ "$RELEASE_CHANNEL" == oss && "$ARTIFACT" == app && "$CODESIGN" == false ]]; then
-        if [[ -n "$LITE_DMG_DIR" ]]; then
-            "$WORKSPACE_ROOT_DIR/script/macos/cleanup_warp_lite_dmg" "$LITE_DMG_DIR" || return 1
-            rm -rf "$LITE_DMG_DIR"
+        if [[ -n "$WISP_DMG_DIR" ]]; then
+            "$WORKSPACE_ROOT_DIR/script/macos/cleanup_warp_wisp_dmg" "$WISP_DMG_DIR" || return 1
+            rm -rf "$WISP_DMG_DIR"
         fi
         return
     fi
@@ -99,7 +99,7 @@ trap 'cleanup_dmg_files "$DMG_DIR"; cleanup_codesign_keychain' EXIT
 
 # Define a helper function that uses Python to compute a relative path.
 function relpath() {
-  python -c "import os,sys;print(os.path.relpath(*(sys.argv[1:])))" "$@";
+  python3 -c "import os,sys;print(os.path.relpath(*(sys.argv[1:])))" "$@";
 }
 
 # Retry timestamped signing because Apple's timestamp service can fail
@@ -229,7 +229,7 @@ REGISTER_SERVICES=true
 DEBUG=false
 ARTIFACT="app"
 APP_ONLY=false
-LITE_DMG_DIR=""
+WISP_DMG_DIR=""
 CODESIGN=true
 SELFSIGN=false
 OPEN_AFTER_BUNDLE=false
@@ -399,7 +399,7 @@ else
   elif [[ "$ARTIFACT" == "cli" || "$ARTIFACT" == "warpctrl" ]]; then
     CARGO_PROFILE="release-cli"
   elif [[ "$ARTIFACT" == app && "$RELEASE_CHANNEL" == oss ]]; then
-    CARGO_PROFILE="release-lite"
+    CARGO_PROFILE="release-wisp"
   else
     CARGO_PROFILE="release-lto"
   fi
@@ -451,21 +451,20 @@ elif [[ $RELEASE_CHANNEL = "stable" ]]; then
     # Enable heap usage tracking & profiling using jemalloc through pprof.
     FEATURES="$FEATURES,jemalloc_pprof,heap_usage_tracking"
 elif [[ $RELEASE_CHANNEL = "oss" ]]; then
-    WARP_BIN="warp-oss"
-    BUNDLE_ID="dev.warp.WarpLite"
-    WARP_APP_NAME="Warp Lite"
-    WARP_SCHEME_NAME="warplite"
+    WARP_BIN="warp-wisp"
+    BUNDLE_ID="io.github.yalin28.WarpWisp"
+    WARP_APP_NAME="WarpWisp"
+    WARP_SCHEME_NAME="warpwisp"
     # The OSS channel does not ship Sentry, so drop the cocoa_sentry feature
     # (which would otherwise pull in the Sentry framework dependency).
     FEATURES="release_bundle,extern_plist"
 fi
 
 OUT_DIR="target/$TARGET_PROFILE_DIR/bundle/osx"
-if [[ "$CARGO_PROFILE" == release-lite ]]; then
+if [[ "$CARGO_PROFILE" == release-wisp ]]; then
     # Keep the installer and CI artifact paths independent of the compilation profile.
     OUT_DIR="target/release-lto/bundle/osx"
 fi
-DOCK_TILE_PLUGIN_DIR="target/$TARGET_PROFILE_DIR/WarpDockTilePlugin.docktileplugin"
 
 # Handle specific architecture targeting
 if [[ -n "$TARGET_ARCH" ]]; then
@@ -546,7 +545,7 @@ elif [[ "$ARTIFACT" == tui ]]; then
 elif [[ "$ARTIFACT" == app ]]; then
   FEATURES="$FEATURES,gui"
   if [[ "$RELEASE_CHANNEL" == oss ]]; then
-    FEATURES="$FEATURES,warp_lite"
+    FEATURES="$FEATURES,warp_wisp"
     CARGO_FEATURE_ARGS+=(--no-default-features)
   else
     FEATURES="$FEATURES,nld_classifier_v3,nld_heuristic_v2"
@@ -727,18 +726,6 @@ if [[ "$ARTIFACT" == "app" ]]; then
     cp -HR "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM" "$OUT_DIR/"
   fi
 
-  # Note that the dock tile plugin is pre-built for both arm64 and x86_64 so we don't need to run lipo on it.
-  echo "Creating PlugIns directory and copying pre-built DockTilePlugin..."
-  mkdir -p "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/PlugIns"
-  cp -R "$DOCK_TILE_PLUGIN_DIR" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/PlugIns/"
-  if [[ "$RELEASE_CHANNEL" == oss ]]; then
-    rm -f "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/PlugIns/WarpDockTilePlugin.docktileplugin/Contents/Resources/"{dev,local,preview}.png
-  fi
-
-  echo "Updating plist with dock tile plugin entries"
-  plutil -insert NSDockTilePlugIn -string "WarpDockTilePlugin.docktileplugin" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/Info.plist"
-  plutil -insert MainAppBundleIdentifier -string "$BUNDLE_ID" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/PlugIns/WarpDockTilePlugin.docktileplugin/Contents/Info.plist"
-
   BUNDLED_RESOURCES_DIR="$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/Resources"
   echo "Preparing bundled resources..."
   if [[ "${SKIP_SETTINGS_SCHEMA:-}" != "1" && -z "${SETTINGS_SCHEMA_EXECUTABLE:-}" && -z "${SETTINGS_SCHEMA_SOURCE:-}" ]]; then
@@ -754,7 +741,8 @@ if [[ "$ARTIFACT" == "app" ]]; then
   fi
   if [[ "$RELEASE_CHANNEL" == oss ]]; then
     export SKIP_BUNDLED_SKILLS=1
-    export WARP_LITE_FEATURES="$FEATURES"
+    export WARP_WISP_FEATURES="$FEATURES"
+    cp LICENSE-AGPL LICENSE-MIT FORK_NOTICE.md "$BUNDLED_RESOURCES_DIR/"
   fi
   "$WORKSPACE_ROOT_DIR/script/prepare_bundled_resources" "$BUNDLED_RESOURCES_DIR" "$RELEASE_CHANNEL"
 
@@ -771,7 +759,7 @@ if [[ "$ARTIFACT" == "app" ]]; then
   if [[ $RELEASE_CHANNEL = "stable" ]]; then
     CLI_SCRIPT_PATH="$BUNDLED_RESOURCES_DIR/bin/oz"
   elif [[ $RELEASE_CHANNEL = "oss" ]]; then
-    CLI_SCRIPT_PATH="$BUNDLED_RESOURCES_DIR/bin/warp-oss"
+    CLI_SCRIPT_PATH="$BUNDLED_RESOURCES_DIR/bin/warp-wisp"
   else
     CLI_SCRIPT_PATH="$BUNDLED_RESOURCES_DIR/bin/oz-$RELEASE_CHANNEL"
   fi
@@ -960,12 +948,15 @@ fi
 ##############################
 
 # Keep local symbols in Cargo's executable and dSYM. Stripping invalidates the linker signature.
-if [[ "$CARGO_PROFILE" == release-lite &&
+if [[ "$CARGO_PROFILE" == release-wisp &&
       ( "$SELFSIGN" == true || "$CODESIGN" == true ) ]]; then
   xcrun strip -S -x "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/MacOS/$WARP_BIN"
 fi
 
-if [[ $SELFSIGN = true ]]; then
+if [[ "$SELFSIGN" == true && "$CARGO_PROFILE" == release-wisp && "${GITHUB_ACTIONS:-}" == true ]]; then
+  # Public ad-hoc builds must not carry the local debugger entitlement.
+  codesign --force --deep --options runtime --sign - "$BUNDLE_DIR/$WARP_APP_NAME.app"
+elif [[ $SELFSIGN = true ]]; then
   SIGNING_CERT="$(security find-identity -p codesigning -v | grep "Apple Development" | awk '{print $2}' | head -1)"
   if [[ -z "$SIGNING_CERT" ]]; then
     echo "No Apple Development cert found, falling back to ad-hoc signing."
@@ -1016,11 +1007,14 @@ if [[ "$ARTIFACT" = app && "$APP_ONLY" != true ]]; then
     rm -f "$DMG_DIR/$DMG_NAME"
     local source_folder="$1"
 
+    local volume_name=Warp
+    if [[ "$RELEASE_CHANNEL" == oss ]]; then
+      volume_name="$WARP_APP_NAME"
+    fi
     local args=(
-      --volname Warp
+      --volname "$volume_name"
       # For --no-internet-enable, see https://github.com/create-dmg/create-dmg/issues/179
       --no-internet-enable
-      --background app/assets/resources/mac/warp_install_image.png
       --icon-size 128
       --window-size 700 500
       --format UDZO
@@ -1033,10 +1027,13 @@ if [[ "$ARTIFACT" = app && "$APP_ONLY" != true ]]; then
       # See: https://developer.apple.com/documentation/macos-release-notes/macos-26_4-release-notes#External-Media
       --filesystem APFS
     )
+    if [[ "$RELEASE_CHANNEL" != oss ]]; then
+      args+=(--background app/assets/resources/mac/warp_install_image.png)
+    fi
 
-    # Skip running an AppleScript to format the DMG contents if running in Namespace - this consistently times out.
+    # Finder's layout AppleScript can time out on headless runners.
     # See https://github.com/create-dmg/create-dmg/issues/72
-    if [[ "${RUNNER_NAME:-}" == nsc-* ]]; then
+    if [[ "${RUNNER_NAME:-}" == nsc-* || ( "$RELEASE_CHANNEL" == oss && "${GITHUB_ACTIONS:-}" == true ) ]]; then
       args+=(--skip-jenkins)
     fi
 
@@ -1065,8 +1062,8 @@ if [[ "$ARTIFACT" = app && "$APP_ONLY" != true ]]; then
     STAPLE_TICKET=true
   elif [[ "$RELEASE_CHANNEL" == oss ]]; then
     # Only the finished app belongs in the image. The Cargo output can contain old artifacts.
-    LITE_DMG_DIR="$(mktemp -d "$OUT_DIR/.warp-lite-dmg.XXXXXX")"
-    DMG_DIR="$LITE_DMG_DIR"
+    WISP_DMG_DIR="$(mktemp -d "$OUT_DIR/.warp-wisp-dmg.XXXXXX")"
+    DMG_DIR="$WISP_DMG_DIR"
     mkdir "$DMG_DIR/source"
     mv "$BUNDLE_DIR/$WARP_APP_NAME.app" "$DMG_DIR/source/"
     BUNDLE_DIR="$DMG_DIR/source"
@@ -1148,7 +1145,6 @@ if [ "${GITHUB_ACTIONS}" == "true" ]; then
     fi
   fi
 
-  echo "dock_tile_plugin_dir=$DOCK_TILE_PLUGIN_DIR" >> "$GITHUB_OUTPUT"
   echo "frameworks_dir=app/frameworks/${FRAMEWORK_OVERRIDE:-default}" >> "$GITHUB_OUTPUT"
   
   # For full bundles, output DMG information

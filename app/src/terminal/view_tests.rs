@@ -1861,7 +1861,7 @@ impl TerminalManager for TestTerminalManager {
 }
 
 #[test]
-fn lite_header_shows_launch_shell_before_session_is_ready() {
+fn wisp_header_shows_launch_shell_before_session_is_ready() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
         let (window_id, _) = add_window_with_id_and_terminal(&mut app, None);
@@ -1886,25 +1886,25 @@ fn lite_header_shows_launch_shell_before_session_is_ready() {
 
         terminal.view.update(&mut app, |view, ctx| {
             assert_eq!(view.active_session_shell_type(ctx), None);
-            assert_eq!(view.lite_header_label(ctx), "zsh");
+            assert_eq!(view.wisp_header_label(ctx), "zsh");
             view.model.lock().set_login_shell_spawned(ShellType::Zsh);
-            assert_eq!(view.lite_header_label(ctx), "zsh");
+            assert_eq!(view.wisp_header_label(ctx), "zsh");
 
             let session = SessionInfo::new_for_test().with_shell_type(ShellType::Bash);
             view.active_block_metadata = Some(BlockMetadata::new(Some(session.session_id), None));
             view.sessions.update(ctx, |sessions, _| {
                 sessions.register_session_for_test(session);
             });
-            assert_eq!(view.lite_header_label(ctx), "bash");
+            assert_eq!(view.wisp_header_label(ctx), "bash");
             view.running_program = Some("vim".to_owned());
-            assert_eq!(view.lite_header_label(ctx), "vim");
+            assert_eq!(view.wisp_header_label(ctx), "vim");
         });
     });
 }
 
 #[test]
-fn lite_does_not_subscribe_to_github_even_when_default_validation_is_pending() {
-    let _lite = FeatureFlag::WarpLite.override_enabled(true);
+fn wisp_does_not_subscribe_to_github_even_when_default_validation_is_pending() {
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     let _chip = FeatureFlag::GithubPrPromptChip.override_enabled(true);
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
@@ -5089,9 +5089,9 @@ fn test_clear_buffer() {
 
 #[test]
 fn input_menu_only_offers_hint_toggle_when_hints_are_available() {
-    for lite in [true, false] {
+    for wisp in [true, false] {
         App::test((), |mut app| async move {
-            let _lite = FeatureFlag::WarpLite.override_enabled(lite);
+            let _wisp = FeatureFlag::WarpWisp.override_enabled(wisp);
             initialize_app_for_terminal_view(&mut app);
             let terminal = add_window_with_terminal(&mut app, None);
             terminal.update(&mut app, |view, ctx| {
@@ -5102,7 +5102,7 @@ fn input_menu_only_offers_hint_toggle_when_hints_are_available() {
                 assert!(labels.clone().any(|label| label == "Paste"));
                 assert_eq!(
                     labels.any(|label| label.ends_with("input hint text")),
-                    !lite
+                    !wisp
                 );
             });
         });
@@ -5245,7 +5245,7 @@ fn test_clear_buffer_clears_autosuggestion() {
 #[test]
 fn test_bookmark_blocks_navigation() {
     drop(warp_core::channel::ChannelState::mock_server());
-    let _lite = FeatureFlag::WarpLite.override_enabled(true);
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
 

@@ -307,7 +307,7 @@ pub fn init(app: &mut AppContext) {
         ),
     ]);
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         code_diff_view::init(app);
         requested_command::init(app);
         cli::init(app);

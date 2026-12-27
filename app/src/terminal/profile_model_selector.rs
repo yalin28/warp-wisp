@@ -488,7 +488,7 @@ impl ProfileModelSelector {
         });
 
         #[cfg(any(feature = "ai_providers", test))]
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             // Refresh model menu when BYO API keys update so the key icons reflect the latest state.
             ctx.subscribe_to_model(
                 &ApiKeyManager::handle(ctx),
@@ -519,7 +519,7 @@ impl ProfileModelSelector {
             },
         );
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &HarnessAvailabilityModel::handle(ctx),
                 |me, _, event, ctx| {

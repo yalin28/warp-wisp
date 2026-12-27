@@ -1,14 +1,11 @@
-# Security Policy
+# WarpWisp 安全问题报告
 
-We take security seriously at Warp and appreciate the efforts of security researchers who help keep our users safe.
+请通过 [GitHub 私密漏洞报告](https://github.com/yalin28/warp-wisp/security/advisories/new) 联系 WarpWisp 维护者。请提供受影响的版本或提交、macOS 版本、复现步骤和可能的影响。提交前移除凭据和个人信息。漏洞公开前，请勿在公开 Issue 或拉取请求中披露细节。
 
-## Reporting a Vulnerability
+WarpWisp 由 yalin28 独立维护。若问题也影响官方 Warp，请参阅[上游的安全政策](https://github.com/warpdotdev/warp/security/policy)。
 
-If you believe you've found a security vulnerability, please follow responsible disclosure practices and **do not** open a public GitHub issue or pull request, as this could expose the vulnerability before a fix is available.
+## Reporting a vulnerability
 
-Instead, please report it through one of the following channels:
-
-- **Email:** [security@warp.dev](mailto:security@warp.dev)
-- **GitHub Security Advisory:** [Open a private advisory](https://github.com/warpdotdev/Warp/security/advisories/new)
-
-We will acknowledge your report promptly and work with you to understand and resolve the issue as quickly as possible.
+[Report a vulnerability privately to the WarpWisp maintainer](https://github.com/yalin28/warp-wisp/security/advisories/new).
+Include the affected build, macOS version, steps to reproduce and potential impact.
+Remove secrets and personal data. Keep undisclosed vulnerabilities out of public issues and pull requests.

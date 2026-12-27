@@ -16,7 +16,7 @@ define_settings_group!(FontSettings,
     settings: [
         monospace_font_name: MonospaceFontName {
             type: String,
-            default: if cfg!(target_os = "macos") && crate::warp_lite::is_active() {
+            default: if cfg!(target_os = "macos") && crate::warp_wisp::is_active() {
                 "Menlo".to_owned()
             } else {
                 DEFAULT_MONOSPACE_FONT_NAME.to_owned()

@@ -527,7 +527,7 @@ impl UniversalDeveloperInputButtonBar {
             ctx.notify();
         });
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &BlocklistAIHistoryModel::handle(ctx),
                 |me, _, event, ctx| {
@@ -562,7 +562,7 @@ impl UniversalDeveloperInputButtonBar {
             me.notify_and_notify_children(ctx);
         });
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             // Keep the control disabled state in sync with role changes
             ctx.subscribe_to_model(&SessionPermissionsManager::handle(ctx), |me, _, _, ctx| {
                 me.update_segmented_control_disabled_state(ctx);

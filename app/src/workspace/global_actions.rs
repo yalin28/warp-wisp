@@ -96,7 +96,7 @@ pub fn init_global_actions(app: &mut AppContext) {
         toggle_debug_network_status,
     );
     #[cfg(feature = "firebase_auth")]
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         app.add_global_action(
             "workspace:debug_create_anonymous_user",
             create_anonymous_user,

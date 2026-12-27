@@ -939,7 +939,7 @@ impl<T: Action + Clone> View for SearchBar<T> {
         let mut input_contents = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
         let state = self.state.as_ref(app);
         let show_shortcuts =
-            crate::warp_lite::is_active() && state.query_filter == Some(QueryFilter::Actions);
+            crate::warp_wisp::is_active() && state.query_filter == Some(QueryFilter::Actions);
         if let Some(filter_atom_text) = state.filter_atom_text
             && !show_shortcuts
         {

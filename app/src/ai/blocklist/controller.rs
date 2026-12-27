@@ -576,7 +576,7 @@ impl BlocklistAIController {
             }
         });
         #[cfg(feature = "agent_events")]
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             // Subscribe to the orchestration event service to inject events
             // (e.g. MessagesReceivedFromAgents) into conversations that receive inter-agent messages.
             let svc = OrchestrationEventService::handle(ctx);

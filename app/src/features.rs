@@ -80,8 +80,8 @@ fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::CloudAgentRunners,
         #[cfg(feature = "account_first_onboarding")]
         FeatureFlag::AccountFirstOnboarding,
-        #[cfg(feature = "warp_lite")]
-        FeatureFlag::WarpLite,
+        #[cfg(feature = "warp_wisp")]
+        FeatureFlag::WarpWisp,
         #[cfg(all(feature = "simulate_github_unauthed", debug_assertions))]
         FeatureFlag::SimulateGithubUnauthed,
         #[cfg(feature = "session_sharing_acls")]
@@ -520,7 +520,7 @@ fn apply_channel_defaults(flags: &mut HashSet<FeatureFlag>, release_bundle: bool
     if release_bundle {
         flags.extend(RELEASE_FLAGS);
     }
-    if flags.contains(&FeatureFlag::WarpLite) {
+    if flags.contains(&FeatureFlag::WarpWisp) {
         flags.remove(&FeatureFlag::ConfigurableToolbar);
         flags.remove(&FeatureFlag::GithubPrPromptChip);
         flags.remove(&FeatureFlag::SshRemoteServer);

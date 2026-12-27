@@ -529,7 +529,7 @@ impl TerminalSpacing {
             prompt_to_editor_padding: 10.,
             editor_bottom_padding: 20.,
             block_borders_enabled: *BlockListSettings::as_ref(ctx).show_block_dividers.value()
-                || !crate::warp_lite::uses_continuous_terminal_chrome(),
+                || !crate::warp_wisp::uses_continuous_terminal_chrome(),
             overflow_offset: 12.,
             // Subshell separators are actually hidden in normal spacing b/c they are meant to be
             // shown inside the block padding instead.
@@ -548,7 +548,7 @@ impl TerminalSpacing {
             prompt_to_editor_padding: 0.,
             editor_bottom_padding: 4.,
             block_borders_enabled: *BlockListSettings::as_ref(ctx).show_block_dividers.value()
-                || !crate::warp_lite::uses_continuous_terminal_chrome(),
+                || !crate::warp_wisp::uses_continuous_terminal_chrome(),
             overflow_offset: 6.,
             subshell_separator_height: 1.1,
         }

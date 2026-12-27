@@ -18,7 +18,7 @@ use crate::terminal::session_settings::{NotificationsMode, NotificationsSettings
 #[test]
 fn opening_settings_creates_missing_file_and_preserves_invalid_edits() {
     let home = tempfile::tempdir().unwrap();
-    let path = home.path().join(".warp-lite/settings.toml");
+    let path = home.path().join(".warp-wisp/settings.toml");
     super::ensure_settings_file(&path).unwrap();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "");
 

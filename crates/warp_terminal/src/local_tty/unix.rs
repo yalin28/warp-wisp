@@ -351,7 +351,7 @@ fn build_host_shell_command(
     // however we set it to the current shell that is to be `exec`ed. This behavior also matches
     // that of iTerm.
     builder.env("SHELL", shell_starter.logical_shell_path());
-    if FeatureFlag::WarpLite.is_enabled() {
+    if FeatureFlag::WarpWisp.is_enabled() {
         builder.env("WARP_REFRESH_ALIASES", "1");
     }
 

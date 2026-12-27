@@ -1,69 +1,17 @@
-name: Feature Request
-description: "Have a great new idea? Please search through our existing feature requests, and upvote it if it's already exists."
-labels: ["enhancement"]
+name: 功能建议
+description: 建议改进 WarpWisp 的本地终端体验
 body:
-  - type: checkboxes
-    attributes:
-      label: "Pre-submit Checks"
-      options:
-        - label: "I have [searched Warp feature requests](https://github.com/warpdotdev/warp/issues?q=is%3Aissue+label%3Aenhancement) and there are no duplicates"
-          required: true
-        - label: "I have [searched Warp docs](https://docs.warp.dev) and my feature is not there"
-          required: true
   - type: textarea
-    id: "describe-solution"
+    id: use_case
     attributes:
-      label: "Describe the solution you'd like?"
-      description: "A clear and concise description of what you want to happen."
+      label: 使用场景
+      description: 你想完成什么操作，当前遇到了什么困难？
     validations:
       required: true
   - type: textarea
-    id: "related-to-problem"
+    id: suggestion
     attributes:
-      label: "Is your feature request related to a problem? Please describe."
-      description: "A clear and concise description of what the problem is."
-      placeholder: "I'm always frustrated when [...]"
-    validations:
-      required: false
-  - type: textarea
-    id: "additional-context"
-    attributes:
-      label: "Additional context"
-      description: "Add any other context or screenshots about the feature request here. If you want to upload a picture you can drag one in from Finder."
-    validations:
-      required: false
-  - type: dropdown
-    id: "os"
-    attributes:
-      label: "Operating system (OS)"
-      multiple: false
-      options:
-        - "Select an OS"
-        - macOS
-        - Linux
-        - Windows
-        - Cross-platform
+      label: 建议的改进
+      description: 请说明希望看到的效果，以及尝试过的替代方法。
     validations:
       required: true
-  - type: dropdown
-    id: "importance"
-    attributes:
-      label: "How important is this feature to you?"
-      multiple: false
-      options:
-        - "1 (Not too important)"
-        - "2"
-        - "3"
-        - "4"
-        - "5 (Can't work without it!)"
-    validations:
-      required: true
-  - type: dropdown
-    id: "linear-label-feature"
-    attributes:
-      label: "Warp Internal (ignore) - linear-label:39cc6478-1249-4ee7-950b-c428edfeecd1"
-      multiple: false
-      options:
-        - Ignore
-    validations:
-      required: false

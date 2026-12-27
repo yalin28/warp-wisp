@@ -181,7 +181,7 @@ impl ModelEventDispatcher {
                     if !handled_after_inband {
                         self.sessions.update(ctx, |sessions, ctx| {
                             if let Some(aliases) = aliases
-                                && crate::warp_lite::is_active()
+                                && crate::warp_wisp::is_active()
                             {
                                 sessions.refresh_aliases(session_id, &aliases);
                             }

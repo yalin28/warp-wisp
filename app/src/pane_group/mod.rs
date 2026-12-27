@@ -1578,7 +1578,7 @@ impl PaneGroup {
                     .map(PathBuf::from)
                     .filter(|path| path.is_dir());
 
-                let conversation_restoration = if crate::warp_lite::is_active() {
+                let conversation_restoration = if crate::warp_wisp::is_active() {
                     None
                 } else {
                     // Filter conversation IDs to only include those that have task messages
@@ -2907,7 +2907,7 @@ impl PaneGroup {
         // started sharing — `inherit_share_for_local_child` only fires at
         // child-pane creation time.
         #[cfg(not(target_family = "wasm"))]
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &BlocklistAIHistoryModel::handle(ctx),
                 |me, _, event, ctx| {
@@ -3063,7 +3063,7 @@ impl PaneGroup {
     /// `pending_remote_child_hydrations`, and `pending_child_hydrations` if
     /// it has not been installed yet. Idempotent across multiple callers.
     fn ensure_pending_ambient_restoration_subscription(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() || self.pending_ambient_restoration_subscription_installed
+        if crate::warp_wisp::is_active() || self.pending_ambient_restoration_subscription_installed
         {
             return;
         }
@@ -4182,7 +4182,7 @@ impl PaneGroup {
     /// Definitively close the pane. This does not go through the undo close check where we might hide the pane instead of
     /// discarding it.
     fn discard_pane(&mut self, pane_id: PaneId, ctx: &mut ViewContext<Self>) {
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             // Skip ownership transfer for child agent panes (their view
             // canonically owns the conversation).
             if !self.is_child_agent_pane(pane_id) {
@@ -4450,7 +4450,7 @@ impl PaneGroup {
             return;
         }
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             // Re-bind child conversations to their parent before removing child panes.
             self.transfer_child_agent_conversations_to_parents_on_close(pane_id, ctx);
             if let Some(terminal_view) = self.terminal_view_from_pane_id(pane_id, ctx) {
@@ -5460,7 +5460,7 @@ impl PaneGroup {
         border.previous_mouse_location = position;
         if delta != 0. && self.panes.adjust_pane_size(border.border_id, delta, ctx) {
             #[cfg(target_os = "macos")]
-            crate::warp_lite::request_interactive_redraw(ctx);
+            crate::warp_wisp::request_interactive_redraw(ctx);
             ctx.notify();
         }
     }

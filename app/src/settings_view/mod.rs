@@ -1,5 +1,6 @@
 use about_page::AboutPageView;
 use appearance_page::{AppearancePageAction, AppearanceSettingsPageView};
+use controls::settings_text_input;
 use features_page::{FeaturesPageView, FeaturesSettingsPageEvent};
 use itertools::Itertools as _;
 use keybindings::KeybindingsView;
@@ -7,8 +8,8 @@ use pathfinder_geometry::vector::Vector2F;
 use privacy_page::{PrivacyPageView, PrivacyPageViewEvent};
 use settings_file_footer::{SettingsFooterKind, SettingsFooterMouseStates, render_footer};
 use settings_page::{
-    HEADER_PADDING, LITE_NAV_GAP, LITE_NAV_HEIGHT, LITE_NAV_ICON_SIZE, LITE_NAV_PADDING, MatchData,
-    SettingsPage, SettingsPageEvent, SettingsPageMeta, SettingsPageViewHandle,
+    HEADER_PADDING, MatchData, SettingsPage, SettingsPageEvent, SettingsPageMeta,
+    SettingsPageViewHandle, WISP_NAV_GAP, WISP_NAV_ICON_SIZE, WISP_NAV_PADDING,
 };
 use warp_core::channel::ChannelState;
 use warp_core::context_flag::ContextFlag;
@@ -19,14 +20,12 @@ use warp_editor::editor::NavigationKey;
 use warpui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable,
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, Empty,
-    EventHandler, Expanded, Fill, Flex, MainAxisSize, OffsetPositioning, ParentAnchor,
+    EventHandler, Expanded, Fill, Flex, Icon, MainAxisSize, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, Radius, SavePosition, ScrollbarWidth, Shrinkable, Stack,
     Text,
 };
 use warpui::fonts::{Properties, Weight};
 use warpui::keymap::{ContextPredicate, EnabledPredicate, FixedBinding};
-use warpui::ui_components::components::{UiComponent, UiComponentStyles};
-use warpui::ui_components::text_input::TextInput;
 use warpui::{
     Action, AppContext, BlurContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity,
     TypedActionView, UpdateView as _, View, ViewContext, ViewHandle, id,
@@ -53,6 +52,7 @@ use crate::workspace::WorkspaceAction;
 mod about_page;
 mod appearance_page;
 mod billing_format;
+mod controls;
 mod directory_color_add_picker;
 mod features;
 mod features_page;
@@ -87,21 +87,13 @@ const SIDEBAR_WIDTH_DEFAULT: f32 = 200.;
 /// with the designed 24px indent and 8px internal padding.
 const SIDEBAR_WIDTH_WITH_FOOTER: f32 = 248.;
 
-fn search_placeholder() -> String {
-    crate::localization::text_owned(if crate::warp_lite::is_active() {
-        "Search Settings"
-    } else {
-        "Search"
-    })
-}
-
 /// Returns the sidebar width, widened only when the settings-file footer
 /// is enabled. This keeps the wider layout gated with the footer itself so
 /// Preview/Stable users don't see an unexplained 48px width bump before
 /// the feature ships.
 fn sidebar_width() -> f32 {
-    if crate::warp_lite::is_active() {
-        216.
+    if crate::warp_wisp::is_active() {
+        275.
     } else if FeatureFlag::SettingsFile.is_enabled() {
         SIDEBAR_WIDTH_WITH_FOOTER
     } else {
@@ -116,32 +108,6 @@ const POSITION_ID: &str = "settings_pane";
 
 /// Saved-position id for the settings search input.
 pub const SEARCH_EDITOR_POSITION_ID: &str = "settings_search_editor";
-
-fn input_border(appearance: &Appearance, focused: bool) -> Fill {
-    let theme = appearance.theme();
-    if focused {
-        theme.accent().into()
-    } else {
-        theme.foreground().with_opacity(18).into()
-    }
-}
-
-fn settings_text_input(
-    editor: &ViewHandle<EditorView>,
-    appearance: &Appearance,
-    ctx: &AppContext,
-) -> TextInput<EditorView> {
-    let input = appearance.ui_builder().text_input(editor.clone());
-    if !crate::warp_lite::is_active() {
-        return input;
-    }
-    input.with_style(
-        UiComponentStyles::default()
-            .set_border_color(input_border(appearance, editor.is_focused(ctx)))
-            .set_border_width(1.)
-            .set_border_radius(CornerRadius::with_all(Radius::Pixels(6.))),
-    )
-}
 
 /// Saved-position id for a top-level sidebar row.
 ///
@@ -213,7 +179,7 @@ impl Display for SettingsSection {
 
 impl SettingsSection {
     pub(crate) fn navigation_target(self) -> Self {
-        if crate::warp_lite::is_active() && self == Self::About {
+        if crate::warp_wisp::is_active() && self == Self::About {
             Self::Privacy
         } else {
             self
@@ -912,7 +878,8 @@ impl SettingsView {
             let options = SingleLineEditorOptions {
                 text: TextOptions {
                     font_family_override: Some(font_family),
-                    font_size_override: crate::warp_lite::is_active().then_some(13.),
+                    font_size_override: crate::warp_wisp::is_active()
+                        .then_some(controls::LABEL_SIZE),
                     ..Default::default()
                 },
                 // We want "up" and "down" to cycle settings pages.
@@ -921,7 +888,7 @@ impl SettingsView {
                 ..Default::default()
             };
             let mut editor = EditorView::single_line(options, ctx);
-            editor.set_placeholder_text(search_placeholder(), ctx);
+            editor.set_placeholder_text(crate::localization::text_owned("Search"), ctx);
             editor
         });
 
@@ -937,18 +904,14 @@ impl SettingsView {
                         pane.set_title(crate::localization::text_owned("Settings"), ctx);
                     });
                     me.search_editor.update(ctx, |editor, ctx| {
-                        editor.set_placeholder_text(search_placeholder(), ctx);
+                        editor.set_placeholder_text(crate::localization::text_owned("Search"), ctx);
                     });
                     ctx.notify();
                 }
             },
         );
 
-        let context_menu = ctx.add_typed_action_view(|_| {
-            Menu::new()
-                .prevent_interaction_with_other_elements()
-                .with_drop_shadow()
-        });
+        let context_menu = ctx.add_typed_action_view(|_| Menu::context_menu().with_drop_shadow());
         ctx.subscribe_to_view(&context_menu, move |me, _, event, ctx| {
             me.handle_menu_event(event, ctx);
         });
@@ -959,7 +922,7 @@ impl SettingsView {
             SettingsPage::new(keybindings_handle),
             SettingsPage::new(privacy_page_handle),
         ];
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             settings_pages.push(SettingsPage::new(ctx.add_view(AboutPageView::new)));
         }
         let nav_items = settings_pages.iter().map(|page| page.section).collect();
@@ -1460,36 +1423,35 @@ impl SettingsView {
         }
     }
 
-    fn render_search_editor(&self, appearance: &Appearance, ctx: &AppContext) -> Box<dyn Element> {
-        let lite = crate::warp_lite::is_active();
+    fn render_search_editor(&self, appearance: &Appearance) -> Box<dyn Element> {
+        let wisp = crate::warp_wisp::is_active();
         let theme = appearance.theme();
-        let tint = if lite {
-            theme.nonactive_ui_text_color()
+        let (icon, size) = if wisp {
+            (
+                Icon::new(
+                    "bundled/svg/settings-magnifying-glass-lg.svg",
+                    theme.nonactive_ui_text_color().into_solid(),
+                ),
+                WISP_NAV_ICON_SIZE,
+            )
         } else {
-            theme.active_ui_text_color()
-        };
-        const SEARCH_ICON_SIZE: f32 = 16.;
-        let icon_margin = if lite {
-            (LITE_NAV_ICON_SIZE - SEARCH_ICON_SIZE) / 2.
-        } else {
-            4.
+            (
+                icons::Icon::SearchSmall.to_warpui_icon(theme.active_ui_text_color()),
+                16.,
+            )
         };
         let field = Container::new(
             Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_child(
                     Container::new(
-                        ConstrainedBox::new(icons::Icon::SearchSmall.to_warpui_icon(tint).finish())
-                            .with_width(SEARCH_ICON_SIZE)
-                            .with_height(SEARCH_ICON_SIZE)
+                        ConstrainedBox::new(icon.finish())
+                            .with_width(size)
+                            .with_height(size)
                             .finish(),
                     )
-                    .with_uniform_margin(icon_margin)
-                    .with_margin_right(if lite {
-                        icon_margin + LITE_NAV_GAP
-                    } else {
-                        12.
-                    })
+                    .with_uniform_margin(if wisp { 0. } else { 4. })
+                    .with_margin_right(if wisp { WISP_NAV_GAP } else { 12. })
                     .finish(),
                 )
                 .with_child(
@@ -1501,20 +1463,14 @@ impl SettingsView {
                 )
                 .finish(),
         );
-        let field = if lite {
-            let focus_ring = if self.search_editor.is_focused(ctx) {
-                theme.accent().with_opacity(35)
-            } else {
-                theme.foreground().with_opacity(0)
-            };
+        let field = if wisp {
             let field = field
-                .with_horizontal_padding(LITE_NAV_PADDING - 1.)
-                .with_vertical_padding(6.5)
-                .with_border(Border::all(1.).with_border_fill(focus_ring))
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(LITE_NAV_HEIGHT / 2.)))
-                .with_background(theme.foreground().with_opacity(7));
+                .with_horizontal_padding(WISP_NAV_PADDING - 1.)
+                .with_vertical_padding(8.)
+                .with_border(Border::all(1.).with_border_fill(theme.foreground().with_opacity(12)))
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(20.)));
             ConstrainedBox::new(field.finish())
-                .with_height(LITE_NAV_HEIGHT)
+                .with_height(40.)
                 .finish()
         } else {
             field.with_horizontal_margin(16.).finish()
@@ -1524,7 +1480,7 @@ impl SettingsView {
                 .for_single_frame()
                 .finish(),
         )
-        .with_margin_bottom(if lite { 16. } else { 8. })
+        .with_margin_bottom(if wisp { 15. } else { 8. })
         .finish()
     }
 
@@ -1626,9 +1582,9 @@ impl View for SettingsView {
 
         let mut buttons = Flex::column()
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-            .with_child(self.render_search_editor(appearance, app));
+            .with_child(self.render_search_editor(appearance));
 
-        let lite = crate::warp_lite::is_active();
+        let wisp = crate::warp_wisp::is_active();
         for &section in &self.nav_items {
             if let Some((page, match_data)) =
                 settings_pages.iter().find(|(p, _)| p.section == section)
@@ -1644,8 +1600,8 @@ impl View for SettingsView {
                 )
                 .for_single_frame()
                 .finish();
-                if lite {
-                    buttons.add_child(Container::new(button).with_margin_top(2.).finish());
+                if wisp {
+                    buttons.add_child(Container::new(button).with_margin_top(1.).finish());
                 } else {
                     buttons.add_child(button);
                 }
@@ -1668,48 +1624,59 @@ impl View for SettingsView {
             &self.footer_mouse_states,
         );
 
-        let buttons = if lite {
-            Container::new(buttons.finish())
-                .with_padding_left(10.)
-                .finish()
-        } else {
-            buttons.finish()
-        };
-        let scrollable = Container::new(
-            ClippedScrollable::vertical(
+        let scrollable = if wisp {
+            controls::vertical_scroll(
                 self.clipped_scroll_state.clone(),
-                buttons,
-                ScrollbarWidth::Auto,
-                theme.nonactive_ui_detail().into(),
-                theme.active_ui_detail().into(),
-                Fill::None,
-            )
-            .finish(),
-        )
-        .with_padding_top(HEADER_PADDING)
-        .finish();
-
-        let sidebar = ConstrainedBox::new(
-            Container::new(
-                Flex::column()
-                    .with_child(Expanded::new(1., scrollable).finish())
-                    .with_child(footer)
+                Container::new(buttons.finish())
+                    .with_horizontal_padding(12.)
+                    .with_vertical_padding(16.)
                     .finish(),
+                appearance,
             )
-            .with_border(Border::right(SECTION_BORDER_WIDTH).with_border_fill(theme.outline()))
-            .finish(),
-        )
-        .with_width(sidebar_width())
-        .finish();
+        } else {
+            Container::new(
+                ClippedScrollable::vertical(
+                    self.clipped_scroll_state.clone(),
+                    buttons.finish(),
+                    ScrollbarWidth::Auto,
+                    theme.nonactive_ui_detail().into(),
+                    theme.active_ui_detail().into(),
+                    Fill::None,
+                )
+                .finish(),
+            )
+            .with_padding_top(HEADER_PADDING)
+            .finish()
+        };
+
+        let sidebar = Container::new(
+            Flex::column()
+                .with_child(Expanded::new(1., scrollable).finish())
+                .with_child(footer)
+                .finish(),
+        );
+        let sidebar = if wisp {
+            sidebar
+                .with_background(theme.foreground().with_opacity(3))
+                .with_border(
+                    Border::right(0.5).with_border_fill(theme.foreground().with_opacity(10)),
+                )
+        } else {
+            sidebar
+                .with_border(Border::right(SECTION_BORDER_WIDTH).with_border_fill(theme.outline()))
+        };
+        let sidebar = ConstrainedBox::new(sidebar.finish())
+            .with_width(sidebar_width())
+            .finish();
 
         let row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
             .with_main_axis_size(MainAxisSize::Max)
             .with_child(Shrinkable::new(1., sidebar).finish())
-            .with_child(Shrinkable::new(1., page).finish())
+            .with_child(Shrinkable::new(if wisp { 2. } else { 1. }, page).finish())
             .finish();
 
-        let row = if lite {
+        let row = if wisp {
             // Editors consume their own mouse down. Only unfocus on clicks in the surrounding space.
             EventHandler::new(row)
                 .on_left_mouse_down(|ctx, _, _| {
@@ -1777,7 +1744,7 @@ impl TypedActionView for SettingsView {
     fn handle_action(&mut self, action: &SettingsAction, ctx: &mut ViewContext<Self>) {
         match action {
             SettingsAction::SelectAndRefresh(section) => {
-                if crate::warp_lite::is_active() {
+                if crate::warp_wisp::is_active() {
                     ctx.focus_self();
                 }
                 self.set_and_refresh_current_page_internal(*section, false, true, ctx);
@@ -1859,7 +1826,7 @@ impl BackingView for SettingsView {
     }
 
     fn focus_contents(&mut self, ctx: &mut warpui::ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             if !ctx.is_self_or_child_focused() {
                 ctx.focus_self();
             }
@@ -1869,7 +1836,7 @@ impl BackingView for SettingsView {
     }
 
     fn should_render_header(&self, ctx: &AppContext) -> bool {
-        !crate::warp_lite::is_active()
+        !crate::warp_wisp::is_active()
             || self
                 .focus_handle
                 .as_ref()
@@ -1881,7 +1848,7 @@ impl BackingView for SettingsView {
         _ctx: &view::HeaderRenderContext<'_>,
         _app: &AppContext,
     ) -> view::HeaderContent {
-        view::HeaderContent::simple(if crate::warp_lite::is_active() {
+        view::HeaderContent::simple(if crate::warp_wisp::is_active() {
             String::new()
         } else {
             crate::localization::text_owned("Settings")

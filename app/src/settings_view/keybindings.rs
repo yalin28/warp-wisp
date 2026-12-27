@@ -18,11 +18,11 @@ use warpui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 
-use super::SettingsSection;
 use super::settings_page::{
     LocalOnlyIconState, MatchData, PageType, SettingsPageMeta, SettingsPageViewHandle,
     SettingsWidget, render_sub_header,
 };
+use super::{SettingsSection, controls};
 use crate::appearance::Appearance;
 use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
@@ -35,7 +35,7 @@ use crate::util::bindings::{
     CommandBinding, filter_bindings_including_keystroke, reset_keybinding_to_default,
     set_custom_keybinding,
 };
-use crate::{TelemetryEvent, localization, send_telemetry_from_ctx, themes};
+use crate::{TelemetryEvent, localization, send_telemetry_from_ctx, themes, warp_wisp};
 
 const FONT_DELTA: f32 = 2.;
 const CANCEL_SAVE_BUTTONS_SPACING: f32 = 4.0;
@@ -46,12 +46,21 @@ const ROW_HEIGHT: f32 = 28.;
 const EDIT_BUTTONS_BORDER_RADIUS: f32 = 4.0;
 
 pub const SEARCH_PLACEHOLDER: &str = "Search by name or by keys (ex. \"cmd d\")";
+
 const SHORTCUT_CONFLICT_WARNING_TEXT: &str = "This shortcut conflicts with other keybinds";
 const KEYBINDINGS_PAGE_SHORTCUT: &str = "workspace:toggle_keybindings_page";
 const RESET_BUTTON_TEXT: &str = "Default";
 const CANCEL_BUTTON_TEXT: &str = "Cancel";
 const CLEAR_BUTTON_TEXT: &str = "Clear";
 const SAVE_BUTTON_TEXT: &str = "Save";
+
+fn search_placeholder() -> String {
+    localization::text_owned(if warp_wisp::is_active() {
+        "Search by name or keys"
+    } else {
+        SEARCH_PLACEHOLDER
+    })
+}
 
 /// Notifier for custom keybinding changed. Views could subscribe to this for
 /// KeybindingChangedEvent.
@@ -209,7 +218,11 @@ impl KeybindingRow {
             let mut row = Hoverable::new(
                 self.mouse_state_handles.keystroke_row_mouse_state.clone(),
                 |state| {
-                    let background = if state.is_hovered() {
+                    let background = if warp_wisp::is_active() {
+                        state
+                            .is_hovered()
+                            .then(|| appearance.theme().foreground().with_opacity(4).into())
+                    } else if state.is_hovered() {
                         Some(appearance.theme().accent().with_opacity(40).into())
                     } else if index.is_multiple_of(2) {
                         Some(internal_colors::fg_overlay_1(appearance.theme()).into())
@@ -232,7 +245,7 @@ impl KeybindingRow {
 
             row.finish()
         } else {
-            let background = if index.is_multiple_of(2) {
+            let background = if !warp_wisp::is_active() && index.is_multiple_of(2) {
                 Some(internal_colors::fg_overlay_1(appearance.theme()).into())
             } else {
                 None
@@ -244,7 +257,11 @@ impl KeybindingRow {
                 has_conflicting_binding,
                 appearance,
             ))
-            .with_foreground_overlay(appearance.theme().keybinding_row_overlay())
+            .with_foreground_overlay(if warp_wisp::is_active() {
+                appearance.theme().background().with_opacity(40)
+            } else {
+                appearance.theme().keybinding_row_overlay()
+            })
             .finish()
         };
 
@@ -268,7 +285,12 @@ impl KeybindingRow {
             Some(keystroke) => {
                 let mut keyshortcut = appearance.ui_builder().keyboard_shortcut(&keystroke);
 
-                if has_conflicting_binding {
+                if warp_wisp::is_active() {
+                    keyshortcut = keyshortcut.with_style(UiComponentStyles {
+                        font_color: Some(appearance.theme().nonactive_ui_text_color().into_solid()),
+                        ..Default::default()
+                    });
+                } else if has_conflicting_binding {
                     keyshortcut = keyshortcut.with_style(UiComponentStyles {
                         border_width: Some(2.),
                         border_color: Some(themes::theme::Fill::warn().into()),
@@ -313,7 +335,11 @@ impl KeybindingRow {
     ) -> Box<dyn Element> {
         let conflict_warning = if has_conflicting_binding {
             render_text(
-                SHORTCUT_CONFLICT_WARNING_TEXT,
+                if warp_wisp::is_active() {
+                    "Another command also uses this shortcut"
+                } else {
+                    SHORTCUT_CONFLICT_WARNING_TEXT
+                },
                 Some(UiComponentStyles {
                     font_weight: Some(Weight::Bold),
                     ..Default::default()
@@ -333,12 +359,21 @@ impl KeybindingRow {
 
         Container::new(
             Flex::column()
-                .with_child(self.render_summary(
-                    Some(index),
-                    Some(appearance.theme().accent().into()),
-                    has_conflicting_binding,
-                    appearance,
-                ))
+                .with_child(
+                    self.render_summary(
+                        Some(index),
+                        Some(
+                            if warp_wisp::is_active() {
+                                appearance.theme().foreground().with_opacity(5)
+                            } else {
+                                appearance.theme().accent()
+                            }
+                            .into(),
+                        ),
+                        has_conflicting_binding,
+                        appearance,
+                    ),
+                )
                 .with_child(
                     Container::new(new_shortcut_element)
                         .with_margin_bottom(ROW_INTERNAL_VERTICAL_PADDING)
@@ -370,7 +405,11 @@ impl KeybindingRow {
                 .finish(),
         )
         .with_padding_bottom(ROW_INTERNAL_VERTICAL_PADDING)
-        .with_background(appearance.theme().accent().with_opacity(40))
+        .with_background(if warp_wisp::is_active() {
+            appearance.theme().foreground().with_opacity(3)
+        } else {
+            appearance.theme().accent().with_opacity(40)
+        })
         .finish()
     }
 
@@ -490,9 +529,13 @@ impl KeybindingsView {
         let search_editor = {
             let appearance = Appearance::as_ref(ctx);
             let options = SingleLineEditorOptions {
-                text: TextOptions {
-                    font_size_override: Some(appearance.ui_font_size()),
-                    ..Default::default()
+                text: if warp_wisp::is_active() {
+                    controls::editor_text(appearance)
+                } else {
+                    TextOptions {
+                        font_size_override: Some(appearance.ui_font_size()),
+                        ..Default::default()
+                    }
                 },
                 propagate_and_no_op_vertical_navigation_keys:
                     PropagateAndNoOpNavigationKeys::Always,
@@ -511,10 +554,7 @@ impl KeybindingsView {
                     crate::terminal::general_settings::GeneralSettingsChangedEvent::Language { .. }
                 ) {
                     me.search_editor.update(ctx, |editor, ctx| {
-                        editor.set_placeholder_text(
-                            localization::text_owned(SEARCH_PLACEHOLDER),
-                            ctx,
-                        );
+                        editor.set_placeholder_text(search_placeholder(), ctx);
                     });
                     ctx.notify();
                 }
@@ -523,12 +563,23 @@ impl KeybindingsView {
 
         search_editor.update(ctx, |editor, ctx| {
             editor.clear_buffer_and_reset_undo_stack(ctx);
-            editor.set_placeholder_text(localization::text_owned(SEARCH_PLACEHOLDER), ctx);
+            editor.set_placeholder_text(search_placeholder(), ctx);
         });
 
-        let search_bar = ctx.add_typed_action_view(|_| SearchBar::new(search_editor.clone()));
+        let search_bar = ctx.add_typed_action_view(|ctx| {
+            let bar = SearchBar::new(search_editor.clone());
+            if warp_wisp::is_active() {
+                bar.with_style(controls::field_style(Appearance::as_ref(ctx)))
+            } else {
+                bar
+            }
+        });
 
-        let page = PageType::new_monolith(KeybindingsWidget::default(), None, false);
+        let page = PageType::new_monolith(
+            KeybindingsWidget::default(),
+            warp_wisp::is_active().then_some("Keyboard shortcuts"),
+            false,
+        );
         Self {
             page,
             clipped_scroll_state: Default::default(),
@@ -772,7 +823,7 @@ impl SettingsPageMeta for KeybindingsView {
         let lenses: Vec<_> = ctx
             .editable_bindings()
             .filter(|binding| {
-                !crate::warp_lite::is_active()
+                !warp_wisp::is_active()
                     || crate::util::bindings::BindingGroup::is_local(binding.group)
             })
             .collect();
@@ -825,7 +876,7 @@ impl SettingsPageMeta for KeybindingsView {
 
         self.search_editor.update(ctx, |editor, ctx| {
             editor.clear_buffer_and_reset_undo_stack(ctx);
-            editor.set_placeholder_text(localization::text_owned(SEARCH_PLACEHOLDER), ctx);
+            editor.set_placeholder_text(search_placeholder(), ctx);
         });
 
         if allow_steal_focus {
@@ -922,6 +973,29 @@ fn render_button(
     appearance: &Appearance,
     line_color: themes::theme::Fill,
 ) -> Box<dyn Element> {
+    if warp_wisp::is_active() {
+        let label = Text::new_inline(
+            localization::text_owned(text),
+            appearance.ui_font_family(),
+            controls::DETAIL_SIZE,
+        )
+        .with_color(line_color.into())
+        .finish();
+        return ConstrainedBox::new(
+            Container::new(Align::new(label).finish())
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
+                    controls::CONTROL_RADIUS,
+                )))
+                .with_border(
+                    Border::all(1.)
+                        .with_border_fill(appearance.theme().foreground().with_opacity(14)),
+                )
+                .finish(),
+        )
+        .with_width(72.)
+        .with_height(controls::CONTROL_HEIGHT)
+        .finish();
+    }
     Container::new(
         Text::new_inline(
             localization::text_owned(text),
@@ -948,6 +1022,9 @@ fn render_text(
         .ui_builder()
         .wrappable_text(localization::text_owned(text), true);
 
+    if warp_wisp::is_active() {
+        text = text.with_style(UiComponentStyles::default().set_font_size(controls::LABEL_SIZE));
+    }
     if let Some(styles) = styles {
         text = text.with_style(styles);
     }
@@ -996,7 +1073,11 @@ impl KeybindingsWidget {
         bindings: Option<&Vec<CommandBinding>>,
         appearance: &Appearance,
     ) -> Box<dyn Element> {
-        let font_size = appearance.ui_font_size() + FONT_DELTA;
+        let font_size = if warp_wisp::is_active() {
+            controls::DETAIL_SIZE
+        } else {
+            appearance.ui_font_size() + FONT_DELTA
+        };
         let mut description = Flex::column().with_child(render_text(
             "Add your own custom keybindings to existing actions below.",
             Some(UiComponentStyles {
@@ -1096,6 +1177,21 @@ impl KeybindingsWidget {
                     .collect::<Vec<_>>(),
             );
 
+            if warp_wisp::is_active() {
+                let list = controls::vertical_scroll(
+                    view.clipped_scroll_state.clone(),
+                    rows.finish(),
+                    appearance,
+                );
+                return Container::new(list)
+                    .with_vertical_padding(6.)
+                    .with_border(
+                        Border::all(1.)
+                            .with_border_fill(appearance.theme().foreground().with_opacity(9)),
+                    )
+                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(16.)))
+                    .finish();
+            }
             return ClippedScrollable::vertical(
                 view.clipped_scroll_state.clone(),
                 rows.finish(),
@@ -1129,8 +1225,27 @@ impl SettingsWidget for KeybindingsWidget {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        let local_only_icon_state = if !crate::warp_lite::is_active()
-            && *CloudPreferencesSettings::as_ref(app).settings_sync_enabled
+        if warp_wisp::is_active() {
+            let header = super::settings_page::settings_row(
+                render_text(
+                    "Command",
+                    Some(UiComponentStyles::default().set_font_weight(Weight::Semibold)),
+                    appearance,
+                ),
+                ConstrainedBox::new(ChildView::new(&view.search_bar).finish())
+                    .with_width(controls::CONTROL_WIDTH)
+                    .finish(),
+            );
+            return Flex::column()
+                .with_child(self.render_description(view.bindings.as_ref(), appearance))
+                .with_child(Container::new(header).with_vertical_margin(16.).finish())
+                .with_child(
+                    Shrinkable::new(1., self.render_binding_list(view, appearance)).finish(),
+                )
+                .finish();
+        }
+
+        let local_only_icon_state = if *CloudPreferencesSettings::as_ref(app).settings_sync_enabled
         {
             Some(LocalOnlyIconState::Visible {
                 mouse_state: self.local_only_icon_mouse_state.clone(),

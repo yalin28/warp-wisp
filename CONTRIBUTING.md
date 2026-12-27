@@ -165,7 +165,7 @@ If a review (from Oz or a maintainer) leaves your PR with **changes requested** 
 
 ## Development Setup
 
-See [README.md](README.md) and [AGENTS.md](AGENTS.md) for the full engineering guide. Quick start:
+See the [WarpWisp development guide](docs/warp-wisp/development.md) and [AGENTS.md](AGENTS.md) for setup and testing instructions.
 
 ```bash
 ./script/bootstrap   # platform-specific setup

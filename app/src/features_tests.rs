@@ -3,9 +3,9 @@ use std::collections::HashSet;
 use super::{FeatureFlag, apply_channel_defaults};
 
 #[test]
-fn lite_release_keeps_window_features_without_remote_integrations() {
+fn wisp_release_keeps_window_features_without_remote_integrations() {
     let mut flags = HashSet::from([
-        FeatureFlag::WarpLite,
+        FeatureFlag::WarpWisp,
         FeatureFlag::ConfigurableToolbar,
         FeatureFlag::GithubPrPromptChip,
         FeatureFlag::SshRemoteServer,

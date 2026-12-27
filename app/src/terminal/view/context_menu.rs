@@ -2,9 +2,9 @@ use warpui::{SingletonEntity, UpdateView};
 
 use super::{
     AIAgentExchangeId, AIConversationId, AgentModeRewindEntrypoint, AppContext,
-    BlocklistAIHistoryModel, CONTEXT_MENU_WIDTH, ChannelState, ClipboardContent, ContextMenuAction,
-    ContextMenuState, ContextMenuType, EntityId, FeatureFlag, ForkAIConversationParams,
-    ForkFromExchange, ForkedConversationDestination, MenuItem, MenuItemFields, RichContentLink,
+    BlocklistAIHistoryModel, ChannelState, ClipboardContent, ContextMenuAction, ContextMenuState,
+    ContextMenuType, EntityId, FeatureFlag, ForkAIConversationParams, ForkFromExchange,
+    ForkedConversationDestination, MenuItem, MenuItemFields, RichContentLink,
     ServerConversationToken, ServerOutputId, ShareableObject, TerminalAction, TerminalModel,
     TerminalView, Tip, TipHint, Vector2F, ViewContext, fork_label_for_query,
     mark_feature_used_and_write_to_user_defaults,
@@ -487,7 +487,6 @@ impl TerminalView {
     ) {
         ctx.update_view(&self.context_menu, |context_menu, view_ctx| {
             context_menu.set_origin(menu_state.menu_type.origin());
-            context_menu.set_width(CONTEXT_MENU_WIDTH);
             // This will also reset the selection.
             context_menu.set_items(items, view_ctx);
         });

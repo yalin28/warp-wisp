@@ -97,14 +97,18 @@ pub fn render_open_settings_file_button(
     appearance: &Appearance,
     mouse_state: MouseStateHandle,
 ) -> Box<dyn Element> {
-    let label = crate::localization::text_owned(if crate::warp_lite::is_active() {
+    let label = crate::localization::text_owned(if crate::warp_wisp::is_active() {
         "Open configuration file"
     } else {
         "Open settings file"
     });
-    let button = outlined_file_button(appearance, mouse_state, label)
-        .on_click(|ctx, _, _| ctx.dispatch_typed_action(WorkspaceAction::OpenSettingsFile))
-        .finish();
+    let button = if crate::warp_wisp::is_active() {
+        super::controls::action_button(appearance, mouse_state, Icon::Code2, label)
+    } else {
+        outlined_file_button(appearance, mouse_state, label)
+    }
+    .on_click(|ctx, _, _| ctx.dispatch_typed_action(WorkspaceAction::OpenSettingsFile))
+    .finish();
     SavePosition::new(button, "open_settings_file")
         .for_single_frame()
         .finish()
@@ -304,7 +308,7 @@ pub fn render_footer(
 ) -> Box<dyn Element> {
     let inner: Box<dyn Element> = match kind {
         SettingsFooterKind::Hidden => return Empty::new().finish(),
-        SettingsFooterKind::OpenButton if crate::warp_lite::is_active() => {
+        SettingsFooterKind::OpenButton if crate::warp_wisp::is_active() => {
             return Empty::new().finish();
         }
         SettingsFooterKind::OpenButton => render_open_settings_file_button(
@@ -324,7 +328,7 @@ pub fn render_footer(
     };
 
     Container::new(inner)
-        .with_uniform_padding(if crate::warp_lite::is_active() {
+        .with_uniform_padding(if crate::warp_wisp::is_active() {
             10.
         } else {
             FOOTER_PADDING

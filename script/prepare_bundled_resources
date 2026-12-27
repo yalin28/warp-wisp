@@ -16,9 +16,10 @@
 #                           stable). Used to include channel-gated skills.
 #
 # Environment variables:
-#   SKIP_BUNDLED_SKILLS: Set to "1" for the Lite desktop app. Other OSS
+#   SKIP_BUNDLED_SKILLS: Set to "1" for the WarpWisp desktop app. Other OSS
 #                        binaries still use bundled Agent and MCP skills.
-#   WARP_LITE_FEATURES: Cargo features of the macOS Lite app used for license attribution.
+#   WARP_WISP_FEATURES: Cargo features of the macOS WarpWisp app used for license attribution.
+#   WARP_WISP_LICENSES_SOURCE: Cargo notices generated for the same WarpWisp commit and features.
 #   SKIP_SETTINGS_SCHEMA: Set to "1" to skip generating the JSON settings
 #                         schema. By default the schema is always generated
 #                         so that production bundles never accidentally omit it.
@@ -101,7 +102,8 @@ fi
 ADDITIONAL_LICENSES=(
     "Alacritty (alacritty_terminal)|Apache-2.0|crates/warp_terminal/src/model/LICENSE-ALACRITTY"
     "Hack Font|MIT|app/assets/bundled/fonts/hack/LICENSE.md"
-    "Roboto Font|SIL Open Font License|app/assets/bundled/fonts/roboto/LICENSE.txt"
+    "Roboto 2.137|Apache-2.0|app/assets/bundled/fonts/roboto/LICENSE-APACHE.txt"
+    "Roboto Flex Semibold|OFL-1.1|app/assets/bundled/fonts/roboto/LICENSE.txt"
     "bash-preexec|MIT|app/assets/bundled/bootstrap/bash-preexec-LICENSE.md"
     "rudder-sdk-rust|MIT|app/src/server/telemetry/LICENSE-RUDDER-SDK-RUST.txt"
     "Windows Terminal|MIT|app/assets/windows/LICENSE-WINDOWS-TERMINAL"
@@ -115,8 +117,13 @@ fi
 if [ -z "$NO_LICENSES" ]; then
   LICENSES_OUTPUT="$DEST_DIR/THIRD_PARTY_LICENSES.txt"
   echo "Generating third-party licenses at $LICENSES_OUTPUT"
-  if [[ "$CHANNEL" == oss && -n "${WARP_LITE_FEATURES:-}" ]]; then
-    python3 "$SCRIPT_DIR/macos/warp_lite_licenses.py" "$WARP_LITE_FEATURES" > "$LICENSES_OUTPUT"
+  if [[ "$CHANNEL" == oss && -n "${WARP_WISP_FEATURES:-}" ]]; then
+    if [[ -n "${WARP_WISP_LICENSES_SOURCE:-}" ]]; then
+      test -s "$WARP_WISP_LICENSES_SOURCE"
+      cp "$WARP_WISP_LICENSES_SOURCE" "$LICENSES_OUTPUT"
+    else
+      python3 "$SCRIPT_DIR/macos/warp_wisp_licenses.py" "$WARP_WISP_FEATURES" > "$LICENSES_OUTPUT"
+    fi
   else
     cargo about generate \
         --workspace \

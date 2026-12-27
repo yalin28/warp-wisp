@@ -6,10 +6,11 @@ use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
 
 use crate::appearance::Appearance;
-use crate::editor::{EditorView, Event as EditorEvent, SingleLineEditorOptions, TextOptions};
+use crate::editor::{EditorView, Event as EditorEvent, SingleLineEditorOptions};
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::TelemetryEvent;
-use crate::settings_view::features_page::render_group;
+use crate::settings_view::controls::{self, settings_dropdown};
+use crate::settings_view::settings_page::render_group;
 use crate::settings_view::settings_text_input;
 use crate::terminal::session_settings::*;
 use crate::view_components::dropdown::TOP_MENU_BAR_HEIGHT;
@@ -46,14 +47,14 @@ pub struct WorkingDirectoryView {
 impl WorkingDirectoryView {
     pub fn new(ctx: &mut ViewContext<Self>) -> Self {
         let working_directory_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
             init_top_level_dropdown(&mut dropdown, ctx);
             dropdown
         });
         let working_directory_editor = create_editor(None, ctx);
 
         let new_window_working_directory_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
             init_per_source_dropdown(&mut dropdown, NewSessionSource::Window, ctx);
             dropdown
         });
@@ -61,14 +62,14 @@ impl WorkingDirectoryView {
             create_editor(Some(NewSessionSource::Window), ctx);
 
         let new_tab_working_directory_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
             init_per_source_dropdown(&mut dropdown, NewSessionSource::Tab, ctx);
             dropdown
         });
         let new_tab_working_directory_editor = create_editor(Some(NewSessionSource::Tab), ctx);
 
         let split_pane_working_directory_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = Dropdown::new(ctx);
+            let mut dropdown = settings_dropdown(ctx);
             init_per_source_dropdown(&mut dropdown, NewSessionSource::SplitPane, ctx);
             dropdown
         });
@@ -131,6 +132,53 @@ impl View for WorkingDirectoryView {
 
         let settings = SessionSettings::as_ref(app);
         let config = &settings.working_directory_config;
+
+        if crate::warp_wisp::is_active() {
+            let mut column = Flex::column()
+                .with_spacing(14.)
+                .with_child(controls::path_setting(
+                    "Working directory for new sessions",
+                    &self.working_directory_dropdown,
+                    (config.global.mode == WorkingDirectoryMode::CustomDir
+                        && !config.advanced_mode)
+                        .then_some(&self.working_directory_editor),
+                    true,
+                    appearance,
+                    app,
+                ));
+            if config.advanced_mode {
+                for (label, dropdown, editor, mode) in [
+                    (
+                        "New window",
+                        &self.new_window_working_directory_dropdown,
+                        &self.new_window_working_directory_editor,
+                        config.new_window.mode,
+                    ),
+                    (
+                        "New tab",
+                        &self.new_tab_working_directory_dropdown,
+                        &self.new_tab_working_directory_editor,
+                        config.new_tab.mode,
+                    ),
+                    (
+                        "Split pane",
+                        &self.split_pane_working_directory_dropdown,
+                        &self.split_pane_working_directory_editor,
+                        config.split_pane.mode,
+                    ),
+                ] {
+                    column.add_child(controls::path_setting(
+                        label,
+                        dropdown,
+                        (mode == WorkingDirectoryMode::CustomDir).then_some(editor),
+                        true,
+                        appearance,
+                        app,
+                    ));
+                }
+            }
+            return column.finish();
+        }
 
         let mut column = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Stretch);
         column.add_child(render_row(
@@ -279,8 +327,10 @@ fn render_row(
         row.add_child(
             Shrinkable::new(
                 1.,
-                settings_text_input(editor, appearance, ctx)
-                    .with_style(UiComponentStyles {
+                settings_text_input(
+                    editor,
+                    appearance,
+                    UiComponentStyles {
                         height: Some(TOP_MENU_BAR_HEIGHT),
                         font_color: Some(pathfinder_color::ColorU::black()),
                         font_size: Some(appearance.ui_font_size()),
@@ -288,9 +338,11 @@ fn render_row(
                         margin: Some(Coords::default().left(8.).right(8.)),
                         background: Some(appearance.theme().surface_2().into()),
                         ..Default::default()
-                    })
-                    .build()
-                    .finish(),
+                    },
+                    ctx,
+                )
+                .build()
+                .finish(),
             )
             .finish(),
         );
@@ -324,7 +376,9 @@ fn init_top_level_dropdown(
     let advanced_item_index = items.len() - 1;
     dropdown.set_menu_header_text_override(crate::localization::text_owned);
     dropdown.set_items(items, ctx);
-    dropdown.set_top_bar_max_width(200.);
+    if !crate::warp_wisp::is_active() {
+        dropdown.set_top_bar_max_width(200.);
+    }
 
     let config = &SessionSettings::as_ref(ctx).working_directory_config;
     if config.advanced_mode {
@@ -355,7 +409,9 @@ fn init_per_source_dropdown(
     .collect_vec();
     dropdown.set_menu_header_text_override(crate::localization::text_owned);
     dropdown.set_items(items, ctx);
-    dropdown.set_top_bar_max_width(200.);
+    if !crate::warp_wisp::is_active() {
+        dropdown.set_top_bar_max_width(200.);
+    }
 
     let config = &SessionSettings::as_ref(ctx).working_directory_config;
     let source_config = match source {
@@ -374,7 +430,7 @@ fn create_editor(
     let editor = {
         let appearance = Appearance::as_ref(ctx);
         let options = SingleLineEditorOptions {
-            text: TextOptions::ui_font_size(appearance),
+            text: controls::editor_text(appearance),
             ..Default::default()
         };
         ctx.add_typed_action_view(|ctx| {

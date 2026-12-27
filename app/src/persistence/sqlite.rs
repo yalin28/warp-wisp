@@ -148,7 +148,7 @@ pub fn initialize(
         Ok(mut conn) => {
             let mut persisted_data = read_persisted_data(&mut conn, ctx, data_scope);
 
-            if persisted_data.is_none() && crate::warp_lite::is_active() {
+            if persisted_data.is_none() && crate::warp_wisp::is_active() {
                 show_storage_error(ctx, &database_path);
                 return (None, None);
             }
@@ -202,7 +202,7 @@ fn show_storage_error(ctx: &mut AppContext, path: &Path) {
 
     use crate::localization::text_owned;
 
-    if cfg!(target_os = "macos") && crate::warp_lite::is_active() {
+    if cfg!(target_os = "macos") && crate::warp_wisp::is_active() {
         let message = text_owned(
             "Database writes are disabled for this session. Quit Warp and check disk space and permissions before retrying.",
         );
@@ -400,7 +400,7 @@ pub(super) fn init_db(scope: &PersistenceScope) -> Result<SqliteConnection> {
     }
 
     if matches!(scope, PersistenceScope::App) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             let old = warp_core::paths::state_dir().join(WARP_SQLITE_FILE_NAME);
             import_legacy_database(&old, &db_path)?;
         } else {
@@ -1009,7 +1009,7 @@ fn save_app_state(conn: &mut SqliteConnection, app_state: &AppState) -> Result<(
         diesel::delete(schema::tabs::dsl::tabs).execute(conn)?;
         diesel::delete(schema::tab_groups::dsl::tab_groups).execute(conn)?;
         diesel::delete(schema::windows::dsl::windows).execute(conn)?;
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             diesel::delete(schema::active_mcp_servers::dsl::active_mcp_servers).execute(conn)?;
         }
         diesel::delete(schema::panels::dsl::panels).execute(conn)?;
@@ -1235,7 +1235,7 @@ fn save_app_state(conn: &mut SqliteConnection, app_state: &AppState) -> Result<(
             .values(new_app)
             .execute(conn)?;
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             // Save active MCP servers
             let active_mcp_servers: Vec<NewActiveMCPServer> = app_state
                 .running_mcp_servers
@@ -2277,7 +2277,7 @@ fn read_node(
     conn: &mut SqliteConnection,
     node: model::PaneNode,
 ) -> Result<Option<PaneNodeSnapshot>> {
-    let lite = crate::warp_lite::is_active();
+    let wisp = crate::warp_wisp::is_active();
     match node.is_leaf {
         true => {
             let pane = schema::pane_leaves::dsl::pane_leaves
@@ -2285,7 +2285,7 @@ fn read_node(
                 .first::<model::PaneLeaf>(conn)?;
 
             // Skip retired kinds before touching their potentially missing backing records.
-            if lite && !matches!(pane.kind.as_str(), TERMINAL_PANE_KIND | SETTINGS_PANE_KIND) {
+            if wisp && !matches!(pane.kind.as_str(), TERMINAL_PANE_KIND | SETTINGS_PANE_KIND) {
                 return Ok(None);
             }
 
@@ -2326,7 +2326,7 @@ fn read_node(
                         conversation_ids_to_restore,
                         active_conversation_id,
                     };
-                    if lite {
+                    if wisp {
                         snapshot.llm_model_override = None;
                         snapshot.active_profile_id = None;
                         snapshot.conversation_ids_to_restore.clear();
@@ -2529,7 +2529,7 @@ fn read_node(
                     Ok(Some(child)) => children.push((flex, child)),
                     Ok(None) => continue,
                     Err(err)
-                        if lite && matches!(err.downcast_ref::<Error>(), Some(Error::NotFound)) =>
+                        if wisp && matches!(err.downcast_ref::<Error>(), Some(Error::NotFound)) =>
                     {
                         continue;
                     }
@@ -2537,7 +2537,7 @@ fn read_node(
                 }
             }
 
-            if lite && children.len() < 2 {
+            if wisp && children.len() < 2 {
                 // The parent retains this branch's weight when its only child moves up.
                 return Ok(children.pop().map(|(_, child)| child));
             }
@@ -2667,7 +2667,7 @@ fn read_sqlite_data(
                             pinned: group.pinned,
                         });
                     }
-                    let lite = crate::warp_lite::is_active();
+                    let wisp = crate::warp_wisp::is_active();
                     let active_index = usize::try_from(window.active_tab_index).unwrap_or(0);
                     let mut tab_index = active_index;
                     let saved_tabs: Vec<_> = tabs_for_window
@@ -2675,7 +2675,7 @@ fn read_sqlite_data(
                         .enumerate()
                         .filter_map(|(index, tab)| {
                             let Some(root) = read_root_node(conn, tab.id).ok().flatten() else {
-                                if lite && index < active_index {
+                                if wisp && index < active_index {
                                     tab_index -= 1;
                                 }
                                 return None;
@@ -2726,7 +2726,7 @@ fn read_sqlite_data(
                         active_window_index = Some(idx);
                     }
 
-                    if lite {
+                    if wisp {
                         // Prefer the next surviving tab, or the previous one at the end.
                         tab_index = tab_index.min(saved_tabs.len().saturating_sub(1));
                         tab_groups_snapshots.retain(|group| {
@@ -2799,7 +2799,7 @@ fn read_sqlite_data(
                         active_tab_index: tab_index,
                         team_uid: window
                             .team_uid
-                            .filter(|_| !crate::warp_lite::is_active())
+                            .filter(|_| !crate::warp_wisp::is_active())
                             .and_then(|persisted_team_uid| {
                                 ServerId::try_from(persisted_team_uid).ok()
                             }),
@@ -2821,7 +2821,7 @@ fn read_sqlite_data(
         let restored_blocks = get_all_restored_blocks(conn)?;
 
         // Load active MCP servers from database
-        let running_mcp_servers = if !crate::warp_lite::is_active() {
+        let running_mcp_servers = if !crate::warp_wisp::is_active() {
             load_active_mcp_servers(conn)?
         } else {
             Default::default()
@@ -2838,7 +2838,7 @@ fn read_sqlite_data(
     };
 
     let mut cloud_objects: Vec<Box<dyn CloudObject>> = Vec::new();
-    let load_cloud_data = !crate::warp_lite::is_active();
+    let load_cloud_data = !crate::warp_wisp::is_active();
     if load_cloud_data {
         let read_context = load_cloud_object_read_context(conn, current_user_id)?;
         cloud_objects.extend(
@@ -3103,7 +3103,7 @@ impl From<StartedCommandMetadata> for model::NewCommand {
             git_branch: metadata.git_branch,
             cloud_workflow_id: metadata
                 .cloud_workflow_id
-                .filter(|_| !crate::warp_lite::is_active())
+                .filter(|_| !crate::warp_wisp::is_active())
                 .map(|id| id.sqlite_uid_hash(ObjectIdType::Workflow)),
             workflow_command: metadata.workflow_command,
             is_agent_executed: Some(metadata.is_agent_executed),

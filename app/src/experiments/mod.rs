@@ -292,7 +292,7 @@ pub trait Experiment<T: Experiment<T>>: FromStr {
     where
         <T as FromStr>::Err: fmt::Debug,
     {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return None;
         }
         // Check if we have cached the group assignment in memory.

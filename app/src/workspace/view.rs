@@ -104,7 +104,7 @@ use warpui::platform::{
     Cursor, FilePickerConfiguration, FullscreenState, SystemTheme, TerminationMode,
 };
 use warpui::text_layout::ClipConfig;
-#[cfg(not(feature = "warp_lite"))]
+#[cfg(not(feature = "warp_wisp"))]
 use warpui::ui_components::button::Button;
 use warpui::ui_components::button::ButtonTooltipPosition;
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
@@ -215,7 +215,7 @@ use crate::cloud_object::{
     CloudObject, GenericStringObjectFormat, JsonObjectType, ObjectType, Owner,
 };
 use crate::code::buffer_location::LocalOrRemotePath;
-#[cfg(not(feature = "warp_lite"))]
+#[cfg(not(feature = "warp_wisp"))]
 use crate::code::editor::{add_color, remove_color};
 #[cfg(feature = "local_fs")]
 use crate::code_review::CodeReviewTelemetryEvent;
@@ -382,7 +382,7 @@ use crate::tips::{TipsEvent, TipsView};
 use crate::ui_components::avatar::{Avatar, AvatarContent};
 #[cfg(target_family = "wasm")]
 use crate::ui_components::blended_colors;
-#[cfg(not(feature = "warp_lite"))]
+#[cfg(not(feature = "warp_wisp"))]
 use crate::ui_components::buttons::combo_inner_button;
 use crate::ui_components::buttons::icon_button_with_color;
 use crate::ui_components::icons;
@@ -496,7 +496,7 @@ const MAX_FONT_SIZE: f32 = 25.0;
 const FONT_SIZE_INCREMENT: f32 = 1.0;
 
 fn tab_bar_height() -> f32 {
-    if crate::warp_lite::uses_capsule_tab_bar() {
+    if crate::warp_wisp::uses_capsule_tab_bar() {
         42.
     } else {
         PANEL_HEADER_HEIGHT
@@ -1652,19 +1652,19 @@ impl Workspace {
         // panel's right-click handler that opens the new-session dropdown).
         // `with_safe_triangle` lets the move-to-group sidecar suppress hover
         // on intermediate items as the cursor moves toward it.
-        let tab_right_click_menu = ctx.add_typed_action_view(|_| {
-            let menu = Menu::new()
-                .with_safe_triangle()
-                .prevent_interaction_with_other_elements();
-            if crate::warp_lite::is_active() {
-                menu.with_width(242.).with_menu_variant(MenuVariant::Inset)
-            } else {
-                menu
-            }
-        });
+        let tab_right_click_menu =
+            ctx.add_typed_action_view(|_| Menu::context_menu().with_safe_triangle());
         ctx.subscribe_to_view(&tab_right_click_menu, move |me, _, event, ctx| {
             me.handle_tab_right_click_menu_event(event, ctx);
         });
+
+        let scrollable_variant = || {
+            if crate::warp_wisp::is_active() {
+                MenuVariant::InsetScrollable(Default::default())
+            } else {
+                MenuVariant::scrollable()
+            }
+        };
 
         // Currently setting the width to 300 px as a middle ground that looks
         // ok when the shells show the path to the executables, and when they
@@ -1672,23 +1672,18 @@ impl Workspace {
         // `max_width` and `min_width` instead, so we can allow the menu to
         // grow as needed.
         let new_session_menu = ctx.add_typed_action_view(|ctx| {
-            if FeatureFlag::ShellSelector.is_enabled() {
+            let menu = Menu::new()
+                .with_width(NEW_SESSION_MENU_WIDTH)
+                .with_menu_variant(scrollable_variant())
+                .with_safe_triangle()
+                .with_ignore_hover_when_covered()
+                .prevent_interaction_with_other_elements();
+            if !crate::warp_wisp::is_active() && FeatureFlag::ShellSelector.is_enabled() {
                 let theme = Appearance::as_ref(ctx).theme();
-                Menu::new()
-                    .with_width(NEW_SESSION_MENU_WIDTH)
-                    .with_menu_variant(MenuVariant::scrollable())
-                    .with_border(Border::all(1.).with_border_color(theme.outline().into()))
+                menu.with_border(Border::all(1.).with_border_color(theme.outline().into()))
                     .with_drop_shadow()
-                    .with_safe_triangle()
-                    .with_ignore_hover_when_covered()
-                    .prevent_interaction_with_other_elements()
             } else {
-                Menu::new()
-                    .with_width(NEW_SESSION_MENU_WIDTH)
-                    .with_menu_variant(MenuVariant::scrollable())
-                    .with_safe_triangle()
-                    .with_ignore_hover_when_covered()
-                    .prevent_interaction_with_other_elements()
+                menu
             }
         });
         ctx.subscribe_to_view(&new_session_menu, move |me, _, event, ctx| {
@@ -1699,7 +1694,7 @@ impl Workspace {
             let mut menu = Menu::new()
                 .without_item_action_dispatch()
                 .with_width(NEW_SESSION_SIDECAR_WIDTH)
-                .with_menu_variant(MenuVariant::scrollable());
+                .with_menu_variant(scrollable_variant());
             menu.set_height(400.);
             menu
         });
@@ -1713,7 +1708,7 @@ impl Workspace {
             let mut menu = Menu::new()
                 .with_width(MOVE_TO_GROUP_SIDECAR_WIDTH)
                 .with_drop_shadow()
-                .with_menu_variant(MenuVariant::scrollable());
+                .with_menu_variant(scrollable_variant());
             menu.set_height(300.);
             menu
         });
@@ -2146,13 +2141,12 @@ impl Workspace {
         });
     }
 
-    /// Pushes the current settings-file error + banner-dismissal state into
-    /// the settings pane so its nav-rail footer ("Open settings file" button
-    /// or inline error alert) stays in sync with the workspace banner.
+    /// Mirrors the current settings-file error and banner-dismissal state into the settings pane's
+    /// nav-rail footer when the pane is available.
     fn sync_settings_error_state_into_settings_pane(&mut self, ctx: &mut ViewContext<Self>) {
         let error = self.settings_file_error.clone();
         let dismissed = self.settings_error_banner_dismissed;
-        self.settings_pane.update(ctx, |view, ctx| {
+        let _ = self.settings_pane.try_update(ctx, |view, ctx| {
             view.set_settings_error_state(error, dismissed, ctx);
         });
     }
@@ -2213,7 +2207,7 @@ impl Workspace {
         let resizable_data = ResizableData::handle(ctx);
         let window_id = ctx.window_id();
         #[cfg(target_os = "macos")]
-        if crate::warp_lite::is_active()
+        if crate::warp_wisp::is_active()
             && let Some(window) = ctx.windows().platform_window(window_id)
         {
             use warpui::platform::mac::WindowExt;
@@ -2260,7 +2254,7 @@ impl Workspace {
             me.handle_palette_event(event, ctx);
         });
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             let auth_manager = AuthManager::handle(ctx);
             ctx.subscribe_to_model(&auth_manager, Self::handle_auth_manager_event);
         }
@@ -2331,7 +2325,7 @@ impl Workspace {
         );
 
         let workflow_modal =
-            (!crate::warp_lite::is_active()).then(|| Self::build_workflow_modal(ctx));
+            (!crate::warp_wisp::is_active()).then(|| Self::build_workflow_modal(ctx));
 
         let theme_creator_modal = Self::build_theme_creator_modal(ctx);
 
@@ -2402,12 +2396,12 @@ impl Workspace {
             me.handle_left_panel_event(event, ctx);
         });
 
-        let right_panel_view = (!crate::warp_lite::is_active())
+        let right_panel_view = (!crate::warp_wisp::is_active())
             .then(|| ctx.add_typed_action_view(RightPanelView::new));
 
         ctx.observe(&tips_completed, Workspace::on_tips_model_changed);
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &BlocklistAIHistoryModel::handle(ctx),
                 Self::handle_history_model_event,
@@ -2457,7 +2451,7 @@ impl Workspace {
         #[cfg(target_family = "wasm")]
         let view_cloud_runs_button = Self::build_view_cloud_runs_button(ctx);
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(&WarpDriveSettings::handle(ctx), |me, _, event, ctx| {
                 if let WarpDriveSettingsChangedEvent::EnableWarpDrive { .. } = event {
                     me.update_left_panel_available_views(ctx);
@@ -2486,9 +2480,9 @@ impl Workspace {
         let agent_toolbar_editor_modal = Self::build_agent_toolbar_editor_modal(ctx);
 
         #[cfg(any(test, feature = "cloud_sync"))]
-        let import_modal = (!crate::warp_lite::is_active()).then(|| Self::build_import_modal(ctx));
+        let import_modal = (!crate::warp_wisp::is_active()).then(|| Self::build_import_modal(ctx));
 
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             #[cfg(any(test, feature = "server_transport"))]
             Self::observe_server_api(ctx);
         }
@@ -2497,11 +2491,7 @@ impl Workspace {
         Self::subscribe_to_tab_config_errors(toast_stack.clone(), ctx);
         Self::subscribe_to_settings_errors(ctx);
 
-        let user_menu = ctx.add_typed_action_view(|_| {
-            Menu::new()
-                .with_drop_shadow()
-                .prevent_interaction_with_other_elements()
-        });
+        let user_menu = ctx.add_typed_action_view(|_| Menu::context_menu().with_drop_shadow());
         ctx.subscribe_to_view(&user_menu, |me, _, event, ctx| {
             if let MenuEvent::Close { .. } = event {
                 me.is_user_menu_open = false;
@@ -3255,7 +3245,7 @@ impl Workspace {
                 entry_focus: GlobalSearchEntryFocus::Results,
             },
             LeftPanelDisplayedTab::WarpDrive => return,
-            LeftPanelDisplayedTab::ConversationListView if crate::warp_lite::is_active() => return,
+            LeftPanelDisplayedTab::ConversationListView if crate::warp_wisp::is_active() => return,
             LeftPanelDisplayedTab::ConversationListView => ToolPanelView::ConversationListView,
         };
 
@@ -3329,7 +3319,7 @@ impl Workspace {
         is_ambient_agent: bool,
         ctx: &mut ViewContext<Self>,
     ) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let new_pane_group = ctx.add_typed_action_view(|ctx| {
@@ -4112,7 +4102,7 @@ impl Workspace {
         ambient_agent_task_id: Option<AmbientAgentTaskId>,
         ctx: &mut ViewContext<Self>,
     ) {
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             let window_id = ctx.window_id();
             ActiveAgentViewsModel::handle(ctx).update(ctx, |model, ctx| {
                 model.handle_pane_focus_change(
@@ -4936,7 +4926,7 @@ impl Workspace {
             } => match location {
                 LocalOrRemotePath::Local(path) => {
                     #[cfg(feature = "local_fs")]
-                    if crate::warp_lite::is_active()
+                    if crate::warp_wisp::is_active()
                         && path.is_file()
                         && matches!(
                             target,
@@ -5015,7 +5005,7 @@ impl Workspace {
     }
 
     fn export_all_warp_drive_objects(&mut self, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let window_id = ctx.window_id();
@@ -5278,7 +5268,7 @@ impl Workspace {
             return;
         }
 
-        let anchor = if crate::warp_lite::is_active() {
+        let anchor = if crate::warp_wisp::is_active() {
             let position = ctx
                 .element_position_by_id_at_last_frame(
                     self.window_id,
@@ -6274,7 +6264,7 @@ impl Workspace {
     /// Opens the Warp Drive object identified by `uid` in a new pane
     /// if it has a pane representation.
     fn open_warp_drive_object_in_new_pane(&mut self, uid: &ObjectUid, ctx: &mut ViewContext<Self>) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let Some(object) = CloudModel::as_ref(ctx).get_by_uid(uid) else {
@@ -6315,7 +6305,7 @@ impl Workspace {
         settings: &OpenWarpDriveObjectSettings,
         ctx: &mut ViewContext<Self>,
     ) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         // If running workflows is supported, do so. Otherwise, or if the workflow isn't in memory,
@@ -6346,7 +6336,7 @@ impl Workspace {
         mode: WorkflowViewMode,
         ctx: &mut ViewContext<Self>,
     ) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let workflow_manager = WorkflowManager::handle(ctx);
@@ -6386,7 +6376,7 @@ impl Workspace {
         reload: bool,
         ctx: &mut ViewContext<Self>,
     ) {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return;
         }
         let env_var_collection_manager = EnvVarCollectionManager::handle(ctx);
@@ -7051,7 +7041,7 @@ impl Workspace {
     }
 
     fn user_menu_items(&self) -> Vec<MenuItem<WorkspaceAction>> {
-        if FeatureFlag::WarpLite.is_enabled() {
+        if FeatureFlag::WarpWisp.is_enabled() {
             let mut items = vec![
                 MenuItemFields::new("Settings")
                     .with_on_select_action(WorkspaceAction::ShowSettings)
@@ -7087,7 +7077,7 @@ impl Workspace {
                 .into_item(),
         );
 
-        if !FeatureFlag::WarpLite.is_enabled() {
+        if !FeatureFlag::WarpWisp.is_enabled() {
             items.push(
                 MenuItemFields::new("Upgrade")
                     .with_on_select_action(WorkspaceAction::ShowUpgrade)
@@ -7145,7 +7135,7 @@ impl Workspace {
                 self.show_tab_group_right_click_menu = None;
                 self.show_tab_selection_right_click_menu = None;
                 self.hide_move_to_group_sidecar(ctx);
-                if crate::warp_lite::is_active()
+                if crate::warp_wisp::is_active()
                     && !via_select_item
                     && self.tab_right_click_menu.is_focused(ctx)
                 {
@@ -11366,7 +11356,7 @@ impl Workspace {
         match mode {
             PaletteMode::Command => {
                 self.open_command_palette(ctx);
-                if crate::warp_lite::is_active()
+                if crate::warp_wisp::is_active()
                     && matches!(source, PaletteSource::TitleBarSearchBar)
                 {
                     self.palette.update(ctx, |view, ctx| {
@@ -11408,7 +11398,7 @@ impl Workspace {
         with_content: Option<&str>,
         ctx: &mut ViewContext<Self>,
     ) {
-        if crate::warp_lite::is_active()
+        if crate::warp_wisp::is_active()
             && matches!(
                 palette_mode,
                 PaletteMode::Conversations | PaletteMode::WarpDrive
@@ -11439,7 +11429,7 @@ impl Workspace {
         source: PaletteSource,
         ctx: &mut ViewContext<Self>,
     ) {
-        if crate::warp_lite::is_active()
+        if crate::warp_wisp::is_active()
             && matches!(
                 palette_mode,
                 PaletteMode::Conversations | PaletteMode::WarpDrive
@@ -11561,7 +11551,7 @@ impl Workspace {
                 #[cfg(any(test, feature = "server_transport"))]
                 self.open_network_log_pane(ctx);
             }
-            SettingsViewEvent::OpenWarpDrive if !FeatureFlag::WarpLite.is_enabled() => {
+            SettingsViewEvent::OpenWarpDrive if !FeatureFlag::WarpWisp.is_enabled() => {
                 self.close_all_overlays(ctx);
                 ctx.notify();
             }
@@ -12364,7 +12354,7 @@ impl Workspace {
             pane_group::Event::OpenWarpDriveLink {
                 open_warp_drive_args,
             } => {
-                if crate::warp_lite::is_active() {
+                if crate::warp_wisp::is_active() {
                     return;
                 }
                 let object_found = CloudModel::as_ref(ctx)
@@ -13498,7 +13488,7 @@ impl Workspace {
         fallback_behavior: TerminalSessionFallbackBehavior,
         ctx: &mut ViewContext<Self>,
     ) {
-        if crate::warp_lite::is_active() && matches!(workflow, WorkflowType::Cloud(_)) {
+        if crate::warp_wisp::is_active() && matches!(workflow, WorkflowType::Cloud(_)) {
             return;
         }
         // View-only sessions should not be able to run workflows
@@ -14924,7 +14914,7 @@ impl Workspace {
                 TabBarHoverIndex::BeforeTab { .. } => false,
             });
 
-        let show_leading_divider = crate::warp_lite::uses_capsule_tab_bar()
+        let show_leading_divider = crate::warp_wisp::uses_capsule_tab_bar()
             && !tab_bar_state.is_any_tab_dragging
             && tab_index > 0
             && tab_bar_state.active_tab_index != Some(tab_index - 1)
@@ -15583,7 +15573,7 @@ impl Workspace {
     }
 
     fn left_panel_tooltip(&self, ctx: &AppContext) -> &'static str {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             let group = self.active_tab_pane_group().as_ref(ctx);
             if Self::tools_panel_unavailable(group) {
                 return "Switch to a terminal tab to open the directory";
@@ -15608,7 +15598,7 @@ impl Workspace {
     }
 
     fn tools_panel_unavailable(pane_group: &PaneGroup) -> bool {
-        crate::warp_lite::is_active()
+        crate::warp_wisp::is_active()
             && !Self::should_enable_file_tree_and_global_search_for_pane_group(pane_group)
     }
 
@@ -15624,7 +15614,7 @@ impl Workspace {
             })
     }
 
-    #[cfg(not(feature = "warp_lite"))]
+    #[cfg(not(feature = "warp_wisp"))]
     fn render_right_panel_button(
         &self,
         appearance: &Appearance,
@@ -15774,7 +15764,7 @@ impl Workspace {
         Hoverable::new(self.tab_bar_hover_state.clone(), |_| content)
             .with_hover_out_delay(Duration::from_millis(500))
             .on_hover(|is_hovered, ctx, _app, _position| {
-                if !is_hovered && crate::warp_lite::uses_capsule_tab_bar() {
+                if !is_hovered && crate::warp_wisp::uses_capsule_tab_bar() {
                     ctx.dispatch_typed_action(WorkspaceAction::TabHoverWidthEnd);
                 }
                 ctx.dispatch_typed_action(WorkspaceAction::SyncTrafficLights);
@@ -15893,7 +15883,7 @@ impl Workspace {
                 .with_main_axis_size(MainAxisSize::Max);
             let bg_color = blended_colors::neutral_1(appearance.theme());
 
-            // Left: Warp logo - clickable to link to warp.dev
+            // Link to warp.dev from the shared viewer.
             let warp_logo = Hoverable::new(self.mouse_states.warp_logo.clone(), |_state| {
                 ConstrainedBox::new(
                     warp_core::ui::Icon::Warp
@@ -15992,7 +15982,7 @@ impl Workspace {
 
             // The title bar search bar can be hidden via a user setting; when hidden,
             // an empty flexible slot keeps the right-side controls aligned to the right.
-            let hide_search_bar = crate::warp_lite::is_active()
+            let hide_search_bar = crate::warp_wisp::is_active()
                 || *TabSettings::as_ref(ctx).hide_title_bar_search_bar_in_vertical_tabs;
             let search_bar_slot = if hide_search_bar {
                 Expanded::new(1., Empty::new().finish()).finish()
@@ -16199,9 +16189,9 @@ impl Workspace {
                     self.render_left_toggle_button(appearance, ctx)
                 }
             }
-            #[cfg(not(feature = "warp_lite"))]
+            #[cfg(not(feature = "warp_wisp"))]
             HeaderToolbarItemKind::CodeReview => self.render_right_panel_button(appearance, ctx),
-            #[cfg(feature = "warp_lite")]
+            #[cfg(feature = "warp_wisp")]
             HeaderToolbarItemKind::CodeReview => return None,
         };
         Some(
@@ -16229,8 +16219,8 @@ impl Workspace {
         appearance: &Appearance,
         ctx: &AppContext,
     ) {
-        let lite = crate::warp_lite::is_active();
-        if lite {
+        let wisp = crate::warp_wisp::is_active();
+        if wisp {
             let button = self.render_tab_bar_icon_button(
                 appearance,
                 icons::Icon::Command,
@@ -16250,7 +16240,7 @@ impl Workspace {
                     .finish(),
             );
         }
-        if !lite && !NetworkStatus::as_ref(ctx).is_online() {
+        if !wisp && !NetworkStatus::as_ref(ctx).is_online() {
             target.add_child(
                 Container::new(self.render_offline_button(appearance))
                     .with_margin_right(4.)
@@ -16264,7 +16254,7 @@ impl Workspace {
             }
         }
 
-        if !lite && FeatureFlag::AvatarInTabBar.is_enabled() {
+        if !wisp && FeatureFlag::AvatarInTabBar.is_enabled() {
             target.add_child(
                 Container::new(self.render_avatar_button(appearance))
                     .with_margin_left(TAB_BAR_PADDING_LEFT)
@@ -16340,7 +16330,7 @@ impl Workspace {
         .with_height(tab_bar_height())
         .finish();
 
-        let bar_color = if crate::warp_lite::uses_capsule_tab_bar() {
+        let bar_color = if crate::warp_wisp::uses_capsule_tab_bar() {
             let theme = appearance.theme();
             theme
                 .background()
@@ -16363,7 +16353,7 @@ impl Workspace {
                 .finish(),
         )
         .with_border(tab_bar_border);
-        let tab_bar_element = if crate::warp_lite::uses_capsule_tab_bar() {
+        let tab_bar_element = if crate::warp_wisp::uses_capsule_tab_bar() {
             tab_bar_element.with_background(bar_color)
         } else {
             tab_bar_element
@@ -16414,8 +16404,8 @@ impl Workspace {
     }
 
     fn render_new_session_button(&self, ctx: &AppContext) -> Box<dyn Element> {
-        #[cfg(not(feature = "warp_lite"))]
-        if !crate::warp_lite::is_active() && FeatureFlag::ShellSelector.is_enabled() {
+        #[cfg(not(feature = "warp_wisp"))]
+        if !crate::warp_wisp::is_active() && FeatureFlag::ShellSelector.is_enabled() {
             return self.render_new_session_combo(ctx);
         }
 
@@ -16429,7 +16419,7 @@ impl Workspace {
             false,
             false,
         );
-        let button = if crate::warp_lite::is_active() {
+        let button = if crate::warp_wisp::is_active() {
             button
         } else {
             button.on_right_click(|ctx, _, position| {
@@ -16450,7 +16440,7 @@ impl Workspace {
         .finish()
     }
 
-    #[cfg(not(feature = "warp_lite"))]
+    #[cfg(not(feature = "warp_wisp"))]
     fn render_new_session_combo(&self, ctx: &AppContext) -> Box<dyn Element> {
         const CORNER_RADIUS: Radius = Radius::Pixels(4.);
         const BUTTON_HEIGHT: f32 = 24.;
@@ -16739,7 +16729,7 @@ impl Workspace {
             mouse_state_handle.clone(),
             icon_color,
         );
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             let mut style = UiComponentStyles::default()
                 .set_border_radius(CornerRadius::with_all(Radius::Percentage(50.)));
             if matches!(icon_type, icons::Icon::Command | icons::Icon::Gear) {
@@ -16747,13 +16737,11 @@ impl Workspace {
                     .set_width(30.)
                     .set_height(30.)
                     .set_padding(Coords::uniform(7.));
-            }
-            button = button.with_style(style);
-            if matches!(icon_type, icons::Icon::Gear) {
                 button = button.with_tooltip_position(ButtonTooltipPosition::BelowRight);
             }
+            button = button.with_style(style);
         }
-        let overlay_open = crate::warp_lite::is_active()
+        let overlay_open = crate::warp_wisp::is_active()
             && (self.is_palette_open()
                 || self.current_workspace_state.is_command_search_open
                 || self.show_tab_right_click_menu.is_some()
@@ -17492,7 +17480,7 @@ impl Workspace {
     }
 
     fn add_toggle_setting_context_flags(&self, app: &AppContext, context: &mut Context) {
-        let lite = crate::warp_lite::is_active();
+        let wisp = crate::warp_wisp::is_active();
         let editor_settings = AppEditorSettings::as_ref(app);
         let semantic_selection_settings = SemanticSelection::as_ref(app);
         let selection_settings = SelectionSettings::as_ref(app);
@@ -17521,7 +17509,7 @@ impl Workspace {
         }
 
         let respect_system_theme = respect_system_theme(theme_settings);
-        if !lite && matches!(respect_system_theme, RespectSystemTheme::On(_)) {
+        if !wisp && matches!(respect_system_theme, RespectSystemTheme::On(_)) {
             context.set.insert(flags::RESPECT_SYSTEM_THEME_CONTEXT_FLAG);
         }
 
@@ -17596,7 +17584,7 @@ impl Workspace {
         if session_settings.notifications.is_long_running_enabled {
             context.set.insert(flags::LONG_RUNNING_NOTIFICATIONS_FLAG);
         }
-        if !lite
+        if !wisp
             && session_settings
                 .notifications
                 .is_agent_task_completed_enabled
@@ -17636,7 +17624,7 @@ impl Workspace {
             context.set.insert(flags::SYNTAX_HIGHLIGHTING_FLAG);
         }
 
-        if !lite {
+        if !wisp {
             if PrivacySettings::as_ref(app).is_telemetry_enabled {
                 context.set.insert(flags::TELEMETRY_FLAG);
             }
@@ -17662,7 +17650,7 @@ impl Workspace {
         if *safe_mode_settings.safe_mode_enabled.value() {
             context.set.insert(flags::SAFE_MODE_FLAG);
         }
-        if !lite {
+        if !wisp {
             let privacy_settings = PrivacySettings::as_ref(app);
             if !privacy_settings.is_telemetry_force_enabled()
                 && matches!(
@@ -17713,13 +17701,13 @@ impl Workspace {
                 .insert(flags::LEFT_PANEL_VISIBILITY_ACROSS_TABS_FLAG);
         }
 
-        if !lite && *font_settings.match_ai_font_to_terminal_font {
+        if !wisp && *font_settings.match_ai_font_to_terminal_font {
             context
                 .set
                 .insert(flags::MATCH_AI_FONT_TO_TERMINAL_FONT_FLAG);
         }
 
-        if !lite && *font_settings.match_notebook_to_monospace_font_size {
+        if !wisp && *font_settings.match_notebook_to_monospace_font_size {
             context
                 .set
                 .insert(flags::MATCH_NOTEBOOK_FONT_SIZE_TO_TERMINAL_FONT_SIZE_FLAG);
@@ -17764,7 +17752,7 @@ impl Workspace {
                 .set
                 .insert(flags::SHOW_VERTICAL_TAB_PANEL_IN_RESTORED_WINDOWS_FLAG);
         }
-        if !lite
+        if !wisp
             && *tab_settings
                 .use_latest_user_prompt_as_conversation_title_in_tab_names
                 .value()
@@ -17799,11 +17787,11 @@ impl Workspace {
             context.set.insert(flags::CODE_AS_DEFAULT_EDITOR);
         }
 
-        if !lite && *code_settings.codebase_context_enabled.value() {
+        if !wisp && *code_settings.codebase_context_enabled.value() {
             context.set.insert(flags::IS_CODEBASE_INDEXING_ENABLED);
         }
 
-        if !lite && *code_settings.auto_indexing_enabled.value() {
+        if !wisp && *code_settings.auto_indexing_enabled.value() {
             context.set.insert(flags::IS_AUTOINDEXING_ENABLED);
         }
 
@@ -17811,7 +17799,7 @@ impl Workspace {
             context.set.insert(flags::SHOW_INPUT_HINT_TEXT_CONTEXT_FLAG);
         }
 
-        if !lite && *input_settings.show_agent_tips.value() {
+        if !wisp && *input_settings.show_agent_tips.value() {
             context.set.insert(flags::SHOW_AGENT_TIPS_FLAG);
         }
         if *editor_settings.enable_autosuggestions {
@@ -17867,7 +17855,7 @@ impl Workspace {
                 .insert(flags::SHOW_TERMINAL_INPUT_MESSAGE_LINE_FLAG);
         }
 
-        if !lite {
+        if !wisp {
             let ai_settings = AISettings::as_ref(app);
             if ai_settings.is_ai_autodetection_enabled(app) {
                 context.set.insert(flags::AI_INPUT_AUTODETECTION_FLAG);
@@ -18269,7 +18257,7 @@ impl Workspace {
         if cfg!(feature = "local_fs") && *CodeSettings::as_ref(ctx).show_project_explorer.value() {
             views.push(ToolPanelView::ProjectExplorer);
         }
-        if !crate::warp_lite::is_active()
+        if !crate::warp_wisp::is_active()
             && FeatureFlag::AgentViewConversationListView.is_enabled()
             && *AISettings::as_ref(ctx).show_conversation_history
         {
@@ -18360,7 +18348,7 @@ impl TypedActionView for Workspace {
         use WorkspaceAction::*;
         let window_id = ctx.window_id();
 
-        if crate::warp_lite::is_active()
+        if crate::warp_wisp::is_active()
             && matches!(
                 action,
                 OpenShareSessionModal(_)
@@ -18842,7 +18830,7 @@ impl TypedActionView for Workspace {
                 mode: palette_mode,
                 source,
             } => self.toggle_palette(*palette_mode, *source, ctx),
-            ShowUpgrade if !FeatureFlag::WarpLite.is_enabled() => {
+            ShowUpgrade if !FeatureFlag::WarpWisp.is_enabled() => {
                 send_telemetry_from_ctx!(TelemetryEvent::UserMenuUpgradeClicked, ctx);
 
                 let auth_state = AuthStateProvider::as_ref(ctx).get();
@@ -20291,7 +20279,7 @@ impl TypedActionView for Workspace {
                 }
             }
             ToggleConversationListView => {
-                if !crate::warp_lite::is_active()
+                if !crate::warp_wisp::is_active()
                     && FeatureFlag::AgentViewConversationListView.is_enabled()
                 {
                     let is_showing = self.left_panel_view.as_ref(ctx).active_view()
@@ -20304,7 +20292,7 @@ impl TypedActionView for Workspace {
                 }
             }
             OpenConversationListView => {
-                if !crate::warp_lite::is_active()
+                if !crate::warp_wisp::is_active()
                     && FeatureFlag::AgentViewConversationListView.is_enabled()
                 {
                     self.open_left_panel_view(&LeftPanelAction::ConversationListView, ctx);
@@ -20841,7 +20829,7 @@ impl View for Workspace {
             self.maybe_render_traffic_lights(&mut stack, app);
         }
 
-        let horizontal_menu_bounds = if crate::warp_lite::is_active() {
+        let horizontal_menu_bounds = if crate::warp_wisp::is_active() {
             ParentOffsetBounds::WindowByPosition
         } else {
             ParentOffsetBounds::Unbounded

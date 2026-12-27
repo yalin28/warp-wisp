@@ -1,11 +1,11 @@
 use std::ffi::CStr;
 
 use cocoa::base::id;
-use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
+use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventPhase, NSEventType};
 use objc2_foundation::NSUInteger;
 use pathfinder_geometry::vector::vec2f;
 use warpui_core::Event;
-use warpui_core::event::{KeyEventDetails, ModifiersState};
+use warpui_core::event::{KeyEventDetails, ModifiersState, ScrollPhase};
 use warpui_core::keymap::Keystroke;
 use warpui_core::platform::keyboard::{KeyCode, PhysicalKey};
 
@@ -16,6 +16,21 @@ use super::utils::unicode_char_to_key;
 // Google "NX_DEVICELALTKEYMASK" for more.
 const LEFT_ALT_MASK: NSUInteger = 0x00000020;
 const RIGHT_ALT_MASK: NSUInteger = 0x00000040;
+
+fn scroll_phase(event: &NSEvent) -> ScrollPhase {
+    let phase = event.phase();
+    if !event.momentumPhase().is_empty() {
+        ScrollPhase::Momentum
+    } else if phase.intersects(NSEventPhase::Ended | NSEventPhase::Cancelled) {
+        ScrollPhase::Ended
+    } else if phase
+        .intersects(NSEventPhase::Began | NSEventPhase::Changed | NSEventPhase::Stationary)
+    {
+        ScrollPhase::Tracking
+    } else {
+        ScrollPhase::Unspecified
+    }
+}
 
 fn modifier_flags_to_state(flags: NSEventModifierFlags) -> ModifiersState {
     ModifiersState {
@@ -247,6 +262,7 @@ pub unsafe fn from_native(
                     native_event.scrollingDeltaY() as f32,
                 ),
                 precise: native_event.hasPreciseScrollingDeltas(),
+                phase: scroll_phase(native_event),
                 modifiers,
             }),
             _ => None,

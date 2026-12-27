@@ -97,7 +97,7 @@ enum ProfileSource {
 impl ProfileSource {
     /// Resolves the persistence backend for this launch.
     fn for_launch_mode(launch_mode: &LaunchMode) -> Self {
-        if crate::warp_lite::is_active() {
+        if crate::warp_wisp::is_active() {
             return Self::SettingsCollection {
                 migrates_legacy_cloud_profiles: false,
             };
@@ -447,7 +447,7 @@ impl AIExecutionProfilesModel {
         }
 
         #[cfg(native_mcp)]
-        if !crate::warp_lite::is_active() {
+        if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &TemplatableMCPServerManager::handle(ctx),
                 |me, _, event, ctx| {

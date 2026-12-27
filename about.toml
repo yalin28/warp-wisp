@@ -33,17 +33,68 @@ workarounds = [
     "rustls",
 ]
 
-# These are Warp's own private crates, sourced via git from the warpdotdev
-# organization. They are not part of this workspace and do not have explicit
-# licenses yet (they will be open-sourced soon). cargo-about will skip them
-# during generation. Once they are open-sourced and have license fields, they
-# will be included automatically and we can add --fail back to the generate
-# invocation.
-#
-# Excluded crates (same as deny.toml exceptions):
-#   - command-corrections
-#   - session-sharing-protocol
-#   - warp-command-signatures
-#   - warp-completion-metadata
-#   - warp-workflows
-#   - warp-workflows-types
+# WarpWisp also includes notices from external publish=false Git dependencies in
+# script/macos/warp_wisp_licenses.py.
+
+# lzma-sys 0.1.20 wraps liblzma. The GPL tools in xz-5.2 are not part of its build.
+[lzma-sys.clarify]
+license = "MIT"
+[[lzma-sys.clarify.files]]
+path = "LICENSE-MIT"
+checksum = "69036b033e4bb951821964dbc3d9b1efe6913a6e36d9c1f206de4035a1a85cc4"
+
+# zstd-sys 2.1.3+zstd.1.5.7. Include the legacy decoder and libdivsufsort notices.
+[zstd-sys.clarify]
+license = "BSD-3-Clause AND BSD-2-Clause AND MIT"
+[[zstd-sys.clarify.files]]
+path = "LICENSE"
+license = "BSD-3-Clause"
+checksum = "ce4868c8e4ebe47a7d4b3c93dbf6b802033e5ae2fa7638098173f80836daac60"
+[[zstd-sys.clarify.files]]
+path = "LICENSE.BSD-2-Clause"
+license = "BSD-2-Clause"
+checksum = "982cd76c8a6b5c597aa999be672c4f16b953eb6d074fe29c0a931d7aae2c8fc2"
+[[zstd-sys.clarify.files]]
+path = "LICENSE.BSD-3-Clause"
+license = "BSD-3-Clause"
+checksum = "bf7017a73a95ea63bf3716b13ec2bcd79c92942356e3408c6fb66332bad6d977"
+[[zstd-sys.clarify.files]]
+path = "zstd/LICENSE"
+license = "BSD-3-Clause"
+checksum = "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+[[zstd-sys.clarify.files]]
+path = "zstd/lib/dictBuilder/divsufsort.c"
+license = "MIT"
+start = "/*"
+end = " */"
+checksum = "ac2eeb74eb9433f1be1d19e7da49b7c0778ead3d760d5aa7aba980647316e9c5"
+
+# These crates ship notices that cargo-about otherwise replaces with generic templates.
+[sha1_smol.clarify]
+license = "BSD-3-Clause"
+[[sha1_smol.clarify.files]]
+path = "LICENSE"
+checksum = "282a21b0710441c364025461a447362daf18f5798a7b72ae2f801a2aa536da51"
+
+[libm.clarify]
+license = "MIT"
+[[libm.clarify.files]]
+path = "LICENSE.txt"
+checksum = "3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7"
+
+[adler32.clarify]
+license = "Zlib"
+[[adler32.clarify.files]]
+path = "LICENSE"
+checksum = "f5af8beef8f5f88f1b78494703bbfa019c4f3630ac111344390d6f9975ab22ed"
+
+[unicode-ident.clarify]
+license = "Apache-2.0 AND Unicode-DFS-2016"
+[[unicode-ident.clarify.files]]
+path = "LICENSE-APACHE"
+license = "Apache-2.0"
+checksum = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+[[unicode-ident.clarify.files]]
+path = "LICENSE-UNICODE"
+license = "Unicode-DFS-2016"
+checksum = "68f5b9f5ea36881a0942ba02f558e9e1faf76cc09cb165ad801744c61b738844"

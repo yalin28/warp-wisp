@@ -576,7 +576,7 @@ pub fn test_parse_ls_script_output_truncated_mid_file_entry_fails() {
 }
 
 #[test]
-fn lite_generators_keep_local_queries() {
+fn wisp_generators_keep_local_queries() {
     for command in [
         "git --no-optional-locks branch --no-color --sort=-committerdate",
         "git config --get alias.co",
@@ -589,7 +589,7 @@ fn lite_generators_keep_local_queries() {
 }
 
 #[test]
-fn lite_generators_reject_network_and_unreviewed_commands() {
+fn wisp_generators_reject_network_and_unreviewed_commands() {
     for command in [
         "curl -sf 'https://registry.npmjs.org/-/v1/search?text=abc&size=20'",
         "kubectl get pods",

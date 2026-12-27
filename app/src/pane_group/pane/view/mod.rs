@@ -49,7 +49,7 @@ const DRAG_PREVIEW_HEADER_MAX_WIDTH: f32 = 400.;
 pub fn init(app: &mut AppContext) {
     use warpui::keymap::macros::*;
 
-    if !crate::warp_lite::is_active() {
+    if !crate::warp_wisp::is_active() {
         app.register_editable_bindings([EditableBinding::new(
             "pane:share_pane_contents",
             "Share pane",
@@ -451,7 +451,7 @@ impl<P: BackingView> View for PaneView<P> {
             container = container.with_foreground_overlay(appearance.theme().surface_2())
         }
 
-        if crate::warp_lite::is_active() && self.pane_id.is_terminal_pane() {
+        if crate::warp_wisp::is_active() && self.pane_id.is_terminal_pane() {
             let theme = appearance.theme();
             let split = split_pane_state.is_in_split_pane() && !split_pane_state.is_maximized();
             container = Container::new(container.finish())

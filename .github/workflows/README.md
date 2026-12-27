@@ -1,4 +1,25 @@
-# Release Configurations
+# WarpWisp macOS releases
+
+[WarpWisp macOS Preflight](warp-wisp-preflight.yml) checks dependencies, licenses and the arm64
+build with `cargo check` on non-draft pull requests from this repository's `dev` branch to
+`release`. A manual run on `dev` or a push changing Cargo manifests, the lockfile, Cargo config or
+the Rust toolchain runs the full build and can save Rust caches. Preflight cannot create tags or
+releases. Download the verified installer from `WarpWisp-preflight-*` within seven days.
+
+[WarpWisp macOS Release](warp-wisp-release.yml) rebuilds the merged commit after such a pull
+request merges. Both workflows call the same [read-only macOS build](warp-wisp-build.yml).
+By default, one standard Intel Mac cross-compiles the arm64 app while another generates its
+settings schema and Cargo license notices. The build Mac regenerates both if the auxiliary
+artifact is unavailable. Set `intel_runner=false` on a manual run to build natively on ARM.
+A full rerun uses the other runner pool. The run summary reports exact cache matches and
+`WarpWisp-timings-*` contains the Cargo timing report.
+
+Only the publish job can write to the repository. It checks the draft's run ID, tag and commit
+before uploading and verifies all four asset digests before publishing. Rerun failed jobs in
+the same workflow run to resume a partial upload while the verified artifact is available.
+See the [release instructions](../../docs/warp-wisp/development.md#发布-macos-版本).
+
+## Upstream Warp release configurations
 
 This README file documents the format of the `release_configurations.json` file located in this directory.  The file defines Warp's various release channels, and provides values for the various variables that are necessary to run the `create_new_releases.yml` GitHub workflow.
 

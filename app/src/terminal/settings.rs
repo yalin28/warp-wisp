@@ -142,7 +142,7 @@ define_settings_group!(TerminalSettings, settings: [
     },
     spacing_mode: Spacing {
         type: SpacingMode,
-        default: if crate::warp_lite::is_active() { SpacingMode::Compact } else { SpacingMode::default() },
+        default: if crate::warp_wisp::is_active() { SpacingMode::Compact } else { SpacingMode::default() },
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         surface: settings::SettingSurfaces::GUI,
@@ -238,7 +238,7 @@ impl TerminalSettings {
     ) -> TerminalSpacing {
         let should_force_normal_spacing =
             InputSettings::as_ref(ctx).is_universal_developer_input_enabled(ctx);
-        if should_force_normal_spacing && !crate::warp_lite::is_active() {
+        if should_force_normal_spacing && !crate::warp_wisp::is_active() {
             return TerminalSpacing::normal(line_height_ratio, ctx);
         }
         self.terminal_spacing(line_height_ratio, ctx)

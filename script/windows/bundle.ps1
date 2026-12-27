@@ -154,9 +154,9 @@ if ("$CHANNEL" -eq 'local') {
     $BINARY_NAME = 'warp.exe'
     $APP_NAME = 'Warp'
 } elseif ("$CHANNEL" -eq 'oss') {
-    $WARP_BIN = 'warp-oss'
-    $BINARY_NAME = 'warp-oss.exe'
-    $APP_NAME = 'WarpOss'
+    $WARP_BIN = 'warp-wisp'
+    $BINARY_NAME = 'warp-wisp.exe'
+    $APP_NAME = 'WarpWisp'
     # The OSS channel does not ship Sentry, so drop the crash_reporting feature
     # (which would otherwise pull in the Sentry SDK as a dependency).
     $FEATURES = 'release_bundle,gui'
@@ -182,7 +182,7 @@ if ($IS_TUI) {
         'dev' { 'warp-dev' }
         'preview' { 'warp-preview' }
         'stable' { 'warp' }
-        'oss' { 'warp-oss' }
+        'oss' { 'warp-wisp' }
     }
     $INSTALL_DIR_NAME = switch ($CHANNEL) {
         'local' { 'tui-local' }
@@ -196,7 +196,7 @@ if ($IS_TUI) {
         $FEATURES = "$FEATURES,crash_reporting"
     }
 } elseif ($CHANNEL -eq 'oss') {
-    $FEATURES = "$FEATURES,warp_lite"
+    $FEATURES = "$FEATURES,warp_wisp"
     $CargoFeatureArgs += '--no-default-features'
 } else {
     $FEATURES = "$FEATURES,nld_classifier_v3,nld_heuristic_v2"
@@ -204,6 +204,9 @@ if ($IS_TUI) {
 
 $BINARY_PATH = "$CARGO_TARGET_OUTPUT_DIR\$BINARY_NAME"
 $BUNDLE_ID = "dev.warp.$APP_NAME"
+if ($APP_NAME -eq "WarpWisp") {
+    $BUNDLE_ID = "io.github.yalin28.WarpWisp"
+}
 $INSTALLER_OUTPUT_DIR = "$WINDOWS_INSTALLER_DIR\Output"
 $INSTALLER_NAME = "$($APP_NAME)$($FILE_ENDING)"
 $INSTALLER_PATH = "$($INSTALLER_OUTPUT_DIR)\$($INSTALLER_NAME).exe"
@@ -324,6 +327,7 @@ $ISCC_ARGS = @(
     "/DMyAppExeName=$BINARY_NAME",
     "/DTargetProfileDir=$CARGO_TARGET_OUTPUT_DIR",
     "/DMyAppName=$APP_NAME",
+    "/DMyAppID=$BUNDLE_ID",
     "/DMyAppVersion=$env:GIT_RELEASE_TAG",
     "/DArch=$ARCH",
     "/DOutputName=$INSTALLER_NAME"

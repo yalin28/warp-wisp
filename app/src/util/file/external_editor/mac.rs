@@ -354,7 +354,7 @@ pub fn open_file_path_with_line_and_col(
         // When the resolved default is a different Warp, open with the
         // running channel's bundle directly.
         let bundle_id = default_app_to_open_path(full_path);
-        if crate::warp_lite::is_active()
+        if crate::warp_wisp::is_active()
             && bundle_id.as_deref().is_none_or(is_warp_bundle)
             && full_path == crate::settings::user_preferences_toml_file_path()
         {
@@ -377,9 +377,10 @@ pub fn open_file_path_with_line_and_col(
 }
 
 fn is_warp_bundle(bundle_id: &str) -> bool {
-    AppId::parse(bundle_id)
-        .map(|id| id.qualifier() == "dev" && id.organization() == "warp")
-        .unwrap_or(false)
+    bundle_id == "io.github.yalin28.WarpWisp"
+        || AppId::parse(bundle_id)
+            .map(|id| id.qualifier() == "dev" && id.organization() == "warp")
+            .unwrap_or(false)
 }
 
 fn open_with_bundle(bundle_id: &str, path: &Path) -> bool {

@@ -2,7 +2,7 @@
 //!
 //! This is what bare `cargo run -p warp_tui` builds, so it hand-builds a
 //! production config and needs no internal `warp-channel-config` generator
-//! (mirrors `app/src/bin/oss.rs`). It is a console application (no GUI window,
+//! (mirrors `app/src/bin/warp_wisp.rs`). It is a console application (no GUI window,
 //! no app bundle), so unlike the GUI binaries it sets no `windows_subsystem`
 //! attribute and embeds no `Info.plist`.
 
