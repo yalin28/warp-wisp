@@ -56,18 +56,36 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install build tools
+      - name: Install protoc for both Mac architectures
         run: |
-          brew install protobuf create-dmg
-          protoc --version
+          protoc_dir="$RUNNER_TEMP/protoc"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-osx-universal_binary.zip \
+            -o "$RUNNER_TEMP/protoc.zip"
+          echo "0dbf9dd5ff09718aff74085866efacea8b9ae96f529f6be077c5b34d339529f1  $RUNNER_TEMP/protoc.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/protoc.zip" -d "$protoc_dir"
+          echo "$protoc_dir/bin" >> "$GITHUB_PATH"
+          "$protoc_dir/bin/protoc" --version
+
+      - name: Install create-dmg
+        run: brew install create-dmg
+
+      - name: Prepare Rust for Apple Silicon
+        run: |
           rustup show active-toolchain
           rustup target add aarch64-apple-darwin
+
+      - name: Install Cargo packaging tools
+        run: |
           ./script/install_cargo_bundle
           ./script/install_cargo_release_deps --no-build-deps
-          cargo binstall --no-confirm --force cargo-deny@0.22.3
+
+      - name: Install cargo-deny
+        run: cargo binstall --no-confirm --force cargo-deny@0.22.3
 
       - name: Check the shipping dependency graph and licenses
         run: |
+          protoc --version
           ./script/check_license_config_sync
           CARGO_BUILD_TARGET=aarch64-apple-darwin ./script/test_warp_wisp_dependencies
           cargo deny -L error --locked --manifest-path app/Cargo.toml --no-default-features \
