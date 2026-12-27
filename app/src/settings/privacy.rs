@@ -13,6 +13,7 @@ use warp_errors::{report_error, report_if_error};
 #[cfg(any(test, feature = "server_transport"))]
 use warp_graphql::mutations::update_user_settings::UpdateUserSettingsInput;
 pub use warp_terminal::model::secrets::RegexDisplayInfo;
+use warp_terminal::model::secrets::regexes;
 use warpui::{AppContext, Entity, ModelContext, SingletonEntity, UpdateModel};
 
 use super::cloud_preferences_syncer::CloudPreferencesSyncer;
@@ -36,7 +37,7 @@ pub const TELEMETRY_ENABLED_DEFAULTS_KEY: &str = "TelemetryEnabled";
 pub const CRASH_REPORTING_ENABLED_DEFAULTS_KEY: &str = "CrashReportingEnabled";
 pub const CLOUD_CONVERSATION_STORAGE_ENABLED_DEFAULTS_KEY: &str = "CloudConversationStorageEnabled";
 
-#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 #[schemars(description = "A custom regex pattern for detecting and redacting secrets.")]
 pub struct CustomSecretRegex {
     #[serde(with = "serde_regex")]
@@ -45,6 +46,33 @@ pub struct CustomSecretRegex {
     #[serde(default)]
     #[schemars(description = "Optional display name for this secret pattern.")]
     pub name: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for CustomSecretRegex {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct StoredRegex {
+            pattern: String,
+            name: Option<String>,
+        }
+
+        let StoredRegex { pattern, name } = StoredRegex::deserialize(deserializer)?;
+        // Recommended rules share storage with user rules. Only upgrade untouched defaults.
+        let pattern = match (name.as_deref(), pattern.as_str()) {
+            (Some("OpenAI API Key"), r"\bsk-[a-zA-Z0-9]{48}\b") => regexes::OPENAI_API_KEY,
+            (Some("Anthropic API Key"), r"\bsk-ant-api\d{0,2}-[a-zA-Z0-9\-]{80,120}\b") => {
+                regexes::ANTHROPIC_API_KEY
+            }
+            (Some("Generic SK API Key"), r"\bsk-[a-zA-Z0-9\-]{10,100}\b") => {
+                regexes::GENERIC_SK_API_KEY
+            }
+            (_, pattern) => pattern,
+        };
+        Ok(Self {
+            pattern: Regex::new(pattern).map_err(serde::de::Error::custom)?,
+            name,
+        })
+    }
 }
 
 impl CustomSecretRegex {

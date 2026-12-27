@@ -88,7 +88,7 @@ exec /usr/bin/git "$@"
              commit --allow-empty -qm initial && git branch feature-local",
         ))
         .with_step(run(
-            "mkdir '中文 目录' && touch '中文 目录/hello world' '中文 目录/hello warp'",
+            "mkdir '中文 目录' && touch '中文 目录/hello world' '中文 目录/hello warp' ./-wisp-file",
         ))
         .with_step(run_completer(0, "git che"))
         .with_step(clear())
@@ -109,6 +109,14 @@ exec /usr/bin/git "$@"
         .with_step(complete_branch("git checkout"))
         .with_step(clear())
         .with_step(complete_branch("gco"))
+        .with_step(clear())
+        .with_step(
+            run_completer(0, "gco -- -wisp").add_assertion(|app, window_id| {
+                single_input_view_for_tab(app, window_id, 0).read(app, |view, ctx| {
+                    async_assert_eq!(view.buffer_text(ctx).trim_end(), "gco -- -wisp-file")
+                })
+            }),
+        )
         .with_step(clear())
         .with_step(run("alias gcnew='git checkout'"))
         .with_step(complete_branch("gcnew"))
