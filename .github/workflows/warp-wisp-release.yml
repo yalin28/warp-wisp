@@ -52,6 +52,8 @@ jobs:
           git diff --exit-code -- Cargo.lock
           ./script/macos/test_warp_wisp_bundle target/release-lto/bundle/osx/WarpWisp.app
           cd target/release-lto/bundle/osx
+          grep -Fq "https://github.com/$GITHUB_REPOSITORY/tree/$RELEASE_SHA" \
+            WarpWisp.app/Contents/Resources/THIRD_PARTY_LICENSES.txt
           hdiutil verify WarpWisp.dmg
           version=$(plutil -extract CFBundleShortVersionString raw WarpWisp.app/Contents/Info.plist)
           dmg="WarpWisp-$version-macos-arm64.dmg"
@@ -66,6 +68,7 @@ jobs:
           VERSION: ${{ steps.bundle.outputs.version }}
         run: |
           gh release create "v$VERSION" "WarpWisp-$VERSION-macos-arm64.dmg" SHA256SUMS.txt \
+            WarpWisp.app/Contents/Resources/THIRD_PARTY_LICENSES.txt \
             --repo "$GITHUB_REPOSITORY" --target "$RELEASE_SHA" --title "WarpWisp v$VERSION" \
             --notes-file - <<NOTES
           WarpWisp 是基于 Warp 的非官方轻量终端，适用于 Apple Silicon Mac。
@@ -73,5 +76,6 @@ jobs:
           打开 DMG，将 WarpWisp 拖入 Applications。此包使用临时签名，未经 Apple 公证，首次打开可能被 macOS 拦截。
           从旧版升级请先阅读 [数据迁移说明](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_SHA/README.md#迁移旧数据)。
 
-          [本版源码和构建脚本](https://github.com/$GITHUB_REPOSITORY/tree/$RELEASE_SHA) · AGPL-3.0 和 MIT 许可及第三方声明随应用提供。
+          [下载本版源码](https://github.com/$GITHUB_REPOSITORY/archive/$RELEASE_SHA.zip) · [构建脚本及依赖版本](https://github.com/$GITHUB_REPOSITORY/tree/$RELEASE_SHA)
+          应用内附 AGPL-3.0 和 MIT 许可。随版本提供的 THIRD_PARTY_LICENSES.txt 包含第三方声明和依赖源码地址。
           NOTES

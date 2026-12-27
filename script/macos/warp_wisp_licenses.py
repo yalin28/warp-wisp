@@ -1,5 +1,6 @@
-"""Limit cargo-about's workspace feature union to the macOS WarpWisp dependency graph."""
+"""Generate notices for the macOS WarpWisp dependency graph."""
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -7,6 +8,38 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
+
+# The Rust wrappers and the native code they compile can have different terms.
+NATIVE_NOTICES = {
+    "arborium-tree-sitter": "src/unicode/LICENSE",
+    "bzip2-sys": "bzip2-1.0.8/LICENSE",
+    "libgit2-sys": "libgit2/COPYING",
+    "libz-sys": "src/zlib/LICENSE",
+    "lzma-sys": "xz-5.2/COPYING",
+    "onig_sys": "oniguruma/COPYING",
+}
+
+# cargo-about can fall back to the manifest even with --fail if a
+# clarification no longer matches. Check the actual texts selected for these crates.
+CLARIFIED_FILES = {
+    "adler32": ("LICENSE",),
+    "libm": ("LICENSE.txt",),
+    "lzma-sys": ("LICENSE-MIT",),
+    "sha1_smol": ("LICENSE",),
+    "unicode-ident": ("LICENSE-UNICODE",),
+    "zstd-sys": (
+        "LICENSE.Mit", "LICENSE.BSD-3-Clause", "zstd/LICENSE", "zstd/lib/dictBuilder/divsufsort.c",
+    ),
+}
+
+CORRECTIONS_REV = "eae08c8c51d9bc9741fcb17eef2c21f696aebbeb"
+CORRECTIONS_LICENSE_SHA256 = "df50fdee3fcfa11e9d56dbc6ba717e220afddc4965cc3576139d9c3104bd1f99"
+
+
+def package_key(crate):
+    # Cargo tree abbreviates the commit after '#'. The URL retains the pinned rev.
+    return crate["name"], crate["version"], (crate["source"] or "").partition("#")[0]
 
 
 def dependency_packages(args, edges):
@@ -16,43 +49,121 @@ def dependency_packages(args, edges):
     )
     packages = set()
     for line in tree.splitlines():
-        if line.strip():
-            name, version, *_ = line.split()
-            packages.add((name, version.removeprefix("v")))
+        if not line.strip():
+            continue
+        label = line.removesuffix(" (*)").replace(" (proc-macro)", "", 1)
+        name, version, *origin = label.split(maxsplit=2)
+        if not origin:
+            source = CRATES_IO
+        elif origin[0].startswith("(/"):
+            continue
+        elif origin[0].startswith("(https://"):
+            source = "git+" + origin[0][1:-1].partition("#")[0]
+        else:
+            raise SystemExit(f"Unknown dependency source in {line}")
+        packages.add((name, version.removeprefix("v"), source))
     return packages
 
 
-def include_missing_licenses(metadata_args, missing):
-    # about.toml skips publish=false crates, including dependencies from other repositories.
-    metadata = subprocess.check_output(
-        ["cargo", "metadata", "--format-version", "1", *metadata_args],
-        cwd=ROOT, text=True,
-    )
+def print_notice(title, packages, text, authors=None):
+    if not text.strip():
+        raise SystemExit(f"Empty license text for {packages}")
+    print()
+    print(title)
+    for name, version, source in sorted(packages):
+        origin = " (Git)" if source.startswith("git+") else ""
+        print(f"  - {name} {version}{origin}")
+        if authors and (names := authors.get((name, version, source))):
+            print(f"    Cargo authors — {', '.join(names)}")
+    print("-" * 80)
+    print(text)
+
+
+def notice_text(license_info):
+    text = license_info["text"]
+    if license_info["source_path"] is None:
+        # Keep upstream files verbatim. Only generated SPDX templates have empty fields.
+        text = text.replace("Copyright (c) <year> <copyright holders>\n\n", "")
+        text = text.removeprefix("Copyright (C) YEAR by AUTHOR EMAIL\n\n")
+    return text
+
+
+def check_clarification(name, directory, texts):
+    for filename in CLARIFIED_FILES.get(name, ()):
+        expected = (directory / filename).read_text().strip()
+        if filename.endswith("divsufsort.c"):
+            expected = expected.partition("*/")[0] + "*/"
+        if expected not in texts:
+            raise SystemExit(f"Missing verified license for {name}/{filename}. Review about.toml.")
+
+
+def git_license(crate, directory):
+    root = Path(subprocess.check_output(
+        ["git", "rev-parse", "--show-toplevel"], cwd=directory, text=True,
+    ).strip())
+    for path in (root / "LICENSE", root / "LICENSE.md"):
+        if path.is_file():
+            break
+    else:
+        raise SystemExit(f"Missing upstream license file for {crate['source']}")
+
+    if crate["name"] == "command-corrections":
+        # Upstream PR 78 changed LICENSE.md and README.md but left the old Cargo field.
+        if (
+            not crate["source"].endswith(f"#{CORRECTIONS_REV}")
+            or hashlib.sha256(path.read_bytes()).hexdigest() != CORRECTIONS_LICENSE_SHA256
+        ):
+            raise SystemExit("Review command-corrections licensing for the new revision")
+    return path
+
+
+def source_url(crate):
+    source = crate["source"]
+    if source.startswith("git+https://github.com/"):
+        url, revision = source[4:].split("#")
+        return f"{url.split('?')[0].removesuffix('.git')}/tree/{revision}"
+    if source == CRATES_IO:
+        return f"https://crates.io/api/v1/crates/{crate['name']}/{crate['version']}/download"
+    raise SystemExit(f"No source download URL for {source}")
+
+
+def include_runtime_notices(metadata, runtime, licensed):
+    crates = {package_key(c): c for c in metadata["packages"]}
+    if missing := runtime - crates.keys():
+        raise SystemExit(f"Missing Cargo metadata for {sorted(missing)}")
     notices = {}
-    for crate in json.loads(metadata)["packages"]:
-        package = (crate["name"], crate["version"])
-        source = crate["source"]
-        if not source or package not in missing:
-            continue
-        if not source.startswith("git+"):
-            raise SystemExit(f"Missing dependency license for {package}")
+    sources = []
+    for package in sorted(runtime):
+        crate = crates[package]
+        name, version, source = package
         directory = Path(crate["manifest_path"]).parent
-        root = Path(subprocess.check_output(
-            ["git", "rev-parse", "--show-toplevel"], cwd=directory, text=True,
-        ).strip())
-        for path in (root / "LICENSE", root / "LICENSE.md"):
-            if path.is_file():
-                notices.setdefault((source, path), []).append(package)
-                break
+        sources.append(f"{name} {version}  {source_url(crate)}")
+        # about.toml ignores publish=false crates even when supplied by other repositories.
+        if package not in licensed:
+            if not source.startswith("git+") or crate["publish"] != []:
+                raise SystemExit(f"Missing dependency license for {package}")
+            path = git_license(crate, directory)
+            notices.setdefault(path, []).append(package)
         else:
-            raise SystemExit(f"Missing upstream license file for {source}")
-    for (source, path), packages in sorted(notices.items()):
-        print()
-        print(f"Upstream license file for {source}")
-        for name, version in sorted(packages):
-            print(f"  - {name} {version}")
-        print("-" * 80)
-        print(path.read_text())
+            check_clarification(name, directory, licensed[package])
+        if name in NATIVE_NOTICES:
+            path = directory / NATIVE_NOTICES[name]
+            notices.setdefault(path, []).append(package)
+        for filename in ("NOTICE", "NOTICE.txt", "NOTICE.md", "COPYRIGHT", "AUTHORS"):
+            path = directory / filename
+            if path.is_file():
+                notices.setdefault(path, []).append(package)
+
+    for path, packages in notices.items():
+        if packages[0][0] == "command-corrections" and path.name == "LICENSE.md":
+            print(f"\ncommand-corrections at {CORRECTIONS_REV}")
+            print("Upstream switched to MIT in https://github.com/warpdotdev/command-corrections/pull/78")
+            print("README.md and LICENSE.md specify MIT. Cargo.toml still declares AGPL-3.0-only.")
+        print_notice(f"Upstream notice ({path.name})", packages, path.read_text())
+    print()
+    print((ROOT / "app/channels/oss/THIRD_PARTY_NOTICES.txt").read_text())
+    print("\nExternal runtime dependency sources (versions pinned in Cargo.lock)")
+    print("\n".join(sources))
 
 
 def generate(features):
@@ -66,32 +177,44 @@ def generate(features):
         tree_args.extend(["--target", target])
         metadata_args.extend(["--filter-platform", target])
     packages = dependency_packages(tree_args, "normal,build")
-    report = subprocess.check_output(
-        ["cargo", "about", "generate", *tree_args, "-c", "about.toml", "--format", "json"],
+    runtime = dependency_packages(tree_args, "normal,no-proc-macro")
+    metadata = subprocess.check_output(
+        ["cargo", "metadata", "--format-version", "1", *metadata_args],
         cwd=ROOT, text=True,
     )
-    included_packages = set()
+    report = subprocess.check_output(
+        ["cargo", "about", "generate", "--fail", *tree_args, "-c", "about.toml", "--format", "json"],
+        cwd=ROOT, text=True,
+    )
     print("Third-Party Licenses for WarpWisp")
     print("=" * 80)
+    print("WarpWisp is an independent modification of Warp.")
+    print("Changes include local-only startup, a reduced feature set and separate app identity.")
+    print("The client uses AGPL-3.0-only (LICENSE-AGPL) and WarpUI uses MIT (LICENSE-MIT). No warranty.")
+    if (ROOT / ".git").exists():
+        revision, date = subprocess.check_output(
+            ["git", "log", "-1", "--format=%H %cs"], cwd=ROOT, text=True,
+        ).split()
+        print(f"Source and build scripts ({date})  https://github.com/yalin28/warp-wisp/tree/{revision}")
+    else:
+        print("Source and build scripts  https://github.com/yalin28/warp-wisp")
+    licensed = {}
     for license_info in json.loads(report)["licenses"]:
         included = []
+        authors = {}
         for entry in license_info["used_by"]:
             crate = entry["crate"]
-            package = (crate["name"], crate["version"])
+            package = package_key(crate)
             if package in packages:
                 included.append(package)
+                licensed.setdefault(package, set()).add(license_info["text"].strip())
+                if license_info["source_path"] is None and license_info["id"] == "MIT":
+                    authors[package] = [a.split("<")[0].strip() for a in crate["authors"]]
         if included:
-            included_packages.update(included)
-            print()
-            print(license_info["name"])
-            for name, version in included:
-                print(f"  - {name} {version}")
-            print("-" * 80)
-            print(license_info["text"])
-    if not included_packages:
+            print_notice(license_info["name"], included, notice_text(license_info), authors)
+    if not licensed:
         raise SystemExit("No third-party licenses found for WarpWisp")
-    runtime = dependency_packages(tree_args, "normal,no-proc-macro")
-    include_missing_licenses(metadata_args, runtime - included_packages)
+    include_runtime_notices(json.loads(metadata), runtime, licensed)
 
 
 if __name__ == "__main__":

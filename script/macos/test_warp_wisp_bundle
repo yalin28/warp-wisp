@@ -11,6 +11,29 @@ from pathlib import Path
 from warp_wisp_version import release_number, release_prefix
 
 
+def check_licenses(resources):
+    repo = Path(__file__).resolve().parents[2]
+    for filename in ("LICENSE-AGPL", "LICENSE-MIT"):
+        if (resources / filename).read_bytes() != (repo / filename).read_bytes():
+            raise SystemExit(f"Bundled {filename} differs from the repository")
+    notices = (resources / "THIRD_PARTY_LICENSES.txt").read_text()
+    for required in (
+        "https://github.com/warpdotdev/command-corrections/pull/78",
+        "Copyright (c) 2015-2022 Vladimir Iakovlev",
+        "XZ Utils Licensing",
+        "For Zstandard software",
+        "libgit2 is Copyright",
+        "LINKING EXCEPTION",
+        "External runtime dependency sources",
+        "Hack Font (MIT)",
+    ):
+        if required not in notices:
+            raise SystemExit(f"Missing license notice: {required}")
+    supplement = (repo / "app/channels/oss/THIRD_PARTY_NOTICES.txt").read_text()
+    if not supplement.strip() or supplement not in notices:
+        raise SystemExit("Missing or outdated supplemental notices")
+
+
 def check_definitions(schema):
     definitions = {f"#/$defs/{name}": value for name, value in schema["$defs"].items()}
     pending = [schema["properties"]]
@@ -56,13 +79,11 @@ def check_bundle(app):
         raise SystemExit(f"Unexpected URL schemes: {schemes}")
 
     resources = contents / "Resources"
+    check_licenses(resources)
     dock = contents / "PlugIns" / info["NSDockTilePlugIn"] / "Contents"
     for path in (
         resources / "WarpWisp.icns",
         resources / "bin/warp-wisp",
-        resources / "LICENSE-AGPL",
-        resources / "LICENSE-MIT",
-        resources / "THIRD_PARTY_LICENSES.txt",
         dock / "MacOS/WarpDockTilePlugin",
         dock / "Resources/warp_2.png",
         dock / "Resources/original.png",

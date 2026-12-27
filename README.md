@@ -80,13 +80,11 @@ git merge upstream/master
 
 ### 发布 macOS 版本
 
-1. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，确认发版内容和第三方许可，选择本仓库的 `release` 为目标分支，`dev` 为来源分支。
+1. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，复核[许可与品牌](#许可证版权与品牌)，选择本仓库的 `release` 为目标分支，`dev` 为来源分支。
 2. 合并拉取请求后，[发布工作流](.github/workflows/warp-wisp-release.yml) 才会在 GitHub 标准 `macos-26` 构建机上打包合并提交。推送到 `dev`、关闭未合并的请求或合并其他来源的分支都不会发版。
-3. 校验应用签名、资源和 DMG 后，工作流为该提交创建 Git 标签和公开的 GitHub Release，上传 DMG 与 SHA-256 校验文件。每版都可下载相应源码。构建失败时查看 [Actions 日志](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)。
+3. 校验应用签名、资源、许可清单与 DMG 后，工作流为该提交创建 Git 标签和公开的 GitHub Release，上传 DMG、SHA-256 校验文件和 `THIRD_PARTY_LICENSES.txt`。每版都可下载相应源码。构建失败时查看 [Actions 日志](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)。
 
 公开版本按上海时区使用 `YY.MMDD.R`，读取当天已有的版本标签后递增序号，例如 `v26.1227.1`。本地安装版单独计数，不占用公开版本号。
-
-首发前请复核第三方声明。当前锁定的 `command-corrections` 在 [Cargo.toml](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/Cargo.toml) 中声明 AGPL-3.0-only，仓库的 [LICENSE.md](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/LICENSE.md) 使用 MIT 文本。打包脚本保留上游许可原文，并检查应用的外部运行时依赖是否都列入清单。
 
 ## 开发与验证
 
@@ -182,16 +180,21 @@ style(settings): 调整设置页侧栏间距
 
 ## 许可证、版权与品牌
 
-WarpWisp 是独立维护的非官方分支，与 Warp 官方没有隶属关系。各版本的修改记录和日期见 [Git 提交历史](https://github.com/yalin28/warp-wisp/commits/dev/)。
+WarpWisp 是独立维护的非官方分支，与 Warp 官方没有隶属关系。客户端沿用 [AGPL-3.0-only](LICENSE-AGPL)，`warpui` 和 `warpui_core` 沿用 [MIT](LICENSE-MIT)。修改内容和日期见 [Git 历史](https://github.com/yalin28/warp-wisp/commits/dev/)。再分发时请保留版权、许可、无担保和修改说明，并提供与安装包相符的源码及构建脚本。
 
-- 仓库的大部分代码使用 GNU AGPL v3，完整文本见 [`LICENSE-AGPL`](LICENSE-AGPL)。
-- `warpui` 和 `warpui_core` 使用 MIT，完整文本见 [`LICENSE-MIT`](LICENSE-MIT)。
-- 第三方依赖的许可证文件分散在各自目录中，发布或打包时必须继续保留并按要求归属。
-- 不要删除或改写源文件中已有的版权、许可证、无担保和修改说明；个人修改应在适当位置标注修改内容和日期。
-- 对外分发修改后的版本前，应提供相应源代码和完整许可证材料，并单独确认 AGPL、第三方依赖和商标要求。
-- 本项目不主张对 Warp 名称、图标或其他品牌资产的权利。公开分发前需另行确认品牌使用范围。
+### 第三方声明
 
-官方许可证文本：[GNU AGPL v3](https://www.gnu.org/licenses/agpl-3.0.en.html) · [MIT License](https://opensource.org/license/mit)
+在 Finder 中右键点击 WarpWisp，选择「显示包内容」，可在 `Contents/Resources` 查看两份主许可和 `THIRD_PARTY_LICENSES.txt`。清单含发布提交、外部运行时依赖的源码地址、原生库和非 Cargo 资源的声明。少数包未随附上游仓库的许可文件，详见[补充声明](app/channels/oss/THIRD_PARTY_NOTICES.txt)。清单中的 Cargo 作者信息来自包元数据，仅用于标注来源。
+
+- `command-corrections` 锁定在 [上游将许可改为 MIT 的提交](https://github.com/warpdotdev/command-corrections/pull/78)。[README](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/README.md#license) 和 [许可原文](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/LICENSE.md) 一致，[Cargo 元数据](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/Cargo.toml) 仍写着 AGPL-3.0-only。打包时核验提交和原文校验和，保留 MIT 全文及两方版权声明。升级时需复核。
+- `lzma-sys` 使用 MIT 选项，另附 XZ 的许可说明。构建使用 liblzma，不编译 XZ 的 GPL 工具。`zstd-sys` 使用 MIT 包装层，保留生成绑定、[Zstandard 的 BSD 条款](https://github.com/facebook/zstd/blob/v1.5.7/LICENSE) 和 libdivsufsort 的 MIT 声明。
+- [打包脚本](script/macos/warp_wisp_licenses.py) 检查 [许可配置](about.toml) 选出的原文，并补入 [libgit2 的链接例外](https://github.com/libgit2/libgit2/blob/v1.9.2/COPYING) 等原生库声明。更新依赖时如检查失败，应先核对新版本原文，再更新校验值。
+
+### 公开分发前的品牌核对
+
+[Warp 官方欢迎开源分支](https://github.com/warpdotdev/warp/blob/master/FAQ.md#can-someone-fork-warp)。仓库中未见单独的品牌授权。美国商标局收录了 Denver Technologies 的 [WARP 图文组合商标，注册号 6853290](https://tmsearch.uspto.gov/search/search-results/90342558)，涉及第 9 类软件。
+
+当前名称保留了 Warp，应用图标沿用了上游图形，Dock 默认图标还可能直接显示官方版本。两款产品都是终端，用户容易误认来源。公开分发前，建议采用独立名称和原创图标，或先取得覆盖名称、图标和分发方式的书面许可。参见 [USPTO 关于混淆可能性的说明](https://www.uspto.gov/trademarks/search/likelihood-confusion)。
 
 本节是项目维护说明，不构成法律意见。
 
