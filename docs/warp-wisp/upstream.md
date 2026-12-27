@@ -45,6 +45,7 @@ cargo tree --locked -p warp-wisp --no-default-features --features "$features" \
 | 来源 | 处置与复查条件 |
 | --- | --- |
 | 上游终端、Shell 和 UI 修复 | [`980df641d`](https://github.com/yalin28/warp-wisp/commit/980df641d) 和 [`d68bb52d8`](https://github.com/yalin28/warp-wisp/commit/d68bb52d8) 已移植相关改动和回归用例。 |
-| [#17015](https://github.com/warpdotdev/warp/pull/17015)、[#17090](https://github.com/warpdotdev/warp/pull/17090) | 保留 [`52d920d1b`](https://github.com/yalin28/warp-wisp/commit/52d920d1b) 的兼容更新，另将 `serde_json` 锁到上游的 `1.0.157`。未引入服务端、Web 或模型运行时。 |
+| [#17015](https://github.com/warpdotdev/warp/pull/17015)、[#17090](https://github.com/warpdotdev/warp/pull/17090) | 保留 [`52d920d1b`](https://github.com/yalin28/warp-wisp/commit/52d920d1b) 的兼容更新，在 [`bce8f68b6`](https://github.com/yalin28/warp-wisp/commit/bce8f68b6) 将 `serde_json` 锁到上游的 `1.0.157`。未引入服务端、Web 或模型运行时。 |
+| Dependabot 首次复核 | 已开启仓库告警。首批 32 条记录含不同清单的重复项。`aws-smithy-json`、`rmcp` 和 `rustls` 不在 arm64 发布依赖树中。`warp_graphql_schema` 的构建脚本直接读取仓库内的 schema，发布流程不运行其 Yarn 工具链。启用这些依赖或重新生成 schema 前复查。打包涉及的 `zip` 见下行。 |
 | RustSec 仍报告的依赖 | `git2` 用于发现仓库，`zip` 用于写日志压缩包，`quick-xml` 经 `plist` 读取内置主题，`rkyv` 由 GraphQL 过程宏引入。当前用途与告警中的操作或外部输入条件不同。新增相关调用、处理外部文件或升级依赖时重新核对。 |
 | SQLite 和维护状态 | 数据库与 WAL 位于本机应用目录。导入外部数据库、调整存储边界或升级 Diesel 时重评 SQLite 公告。每月跟进 `chrono` 和 `humantime` 的维护状态及替代方案。 |
