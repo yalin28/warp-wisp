@@ -1166,7 +1166,11 @@ copyright = "WarpWisp — independent fork of Warp. Upstream © 2025, Denver Tec
 identifier = "io.github.yalin28.WarpWisp"
 name = "WarpWisp"
 resources = ["assets/onboarding"]
-icon = ["channels/oss/icon/no-padding/512x512.png", "channels/oss/icon/no-padding/icon.ico"]
+icon = [
+    "channels/oss/icon/WarpWisp.icns",
+    "channels/oss/icon/no-padding/512x512.png",
+    "channels/oss/icon/no-padding/icon.ico",
+]
 short_description = "WarpWisp, a lightweight, local-first terminal."
 
 [package.metadata.bundle.bin.stable]

@@ -12,7 +12,7 @@ Warp 名称与标志的相关权利归 Denver Technologies, Inc. 所有。WarpWi
 ## 修改与源码
 
 截至 2026-12-27，主要修改包括本地启动和存储、精简云服务与 AI 功能、简体中文界面、
-独立应用标识和 macOS 打包流程。已移除 Dock 图标切换插件和内嵌的上游品牌图形，
+独立应用标识、WarpWisp 应用图标和 macOS 打包流程。已移除 Dock 图标切换插件和内嵌的上游品牌图形，
 并从 Roboto 和 Roboto Flex 字体中移除私用区 U+E500 的标志字形。
 具体改动和日期见 [提交记录](https://github.com/yalin28/warp-wisp/commits/dev/)。
 

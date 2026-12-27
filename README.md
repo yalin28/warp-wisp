@@ -1,5 +1,7 @@
 # WarpWisp
 
+<img src="app/channels/oss/icon/WarpWisp.png" width="96" align="right" alt="WarpWisp 应用图标">
+
 WarpWisp 是基于 [Warp](https://github.com/warpdotdev/warp) 的非官方个人版本，主要在 Apple Silicon Mac 上使用。启动后直接进入本地 Shell，无需登录。保留命令块、历史搜索、补全、标签页、分屏和会话恢复，也可以在终端里照常运行 SSH、Git、Codex 等命令行工具。
 
 本项目由 yalin28 独立维护，与 Warp 官方无隶属关系，未获其赞助或背书。详见[分支与商标声明](FORK_NOTICE.md)。
@@ -196,9 +198,11 @@ Warp 名称与标志的相关权利归 Denver Technologies, Inc. 所有。WarpWi
 - `lzma-sys` 使用 MIT 选项，另附 XZ 的许可说明。构建使用 liblzma，不编译 XZ 的 GPL 工具。`zstd-sys` 使用 MIT 包装层，保留生成绑定、[Zstandard 的 BSD 条款](https://github.com/facebook/zstd/blob/v1.5.7/LICENSE) 和 libdivsufsort 的 MIT 声明。
 - [打包脚本](script/macos/warp_wisp_licenses.py) 检查 [许可配置](about.toml) 选出的原文，并补入 [libgit2 的链接例外](https://github.com/libgit2/libgit2/blob/v1.9.2/COPYING) 等原生库声明。更新依赖时如检查失败，应先核对新版本原文，再更新校验值。
 
-### 首次公开分发前
+### 应用图标
 
-当前开发版暂用[上游 OSS 主图标](app/channels/oss/icon/no-padding/512x512.png)。确定独立图标后，替换主图标并核对 Finder、Dock、DMG 与发布页。WarpWisp 不再打包 Dock 图标切换插件、备用图标或上游品牌 SVG。
+WarpWisp 使用独立的应用图标。macOS 直接打包 [WarpWisp.icns](app/channels/oss/icon/WarpWisp.icns)，保留[原图](app/channels/oss/icon/WarpWisp.png)的透明留白、圆角和阴影。Linux 和 Windows 的 PNG、ICO 使用同一设计的[满版原图](app/channels/oss/icon/no-padding/1024x1024.png)。应用不包含 Dock 图标切换插件、备用图标或上游品牌 SVG。
+
+更新两张 1024 × 1024 原图后，在 Mac 上运行 [`./script/macos/generate_warp_wisp_icons`](script/macos/generate_warp_wisp_icons)。脚本使用 `sips`、`iconutil` 和 Image I/O 生成各尺寸图标。打包测试会核对应用声明的图标和包内文件。
 
 ## 上游项目
 

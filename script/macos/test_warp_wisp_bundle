@@ -101,6 +101,11 @@ def check_bundle(app):
     ):
         if not path.is_file() or not path.stat().st_size:
             raise SystemExit(f"Missing or empty bundle file: {path}")
+    if info.get("CFBundleIconFile") != "WarpWisp.icns" or "CFBundleIconName" in info:
+        raise SystemExit("Expected the standalone WarpWisp.icns as the app icon")
+    icon_file = Path(__file__).resolve().parents[2] / "app/channels/oss/icon/WarpWisp.icns"
+    if (resources / "WarpWisp.icns").read_bytes() != icon_file.read_bytes():
+        raise SystemExit("Bundled app icon differs from the WarpWisp icon")
     frameworks = contents / "Frameworks"
     if frameworks.exists() and any(frameworks.iterdir()):
         raise SystemExit("Unexpected bundled frameworks, review the WarpWisp dependency list")
