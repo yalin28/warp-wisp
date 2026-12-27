@@ -19,6 +19,7 @@
 #   SKIP_BUNDLED_SKILLS: Set to "1" for the WarpWisp desktop app. Other OSS
 #                        binaries still use bundled Agent and MCP skills.
 #   WARP_WISP_FEATURES: Cargo features of the macOS WarpWisp app used for license attribution.
+#   WARP_WISP_LICENSES_SOURCE: Cargo notices generated for the same WarpWisp commit and features.
 #   SKIP_SETTINGS_SCHEMA: Set to "1" to skip generating the JSON settings
 #                         schema. By default the schema is always generated
 #                         so that production bundles never accidentally omit it.
@@ -117,7 +118,12 @@ if [ -z "$NO_LICENSES" ]; then
   LICENSES_OUTPUT="$DEST_DIR/THIRD_PARTY_LICENSES.txt"
   echo "Generating third-party licenses at $LICENSES_OUTPUT"
   if [[ "$CHANNEL" == oss && -n "${WARP_WISP_FEATURES:-}" ]]; then
-    python3 "$SCRIPT_DIR/macos/warp_wisp_licenses.py" "$WARP_WISP_FEATURES" > "$LICENSES_OUTPUT"
+    if [[ -n "${WARP_WISP_LICENSES_SOURCE:-}" ]]; then
+      test -s "$WARP_WISP_LICENSES_SOURCE"
+      cp "$WARP_WISP_LICENSES_SOURCE" "$LICENSES_OUTPUT"
+    else
+      python3 "$SCRIPT_DIR/macos/warp_wisp_licenses.py" "$WARP_WISP_FEATURES" > "$LICENSES_OUTPUT"
+    fi
   else
     cargo about generate \
         --workspace \

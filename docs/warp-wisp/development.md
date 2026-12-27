@@ -117,14 +117,14 @@ git merge upstream/master
 
 ### 发布 macOS 版本
 
-1. 在 [WarpWisp macOS Preflight](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-preflight.yml) 选择 `dev` 手动预检，或运行 `gh workflow run warp-wisp-preflight.yml --ref dev`。登录 GitHub 后下载 `WarpWisp-preflight-*` 产物，保留 7 天。预检只有仓库读取权限，不创建标签或 Release。
-2. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，复核[许可与品牌](#许可证版权与品牌)。创建本仓库的 `dev → release` 非草稿拉取请求时，预检会验证预合并提交。推送新提交后会重新检查。
+1. 需要试装或验证打包改动时，在 [WarpWisp macOS Preflight](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-preflight.yml) 选择 `dev` 完整预检，或运行 `gh workflow run warp-wisp-preflight.yml --ref dev -f intel_runner=true`。登录 GitHub 后下载 `WarpWisp-preflight-*` 产物，保留 7 天。预检只有仓库读取权限，不创建标签或 Release。
+2. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，复核[许可与品牌](#许可证版权与品牌)。本仓库的 `dev → release` 非草稿拉取请求对预合并提交进行依赖、许可和 arm64 `cargo check` 检查，不打包。推送新提交或将目标分支改为 `release` 会重新检查，仅修改标题或描述不会中断检查。
 3. 合并该请求后，[发布工作流](../../.github/workflows/warp-wisp-release.yml) 才会为合并提交重新构建。预检和发布共用 [macOS 构建步骤](../../.github/workflows/warp-wisp-build.yml)，校验依赖、许可原文、应用签名、架构、安装与 DMG 内容。推送到 `dev` 或关闭未合并的请求都不会发版。
 4. 仅正式发布任务有仓库写权限。它把 DMG、`SHA256SUMS.txt`、`FORK_NOTICE.md` 和 `THIRD_PARTY_LICENSES.txt` 上传到草稿，核对四份附件的远端 SHA-256 后才公开。上传最多尝试三次。若仍失败，在同一次[发布运行](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)选择「Re-run failed jobs」，可在产物有效期内续传，跳过已核验的附件。遇到其他运行的草稿、已有标签或摘要不一致时会停止。
 
-默认使用 GitHub 标准 `macos-26` 构建机，编译一次后直接从 arm64 程序导出设置。若因容量不足被取消，选择「Re-run all jobs」可改用标准 `macos-26-intel` 构建机。手动预检也可加 `-f intel_runner=true`。Intel 路径用两台机器并行生成设置文件和交叉编译 arm64 应用，`WarpWisp-settings-*` 仅供打包。两条路径都只分发 arm64 应用。
+完整预检和正式发布默认使用两台标准 `macos-26-intel` 构建机。一台交叉编译 arm64 应用，另一台从同一提交生成设置和依赖许可声明。辅助产物不可用时主机构建所需资源。手动预检可指定 `-f intel_runner=false`，在标准 `macos-26` 上原生编译并导出设置。若构建机无法分配，选择「Re-run all jobs」切换到另一种架构。两条路径都只分发 arm64 应用。
 
-只有在 `dev` 手动预检成功的任务才写入 Rust 依赖缓存。缓存按构建机和目标架构、Xcode、Rust 工具链及依赖配置区分。后续预检和正式发布可复用依赖，应用始终从目标提交构建。各阶段耗时可在 Actions 运行页查看。
+推送到 `dev` 时，只有依赖清单、锁文件、Cargo 配置或 Rust 工具链变化才触发完整预检更新缓存。手动预检也会写入缓存。缓存按构建机和目标架构、Xcode、Rust 工具链及依赖配置区分。PR 和正式发布只读取缓存，应用始终从目标提交构建。可在 Actions 运行摘要查看缓存命中情况，下载 `WarpWisp-timings-*` 查看主程序编译耗时。
 
 公开版本按上海时区使用 `YY.MMDD.R`，读取当天已有的版本标签后递增序号，例如 `v26.1227.1`。本地安装版单独计数，不占用公开版本号。
 
