@@ -1,0 +1,32 @@
+name: Prepare WarpWisp Rust build
+description: Install the pinned protocol compiler and restore the Rust dependency cache.
+inputs:
+  target:
+    description: Rust compilation target
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install protoc and prepare Rust
+      shell: bash
+      run: |
+        protoc_dir="$RUNNER_TEMP/protoc"
+        curl --fail --silent --show-error --location --retry 3 \
+          https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-osx-universal_binary.zip \
+          -o "$RUNNER_TEMP/protoc.zip"
+        echo "0dbf9dd5ff09718aff74085866efacea8b9ae96f529f6be077c5b34d339529f1  $RUNNER_TEMP/protoc.zip" | shasum -a 256 -c -
+        unzip -q "$RUNNER_TEMP/protoc.zip" -d "$protoc_dir"
+        echo "$protoc_dir/bin" >> "$GITHUB_PATH"
+        "$protoc_dir/bin/protoc" --version
+        rustup show active-toolchain
+        rustup target add "${{ inputs.target }}"
+        echo "WISP_XCODE=$(xcodebuild -version | tail -1)" >> "$GITHUB_ENV"
+
+    - name: Cache Rust dependencies
+      uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      with:
+        shared-key: warp-wisp-${{ runner.arch }}-${{ inputs.target }}
+        env-vars: CARGO CC CFLAGS CXX CMAKE RUST WISP_XCODE
+        cache-bin: false
+        save-if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' }}

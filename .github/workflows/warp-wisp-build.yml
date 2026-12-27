@@ -20,20 +20,52 @@ on:
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  TZ: Asia/Shanghai
+  BUILD_SHA: ${{ inputs.commit }}
+  FEATURES: release_bundle,extern_plist,gui,warp_wisp
+  SCHEMA_ARTIFACT: WarpWisp-settings-${{ inputs.commit }}
 
 jobs:
+  schema:
+    name: Intel settings
+    if: inputs.intel_runner || github.run_attempt > 1
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: ./.github/actions/warp-wisp-rust
+        with:
+          target: x86_64-apple-darwin
+      - name: Generate settings on Intel
+        run: |
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          ./script/macos/build_warp_wisp_schema
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.SCHEMA_ARTIFACT }}
+          path: ${{ runner.temp }}/settings_schema.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
   build:
     # A rerun can use a different standard runner pool if GitHub cannot allocate an ARM Mac.
     runs-on: ${{ (inputs.intel_runner || github.run_attempt > 1) && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 180
     env:
-      TZ: Asia/Shanghai
       CARGO_BUILD_JOBS: ${{ (inputs.intel_runner || github.run_attempt > 1) && 3 || 2 }}
       CARGO_PROFILE_RELEASE_WISP_DEBUG: 0
-      BUILD_SHA: ${{ inputs.commit }}
       ARTIFACT: WarpWisp-${{ inputs.release && 'release' || 'preflight' }}-${{ github.run_id }}-${{ github.run_attempt }}
     outputs:
-      version: ${{ steps.bundle.outputs.version }}
+      version: ${{ steps.stage.outputs.version }}
       artifact: ${{ env.ARTIFACT }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -56,24 +88,12 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install protoc for both Mac architectures
-        run: |
-          protoc_dir="$RUNNER_TEMP/protoc"
-          curl --fail --silent --show-error --location --retry 3 \
-            https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-osx-universal_binary.zip \
-            -o "$RUNNER_TEMP/protoc.zip"
-          echo "0dbf9dd5ff09718aff74085866efacea8b9ae96f529f6be077c5b34d339529f1  $RUNNER_TEMP/protoc.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/protoc.zip" -d "$protoc_dir"
-          echo "$protoc_dir/bin" >> "$GITHUB_PATH"
-          "$protoc_dir/bin/protoc" --version
+      - uses: ./.github/actions/warp-wisp-rust
+        with:
+          target: aarch64-apple-darwin
 
       - name: Install create-dmg
         run: brew install create-dmg
-
-      - name: Prepare Rust for Apple Silicon
-        run: |
-          rustup show active-toolchain
-          rustup target add aarch64-apple-darwin
 
       - name: Install Cargo packaging tools
         run: |
@@ -89,35 +109,73 @@ jobs:
           ./script/check_license_config_sync
           CARGO_BUILD_TARGET=aarch64-apple-darwin ./script/test_warp_wisp_dependencies
           cargo deny -L error --locked --manifest-path app/Cargo.toml --no-default-features \
-            --features release_bundle,extern_plist,gui,warp_wisp --target aarch64-apple-darwin check licenses
+            --features "$FEATURES" --target aarch64-apple-darwin check licenses
 
-      # Intel Macs cannot run the arm64 executable to export its settings.
-      - name: Generate the settings schema with a native helper
+      - name: Compile Apple Silicon application
+        run: |
+          cargo build --locked --profile release-wisp --target aarch64-apple-darwin \
+            -p warp-wisp --bin warp-wisp --no-default-features --features "$FEATURES"
+
+      - name: Export settings from the arm64 application
+        if: runner.arch == 'ARM64'
+        run: |
+          target/aarch64-apple-darwin/release-wisp/warp-wisp dump-settings-schema "$RUNNER_TEMP/settings_schema.json"
+
+      # Only the settings file moves between Macs. Keep the executable on its build runner.
+      - name: Wait for this run's Intel settings
+        id: settings
         if: runner.arch == 'X64'
+        timeout-minutes: 90
         env:
-          CARGO_PROFILE_RELEASE_OPT_LEVEL: 0
-          CARGO_PROFILE_RELEASE_DEBUG: 0
-          CARGO_PROFILE_RELEASE_STRIP: none
+          GH_TOKEN: ${{ github.token }}
         run: |
-          schema="$RUNNER_TEMP/warp-wisp-schema.json"
-          cargo run --locked --release --target x86_64-apple-darwin -p warp-wisp --bin warp-wisp \
-            --no-default-features --features release_bundle,extern_plist,gui,warp_wisp \
-            -- dump-settings-schema "$schema"
-          echo "SETTINGS_SCHEMA_SOURCE=$schema" >> "$GITHUB_ENV"
-          cargo clean --release --target x86_64-apple-darwin
+          while true; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest" \
+              --jq '.jobs[] | select(.name | endswith("Intel settings")) | .conclusion // .status')
+            case "$state" in
+              success) break ;;
+              skipped|'')
+                # A failed-jobs-only rerun may omit the job skipped on the original ARM runner.
+                test "$GITHUB_RUN_ATTEMPT" -gt 1
+                echo "local=true" >> "$GITHUB_OUTPUT"
+                break ;;
+              queued|waiting|pending|in_progress|requested) sleep 20 ;;
+              *) echo "::error::Intel settings job ended with $state"; exit 1 ;;
+            esac
+          done
+      - name: Read the Intel settings artifact
+        if: runner.arch == 'X64' && steps.settings.outputs.local != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.SCHEMA_ARTIFACT }}
+          path: ${{ runner.temp }}
+      - name: Generate settings after an ARM-only attempt
+        if: steps.settings.outputs.local == 'true'
+        run: ./script/macos/build_warp_wisp_schema
 
-      - name: Build and verify the Apple Silicon disk image
-        id: bundle
+      - name: Sign and package the compiled application
         env:
-          IS_RELEASE: ${{ inputs.release }}
+          SETTINGS_SCHEMA_SOURCE: ${{ runner.temp }}/settings_schema.json
         run: |
-          ./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign
+          test -s "$SETTINGS_SCHEMA_SOURCE"
+          ./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign --skip-build
           git diff --exit-code -- Cargo.lock
+
+      - name: Verify application, installation and DMG
+        run: |
           out=target/release-lto/bundle/osx
+          cmp "$RUNNER_TEMP/settings_schema.json" "$out/WarpWisp.app/Contents/Resources/settings_schema.json"
           test "$(lipo -archs "$out/WarpWisp.app/Contents/MacOS/warp-wisp")" = arm64
           ./script/macos/test_warp_wisp_bundle --verify-license-sources "$out/WarpWisp.app"
           ./script/macos/test_warp_wisp_install "$out/WarpWisp.app"
           ./script/macos/verify_warp_wisp_dmg "$out/WarpWisp.dmg" "$out/WarpWisp.app"
+
+      - name: Stage verified files and checksum
+        id: stage
+        env:
+          IS_RELEASE: ${{ inputs.release }}
+        run: |
+          out=target/release-lto/bundle/osx
           resources="$out/WarpWisp.app/Contents/Resources"
           grep -Fq "https://github.com/$GITHUB_REPOSITORY/tree/$BUILD_SHA" "$resources/THIRD_PARTY_LICENSES.txt"
           version=$(plutil -extract CFBundleShortVersionString raw "$out/WarpWisp.app/Contents/Info.plist")

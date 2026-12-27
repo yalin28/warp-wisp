@@ -93,12 +93,14 @@ git merge upstream/master
 
 ### 发布 macOS 版本
 
-1. 在 [WarpWisp macOS Preflight](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-preflight.yml) 选择 `dev` 手动预检，或运行 `gh workflow run warp-wisp-preflight.yml --ref dev`。登录 GitHub 后可在运行页面下载预检产物，保留 7 天。预检只有仓库读取权限，不创建标签或 Release。
+1. 在 [WarpWisp macOS Preflight](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-preflight.yml) 选择 `dev` 手动预检，或运行 `gh workflow run warp-wisp-preflight.yml --ref dev`。登录 GitHub 后下载 `WarpWisp-preflight-*` 产物，保留 7 天。预检只有仓库读取权限，不创建标签或 Release。
 2. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，复核[许可与品牌](#许可证版权与品牌)。创建本仓库的 `dev → release` 非草稿拉取请求时，预检会验证预合并提交。推送新提交后会重新检查。
 3. 合并该请求后，[发布工作流](.github/workflows/warp-wisp-release.yml) 才会为合并提交重新构建。预检和发布共用 [macOS 构建步骤](.github/workflows/warp-wisp-build.yml)，校验依赖、许可原文、应用签名、架构、安装与 DMG 内容。推送到 `dev` 或关闭未合并的请求都不会发版。
-4. 仅正式发布任务有仓库写权限。它核对校验和后创建 Git 标签和公开的 GitHub Release，上传 DMG、`SHA256SUMS.txt`、`FORK_NOTICE.md` 和 `THIRD_PARTY_LICENSES.txt`。每版都可下载相应源码。构建失败时查看 [Actions 日志](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)。
+4. 仅正式发布任务有仓库写权限。它把 DMG、`SHA256SUMS.txt`、`FORK_NOTICE.md` 和 `THIRD_PARTY_LICENSES.txt` 上传到草稿，核对四份附件的远端 SHA-256 后才公开。上传最多尝试三次。若仍失败，在同一次[发布运行](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)选择「Re-run failed jobs」，可在产物有效期内续传，跳过已核验的附件。遇到其他运行的草稿、已有标签或摘要不一致时会停止。
 
-默认使用 GitHub 标准 `macos-26` 构建机。如果排队后因容量不足被取消，在运行页选择「Re-run failed jobs」重试构建，工作流会改用标准 `macos-26-intel`。手动预检时也可直接选择 Intel 构建机，或在上面的命令末尾加 `-f intel_runner=true`。Intel 构建机先用同一份源码和功能开关生成设置文件，再交叉编译。两条路径都只打包 arm64 应用。
+默认使用 GitHub 标准 `macos-26` 构建机，编译一次后直接从 arm64 程序导出设置。若因容量不足被取消，选择「Re-run all jobs」可改用标准 `macos-26-intel` 构建机。手动预检也可加 `-f intel_runner=true`。Intel 路径用两台机器并行生成设置文件和交叉编译 arm64 应用，`WarpWisp-settings-*` 仅供打包。两条路径都只分发 arm64 应用。
+
+只有在 `dev` 手动预检成功的任务才写入 Rust 依赖缓存。缓存按构建机和目标架构、Xcode、Rust 工具链及依赖配置区分。后续预检和正式发布可复用依赖，应用始终从目标提交构建。各阶段耗时可在 Actions 运行页查看。
 
 公开版本按上海时区使用 `YY.MMDD.R`，读取当天已有的版本标签后递增序号，例如 `v26.1227.1`。本地安装版单独计数，不占用公开版本号。
 

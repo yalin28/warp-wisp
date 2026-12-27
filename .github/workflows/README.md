@@ -6,9 +6,15 @@ DMG and notices as an Actions artifact for seven days. It cannot create tags or 
 
 [WarpWisp macOS Release](warp-wisp-release.yml) rebuilds the merged commit after such a pull
 request merges. Both workflows call the same [read-only macOS build](warp-wisp-build.yml).
-The initial build uses a standard ARM Mac. Reruns and manual preflights with `intel_runner`
-selected use a standard Intel Mac, generate the settings schema natively and cross-compile
-for arm64. Only the separate publish job can write to the repository.
+The default standard ARM Mac exports the settings schema from the compiled app. A full rerun
+or a manual preflight with `intel_runner` uses two standard Intel Macs in parallel. One exports
+the schema while the other cross-compiles for arm64, then packages the app with that schema.
+Only manual preflights on `dev` save Rust dependency caches. Choose the `WarpWisp-preflight-*`
+artifact to download the verified installer.
+
+Only the publish job can write to the repository. It checks the draft's run ID, tag and commit
+before uploading and verifies all four asset digests before publishing. Rerun failed jobs in
+the same workflow run to resume a partial upload while the verified artifact is available.
 See the [release instructions](../../README.md#发布-macos-版本).
 
 ## Upstream Warp release configurations
