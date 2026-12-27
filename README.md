@@ -2,6 +2,8 @@
 
 WarpWisp 是基于 [Warp](https://github.com/warpdotdev/warp) 的非官方个人版本，主要在 Apple Silicon Mac 上使用。启动后直接进入本地 Shell，无需登录。保留命令块、历史搜索、补全、标签页、分屏和会话恢复，也可以在终端里照常运行 SSH、Git、Codex 等命令行工具。
 
+本项目由 yalin28 独立维护，与 Warp 官方无隶属关系，未获其赞助或背书。详见[分支与商标声明](FORK_NOTICE.md)。
+
 ## 与官方仓库的差异
 
 | 场景 | 官方 Warp 分叉基线 | WarpWisp |
@@ -42,7 +44,8 @@ WarpWisp 是基于 [Warp](https://github.com/warpdotdev/warp) 的非官方个人
 ## 本机使用
 
 - macOS 应用名是 WarpWisp，标识是 `io.github.yalin28.WarpWisp`，链接协议是 `warpwisp://`。数据库在 `~/Library/Application Support/io.github.yalin28.WarpWisp`，配置在 `~/.warp-wisp`，日志是 `~/Library/Logs/warp-wisp.log`。
-- Rust 包和可执行文件均为 `warp-wisp`，功能开关为 `warp_wisp`。保留上游库名 `warp` 和 `Channel::Oss`，图标沿用 OSS 图标。
+- Rust 包和可执行文件均为 `warp-wisp`，功能开关为 `warp_wisp`。保留上游库名 `warp` 和 `Channel::Oss`。
+- Finder 和 Dock 共用应用主图标。可以在「外观与布局」切换是否在程序坞中显示应用，旧版图标样式偏好不再生效。
 - 设置分为「外观与布局」「终端功能」「键盘快捷键」「关于和隐私」。WarpWisp 固定使用浅色主题，保留终端字体、配色标签、分屏、提示符和 Shell（PS1）设置。旧主题偏好保留在原处。
 - 默认安装位置为 `/Applications/WarpWisp.app`。单独打包和隔离测试不会替换已安装的应用。目前只验证并发布 Apple Silicon 版。
 
@@ -82,7 +85,7 @@ git merge upstream/master
 
 1. 核对 [dev 与 release 的差异](https://github.com/yalin28/warp-wisp/compare/release...dev)，复核[许可与品牌](#许可证版权与品牌)，选择本仓库的 `release` 为目标分支，`dev` 为来源分支。
 2. 合并拉取请求后，[发布工作流](.github/workflows/warp-wisp-release.yml) 才会在 GitHub 标准 `macos-26` 构建机上打包合并提交。推送到 `dev`、关闭未合并的请求或合并其他来源的分支都不会发版。
-3. 校验应用签名、资源、许可清单与 DMG 后，工作流为该提交创建 Git 标签和公开的 GitHub Release，上传 DMG、SHA-256 校验文件和 `THIRD_PARTY_LICENSES.txt`。每版都可下载相应源码。构建失败时查看 [Actions 日志](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)。
+3. 校验应用签名、资源、许可清单与 DMG 后，工作流为该提交创建 Git 标签和公开的 GitHub Release，上传 DMG、SHA-256 校验文件、`FORK_NOTICE.md` 和 `THIRD_PARTY_LICENSES.txt`。每版都可下载相应源码。构建失败时查看 [Actions 日志](https://github.com/yalin28/warp-wisp/actions/workflows/warp-wisp-release.yml)。
 
 公开版本按上海时区使用 `YY.MMDD.R`，读取当天已有的版本标签后递增序号，例如 `v26.1227.1`。本地安装版单独计数，不占用公开版本号。
 
@@ -180,25 +183,22 @@ style(settings): 调整设置页侧栏间距
 
 ## 许可证、版权与品牌
 
-WarpWisp 是独立维护的非官方分支，与 Warp 官方没有隶属关系。客户端沿用 [AGPL-3.0-only](LICENSE-AGPL)，`warpui` 和 `warpui_core` 沿用 [MIT](LICENSE-MIT)。修改内容和日期见 [Git 历史](https://github.com/yalin28/warp-wisp/commits/dev/)。再分发时请保留版权、许可、无担保和修改说明，并提供与安装包相符的源码及构建脚本。
+客户端沿用 [AGPL-3.0-only](LICENSE-AGPL)，`warpui` 和 `warpui_core` 沿用 [MIT](LICENSE-MIT)。再分发时请保留版权、许可、无担保和修改说明，并提供与安装包相符的源码及构建脚本。修改内容、日期和上游来源见[分支与商标声明](FORK_NOTICE.md)。
+
+Warp 名称与标志的相关权利归 Denver Technologies, Inc. 所有。WarpWisp 保留 Warp 一词以说明衍生关系。上游的[开源分支说明](https://github.com/warpdotdev/warp/blob/master/FAQ.md#can-someone-fork-warp)没有授予本项目商标使用权。
 
 ### 第三方声明
 
-在 Finder 中右键点击 WarpWisp，选择「显示包内容」，可在 `Contents/Resources` 查看两份主许可和 `THIRD_PARTY_LICENSES.txt`。清单含发布提交、外部运行时依赖的源码地址、原生库和非 Cargo 资源的声明。少数包未随附上游仓库的许可文件，详见[补充声明](app/channels/oss/THIRD_PARTY_NOTICES.txt)。清单中的 Cargo 作者信息来自包元数据，仅用于标注来源。
+在 Finder 中右键点击 WarpWisp，选择「显示包内容」，可在 `Contents/Resources` 查看两份主许可、`FORK_NOTICE.md` 和 `THIRD_PARTY_LICENSES.txt`。清单含发布提交、外部运行时依赖的源码地址、原生库和非 Cargo 资源的声明。少数包未随附上游仓库的许可文件，详见[补充声明](app/channels/oss/THIRD_PARTY_NOTICES.txt)。清单中的 Cargo 作者信息来自包元数据，仅用于标注来源。
 
+- Roboto 2.137 的五个字重和样式按字体内的 [Apache-2.0](app/assets/bundled/fonts/roboto/LICENSE-APACHE.txt) 声明分发。Roboto Flex Semibold 采用 [OFL-1.1](app/assets/bundled/fonts/roboto/LICENSE.txt)。六个文件均已移除上游私用区的标志字形。
 - `command-corrections` 锁定在 [上游将许可改为 MIT 的提交](https://github.com/warpdotdev/command-corrections/pull/78)。[README](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/README.md#license) 和 [许可原文](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/LICENSE.md) 一致，[Cargo 元数据](https://github.com/warpdotdev/command-corrections/blob/eae08c8c51d9bc9741fcb17eef2c21f696aebbeb/Cargo.toml) 仍写着 AGPL-3.0-only。打包时核验提交和原文校验和，保留 MIT 全文及两方版权声明。升级时需复核。
 - `lzma-sys` 使用 MIT 选项，另附 XZ 的许可说明。构建使用 liblzma，不编译 XZ 的 GPL 工具。`zstd-sys` 使用 MIT 包装层，保留生成绑定、[Zstandard 的 BSD 条款](https://github.com/facebook/zstd/blob/v1.5.7/LICENSE) 和 libdivsufsort 的 MIT 声明。
 - [打包脚本](script/macos/warp_wisp_licenses.py) 检查 [许可配置](about.toml) 选出的原文，并补入 [libgit2 的链接例外](https://github.com/libgit2/libgit2/blob/v1.9.2/COPYING) 等原生库声明。更新依赖时如检查失败，应先核对新版本原文，再更新校验值。
 
-### 公开分发前的品牌核对
+### 首次公开分发前
 
-[Warp 官方欢迎开源分支](https://github.com/warpdotdev/warp/blob/master/FAQ.md#can-someone-fork-warp)。仓库中未见单独的品牌授权。美国商标局收录了 Denver Technologies 的 [WARP 图文组合商标，注册号 6853290](https://tmsearch.uspto.gov/search/search-results/90342558)，涉及第 9 类软件。
-
-当前名称保留了 Warp，两款产品都是终端，用户容易误认来源。[OSS 应用图标](app/channels/oss/icon/no-padding/512x512.png) 与[官方图标](app/channels/stable/icon/no-padding/512x512.png) 使用相同的核心图形。Dock 在默认设置下沿用应用图标，插件还包含 [warp_2.png](app/DockTilePlugin/Resources/warp_2.png) 等上游图标。只换底色或只换 Finder 图标仍有风险。参见 [USPTO 关于混淆可能性的说明](https://www.uspto.gov/trademarks/search/likelihood-confusion)。
-
-公开分发前，建议采用独立名称和原创图标，同步处理应用、Dock、安装镜像及分发页面，或先取得覆盖名称、图标和分发方式的书面许可。介绍项目来源时可保留对 Warp 的事实性说明。
-
-本节是项目维护说明，不构成法律意见。
+当前开发版暂用[上游 OSS 主图标](app/channels/oss/icon/no-padding/512x512.png)。确定独立图标后，替换主图标并核对 Finder、Dock、DMG 与发布页。WarpWisp 不再打包 Dock 图标切换插件、备用图标或上游品牌 SVG。
 
 ## 上游项目
 

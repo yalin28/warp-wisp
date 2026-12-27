@@ -147,14 +147,15 @@ fn settings_schema_json(is_flag_enabled: impl Fn(FeatureFlag) -> bool) -> Result
         "$schema".to_string(),
         Value::String("https://json-schema.org/draft/2020-12/schema".to_string()),
     );
+    let product = if wisp { "WarpWisp" } else { "Warp" };
     root.insert(
         "title".to_string(),
-        Value::String("Warp Settings".to_string()),
+        Value::String(format!("{product} Settings")),
     );
     root.insert(
         "description".to_string(),
         Value::String(format!(
-            "JSON Schema for Warp settings ({} channel, {entry_count} settings)",
+            "JSON Schema for {product} settings ({} channel, {entry_count} settings)",
             ChannelState::channel()
         )),
     );

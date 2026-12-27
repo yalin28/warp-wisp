@@ -1470,8 +1470,7 @@ fn render_detail_kind_badge_icon(
                 .selected_conversation_display_title(app)
                 .is_some()
             {
-                // Local agent conversation: use the Warp agent logo glyph to
-                // match the icon-with-status rendering for the tab row.
+                // Match the icon-with-status rendering for the tab row.
                 WarpIcon::Agent
             } else {
                 WarpIcon::Terminal

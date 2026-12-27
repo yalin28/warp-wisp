@@ -354,7 +354,7 @@ pub const INIT: StaticCommand = StaticCommand {
     description: "Index this codebase and generate an AGENTS.md file",
     kind: SlashCommandKind::Init,
     supported_surfaces: SlashCommandSurfaces::GuiOnly {
-        icon_path: "bundled/svg/warp-2.svg",
+        icon_path: "bundled/svg/terminal.svg",
     },
     availability: Availability::REPOSITORY
         .union(Availability::AGENT_VIEW)
@@ -437,7 +437,7 @@ pub static MODEL: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
     description: "Switch the base agent model",
     kind: SlashCommandKind::Model,
     supported_surfaces: SlashCommandSurfaces::GuiAndTui {
-        icon_path: "bundled/svg/warp-3.svg",
+        icon_path: "bundled/svg/ai-assistant.svg",
     },
     availability: Availability::AGENT_VIEW | Availability::AI_ENABLED,
     argument: None,
@@ -448,7 +448,7 @@ pub static HOST: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
     description: "Switch the cloud agent execution host",
     kind: SlashCommandKind::Host,
     supported_surfaces: SlashCommandSurfaces::GuiOnly {
-        icon_path: "bundled/svg/warp-3.svg",
+        icon_path: "bundled/svg/ai-assistant.svg",
     },
     availability: Availability::AGENT_VIEW
         | Availability::AI_ENABLED
@@ -461,7 +461,7 @@ pub static HARNESS: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
     description: "Switch the cloud agent harness",
     kind: SlashCommandKind::Harness,
     supported_surfaces: SlashCommandSurfaces::GuiOnly {
-        icon_path: "bundled/svg/warp-3.svg",
+        icon_path: "bundled/svg/ai-assistant.svg",
     },
     availability: Availability::AGENT_VIEW
         | Availability::AI_ENABLED
@@ -515,7 +515,7 @@ pub static ORCHESTRATE: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand
     description: "Break a task into subtasks and run them in parallel with multiple agents",
     kind: SlashCommandKind::Orchestrate,
     supported_surfaces: SlashCommandSurfaces::GuiAndTui {
-        icon_path: "bundled/svg/warp-3.svg",
+        icon_path: "bundled/svg/ai-assistant.svg",
     },
     availability: Availability::LOCAL | Availability::AI_ENABLED,
     argument: Some(Argument::optional().with_hint_text("<describe your task>")),

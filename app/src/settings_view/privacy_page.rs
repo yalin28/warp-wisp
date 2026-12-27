@@ -1189,7 +1189,7 @@ impl SettingsWidget for VersionWidget {
     type View = PrivacyPageView;
 
     fn search_terms(&self) -> &str {
-        "general about warp wisp version build 通用 关于 版本 构建"
+        "general about warp wisp version build fork license agpl 通用 关于 版本 构建 分支 许可"
     }
 
     fn render(&self, _: &Self::View, appearance: &Appearance, _: &AppContext) -> Box<dyn Element> {
@@ -1219,7 +1219,7 @@ impl SettingsWidget for VersionWidget {
                 .with_child(label)
                 .with_child(copy.finish())
                 .finish(),
-            None,
+            Some("Independent fork of Warp · AGPL-3.0-only".into()),
         )
     }
 }

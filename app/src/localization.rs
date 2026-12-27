@@ -235,6 +235,7 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         // Settings navigation and categories.
         "About" => "关于",
         "About WarpWisp" => "关于 WarpWisp",
+        "Independent fork of Warp · AGPL-3.0-only" => "基于 Warp 独立维护 · AGPL-3.0-only",
         "Development build" => "开发版",
         "Unable to open settings file" => "无法打开设置文件",
         "Appearance" => "外观",
@@ -310,33 +311,13 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Choose the language used by WarpWisp's interface." => "选择 WarpWisp 的界面语言。",
         "Choose the language used by Warp's interface." => "选择 Warp 界面使用的语言。",
 
-        "Customize your app icon" => "自定义应用图标",
-        "Changing the app icon requires the app to be bundled." => "请在打包后的应用中更改图标。",
         "Show Warp in Dock" => "在程序坞中显示 Warp",
         "Show WarpWisp in Dock" => "在程序坞中显示 WarpWisp",
-        "You may need to restart Warp for MacOS to apply the preferred icon style." => {
-            "可能需要重新启动应用，macOS 才能显示所选图标。"
-        }
         "Click to learn more in docs" => "查看文档",
         "Main Screen" => "主显示器",
         "Custom..." => "自定义…",
         "Bold" => "粗体",
         "None" => "无",
-        "Original" => "原版",
-        "Classic 1" => "经典 1",
-        "Classic 2" => "经典 2",
-        "Classic 3" => "经典 3",
-        "Aurora" => "极光",
-        "Comets" => "彗星",
-        "Glass Sky" => "琉璃天空",
-        "Glitch" => "故障",
-        "Cow" => "奶牛",
-        "Glow" => "柔光",
-        "Holographic" => "全息",
-        "Mono" => "单色",
-        "Neon" => "霓虹",
-        "Starburst" => "星芒",
-        "Sticker" => "贴纸",
         "Open links in desktop app" => "用桌面应用打开链接",
         "Automatically open links in desktop app whenever possible." => {
             "有对应的桌面应用时，自动用它打开链接。"
@@ -419,7 +400,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Blur" => "模糊",
         "Input mode" => "输入模式",
         "Input type" => "输入类型",
-        "App icon" => "应用图标",
         "Cursor type" => "光标类型",
         "Bar" => "竖线",
         "Block" => "方块",

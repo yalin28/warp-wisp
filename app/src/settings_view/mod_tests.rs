@@ -621,6 +621,8 @@ fn local_about_and_privacy_search_filters_rows_and_restores_them() {
                 "正则表达式",
                 "about",
                 "版本",
+                "license",
+                "许可",
                 "settings.toml",
                 "打开配置文件",
             ] {

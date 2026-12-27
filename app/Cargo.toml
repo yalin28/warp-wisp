@@ -1162,7 +1162,7 @@ ctrl_c_cancels_third_party_harness = []
 
 [package.metadata.bundle.bin.warp-wisp]
 category = "public.app-category.developer-tools"
-copyright = "© 2025, Denver Technologies, Inc"
+copyright = "WarpWisp — independent fork of Warp. Upstream © 2025, Denver Technologies, Inc."
 identifier = "io.github.yalin28.WarpWisp"
 name = "WarpWisp"
 resources = ["assets/onboarding"]

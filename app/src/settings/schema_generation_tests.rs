@@ -80,6 +80,13 @@ fn generates_a_settings_schema() {
 fn wisp_schema_only_advertises_local_controls() {
     let schema = settings_schema_json(|flag| flag == FeatureFlag::WarpWisp).unwrap();
     let wisp: serde_json::Value = serde_json::from_str(&schema).unwrap();
+    assert_eq!(wisp["title"], "WarpWisp Settings");
+    #[cfg(target_os = "macos")]
+    {
+        let icon = &wisp["properties"]["appearance"]["properties"]["icon"]["properties"];
+        assert_eq!(icon["show_dock_icon"]["default"], true);
+        assert!(icon.get("app_icon").is_none());
+    }
     let full = settings_schema_json(|flag| flag != FeatureFlag::WarpWisp).unwrap();
     let full: serde_json::Value = serde_json::from_str(&full).unwrap();
     for pointer in [

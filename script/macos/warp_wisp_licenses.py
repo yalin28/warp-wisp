@@ -188,8 +188,9 @@ def generate(features):
     )
     print("Third-Party Licenses for WarpWisp")
     print("=" * 80)
-    print("WarpWisp is an independent modification of Warp.")
-    print("Changes include local-only startup, a reduced feature set and separate app identity.")
+    print("WarpWisp is an unofficial fork of https://github.com/warpdotdev/warp")
+    print("Warp and the Warp logo are trademarks of Denver Technologies, Inc.")
+    print("No affiliation or endorsement. See FORK_NOTICE.md for modifications and credits.")
     print("The client uses AGPL-3.0-only (LICENSE-AGPL) and WarpUI uses MIT (LICENSE-MIT). No warranty.")
     if (ROOT / ".git").exists():
         revision, date = subprocess.check_output(

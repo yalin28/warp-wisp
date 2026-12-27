@@ -129,9 +129,8 @@ pub(crate) enum IconWithStatusVariant {
     },
     /// A pre-built icon element on an overlay background.
     NeutralElement { icon_element: Box<dyn Element> },
-    /// A Warp agent conversation: monochrome Warp glyph and circle. Local conversations
-    /// use a foreground/background pair that flips for light and dark themes; ambient
-    /// (cloud) conversations retain the purple brand background and cloud status badge.
+    /// Local conversations use a theme-aware foreground and background.
+    /// Cloud conversations use a purple background and a cloud status badge.
     OzAgent {
         status: Option<ConversationStatus>,
         is_ambient: bool,

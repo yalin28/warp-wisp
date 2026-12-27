@@ -1,3 +1,7 @@
+Roboto Flex Semibold 3.200
+Copyright 2017 The Roboto Flex Project Authors (https://github.com/TypeNetwork/Roboto-Flex)
+Modified by WarpWisp on 2026-12-27 to remove the private-use logomark at U+E500.
+
 Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

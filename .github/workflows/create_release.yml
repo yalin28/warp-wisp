@@ -260,7 +260,6 @@ jobs:
         run: |
           tar czfv build-artifacts.tar.gz \
             ${{ steps.bundle_app.outputs.binary_path }} \
-            ${{ steps.bundle_app.outputs.dock_tile_plugin_dir }} \
             ${{ steps.bundle_app.outputs.dsym_path }} \
             ${{ steps.bundle_app.outputs.dsym_realpath }} \
             ${{ steps.bundle_app.outputs.frameworks_dir }}

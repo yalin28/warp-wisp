@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use ::settings::{Setting, SettingSection, ToggleableSetting};
+use ::settings::{Setting, ToggleableSetting};
 use enum_iterator::all;
 use warp_core::ui::theme::color::internal_colors;
 use warp_errors::{report_error, report_if_error};
@@ -55,7 +55,7 @@ use crate::gpu_state::{GPUState, GPUStateEvent};
 use crate::localization::{self, AppLanguage};
 use crate::prompt::editor_modal::OpenSource as PromptEditorOpenSource;
 use crate::server::telemetry::{InputUXChangeOrigin, TelemetryEvent};
-use crate::settings::app_icon::{AppIcon, AppIconSettings, ShowDockIconState};
+use crate::settings::app_icon::{AppIconSettings, ShowDockIconState};
 use crate::settings::{
     AIFontName, AISettings, AppEditorSettings, CodeSettings, CursorBlink, CursorBlinkEnabled,
     CursorDisplayType, DEFAULT_MONOSPACE_FONT_NAME, EnforceMinimumContrast, FocusPaneOnHover,
@@ -492,7 +492,6 @@ pub enum AppearancePageAction {
     },
     SetInputType(InputBoxType),
     SetLanguage(AppLanguage),
-    SetAppIcon(AppIcon),
     ToggleShowDockIcon,
     SetCursorType(CursorDisplayType),
     SetWorkspaceDecorationVisibility(WorkspaceDecorationVisibility),
@@ -559,7 +558,6 @@ pub struct AppearanceSettingsPageView {
     enforce_min_contrast_dropdown: ViewHandle<Dropdown<AppearancePageAction>>,
     input_mode_dropdown: ViewHandle<Dropdown<AppearancePageAction>>,
     input_type_radio_state: RadioButtonStateHandle,
-    app_icon_dropdown: ViewHandle<Dropdown<AppearancePageAction>>,
     language_dropdown: ViewHandle<Dropdown<AppearancePageAction>>,
     workspace_decorations_dropdown: ViewHandle<Dropdown<AppearancePageAction>>,
     tab_close_button_position_dropdown: ViewHandle<Dropdown<AppearancePageAction>>,
@@ -687,7 +685,6 @@ impl TypedActionView for AppearanceSettingsPageView {
                     report_if_error!(settings.language.set_value(*language, ctx));
                 });
             }
-            SetAppIcon(new_icon) => self.set_app_icon(*new_icon, ctx),
             ToggleShowDockIcon => self.toggle_show_dock_icon(ctx),
             SetCursorType(cursor_display_type) => self.set_cursor_type(*cursor_display_type, ctx),
             OpacitySliderDragged(val) => self.set_opacity(*val, false, ctx),
@@ -992,14 +989,7 @@ impl AppearanceSettingsPageView {
                 ctx.notify();
             }
         });
-        ctx.subscribe_to_model(&AppIconSettings::handle(ctx), |me, _, _, ctx| {
-            me.app_icon_dropdown.update(ctx, |dropdown, ctx| {
-                let app_icon = *AppIconSettings::as_ref(ctx).app_icon;
-                dropdown.set_selected_by_name(Self::app_icon_dropdown_item_label(app_icon), ctx);
-                ctx.notify();
-            });
-            ctx.notify()
-        });
+        ctx.subscribe_to_model(&AppIconSettings::handle(ctx), |_, _, _, ctx| ctx.notify());
         ctx.subscribe_to_model(&GeneralSettings::handle(ctx), |me, _, event, ctx| {
             if matches!(
                 event,
@@ -1248,41 +1238,6 @@ impl AppearanceSettingsPageView {
             dropdown
         });
 
-        let app_icon_dropdown = ctx.add_typed_action_view(|ctx| {
-            let mut dropdown = settings_dropdown(ctx);
-            if !crate::warp_wisp::is_active() {
-                dropdown.set_top_bar_max_width(INPUT_MODE_DROPDOWN_WIDTH);
-                dropdown.set_menu_width(INPUT_MODE_DROPDOWN_WIDTH, ctx);
-            }
-
-            let values: Vec<AppIcon> = all::<AppIcon>().collect();
-            let current_value = *AppIconSettings::as_ref(ctx).app_icon;
-            let selected_index = values
-                .iter()
-                .position(|val| *val == current_value)
-                .unwrap_or_else(|| {
-                    report_error!("Could not find current AppIcon value in dropdown option list");
-                    0
-                });
-
-            dropdown.set_menu_header_text_override(crate::localization::text_owned);
-            dropdown.add_items(
-                values
-                    .into_iter()
-                    .map(|val| {
-                        DropdownItem::new(
-                            Self::app_icon_dropdown_item_label(val),
-                            AppearancePageAction::SetAppIcon(val),
-                        )
-                    })
-                    .collect(),
-                ctx,
-            );
-            dropdown.set_selected_by_index(selected_index, ctx);
-
-            dropdown
-        });
-
         let language_dropdown = ctx.add_typed_action_view(|ctx| {
             let mut dropdown = settings_dropdown(ctx);
             if !crate::warp_wisp::is_active() {
@@ -1392,7 +1347,6 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             thin_strokes_dropdown,
             input_mode_dropdown,
             input_type_radio_state,
-            app_icon_dropdown,
             enforce_min_contrast_dropdown,
             language_dropdown,
             workspace_decorations_dropdown: Self::build_workspace_decoration_visibility_dropdown(
@@ -1431,9 +1385,11 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
     fn build_page(ctx: &mut ViewContext<Self>) -> PageType<Self> {
         let wisp = crate::warp_wisp::is_active();
         let mut general: Vec<Box<dyn SettingsWidget<View = Self>>> = vec![Box::new(LanguageWidget)];
-        let supports_icon = AppIconSettings::as_ref(ctx).is_supported_on_current_platform();
-        if wisp && supports_icon {
-            general.push(Box::new(CustomAppIconWidget::default()));
+        let supports_dock_visibility = AppIconSettings::as_ref(ctx)
+            .show_dock_icon
+            .is_supported_on_current_platform();
+        if wisp && supports_dock_visibility {
+            general.push(Box::new(DockVisibilityWidget::default()));
         }
         let mut categories = vec![Category::new(
             if wisp { "General" } else { "Language" },
@@ -1449,10 +1405,10 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             ));
         }
 
-        if !wisp && supports_icon {
+        if !wisp && supports_dock_visibility {
             categories.push(Category::new(
                 "Icon",
-                vec![Box::new(CustomAppIconWidget::default())],
+                vec![Box::new(DockVisibilityWidget::default())],
             ));
         }
 
@@ -1764,28 +1720,6 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             InputMode::PinnedToBottom => "Pin to the bottom (Warp mode)",
             InputMode::PinnedToTop => "Pin to the top (Reverse mode)",
             InputMode::Waterfall => "Start at the top (Classic mode)",
-        }
-    }
-
-    fn app_icon_dropdown_item_label(val: AppIcon) -> &'static str {
-        match val {
-            AppIcon::Aurora => "Aurora",
-            AppIcon::Default => "Default",
-            AppIcon::Classic1 => "Classic 1",
-            AppIcon::Classic2 => "Classic 2",
-            AppIcon::Classic3 => "Classic 3",
-            AppIcon::Comets => "Comets",
-            AppIcon::GlassSky => "Glass Sky",
-            AppIcon::Glitch => "Glitch",
-            AppIcon::Cow => "Cow",
-            AppIcon::Glow => "Glow",
-            AppIcon::Holographic => "Holographic",
-            AppIcon::Mono => "Mono",
-            AppIcon::Neon => "Neon",
-            AppIcon::Original => "Original",
-            AppIcon::Starburst => "Starburst",
-            AppIcon::Sticker => "Sticker",
-            AppIcon::WarpOne => "Warp 1",
         }
     }
 
@@ -2523,18 +2457,6 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         }
     }
 
-    fn set_app_icon(&mut self, new_icon: AppIcon, ctx: &mut ViewContext<Self>) {
-        AppIconSettings::handle(ctx).update(ctx, |app_icon_settings, ctx| {
-            report_if_error!(app_icon_settings.app_icon.set_value(new_icon, ctx));
-            send_telemetry_from_ctx!(
-                TelemetryEvent::AppIconSelection {
-                    icon: new_icon.to_string(),
-                },
-                ctx
-            );
-        });
-    }
-
     fn toggle_show_dock_icon(&mut self, ctx: &mut ViewContext<Self>) {
         AppIconSettings::handle(ctx).update(ctx, |app_icon_settings, ctx| {
             report_if_error!(app_icon_settings.show_dock_icon.toggle_and_save_value(ctx));
@@ -3117,15 +3039,15 @@ impl SettingsWidget for ThemeSelectWidget {
 }
 
 #[derive(Default)]
-struct CustomAppIconWidget {
+struct DockVisibilityWidget {
     show_dock_icon_switch_state: SwitchStateHandle,
 }
 
-impl SettingsWidget for CustomAppIconWidget {
+impl SettingsWidget for DockVisibilityWidget {
     type View = AppearanceSettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "customize custom app icon icons dock cmd tab app switcher 应用图标"
+        "show dock cmd tab app switcher 在程序坞中显示 应用切换器"
     }
 
     fn render(
@@ -3134,32 +3056,7 @@ impl SettingsWidget for CustomAppIconWidget {
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        #[allow(unused_mut)]
-        let show_bundle_warning = {
-            #[cfg(target_os = "macos")]
-            {
-                use objc2_app_kit::NSRunningApplication;
-                NSRunningApplication::currentApplication()
-                    .bundleIdentifier()
-                    .is_none()
-            }
-            #[cfg(not(target_os = "macos"))]
-            {
-                false
-            }
-        };
-
-        let dropdown = render_dropdown_item(
-            appearance,
-            "Customize your app icon",
-            show_bundle_warning.then_some("Changing the app icon requires the app to be bundled."),
-            None,
-            LocalOnlyIconState::Hidden,
-            None,
-            &view.app_icon_dropdown,
-        );
-
-        let show_dock_icon_toggle = render_body_item::<AppearancePageAction>(
+        render_body_item::<AppearancePageAction>(
             if crate::warp_wisp::is_active() {
                 "Show WarpWisp in Dock"
             } else {
@@ -3185,61 +3082,7 @@ impl SettingsWidget for CustomAppIconWidget {
                 })
                 .finish(),
             None,
-        );
-        let show_dock_icon_is_supported = AppIconSettings::as_ref(app)
-            .show_dock_icon
-            .is_supported_on_current_platform();
-
-        #[cfg(target_os = "macos")]
-        {
-            use crate::appearance::AppearanceManager;
-
-            let app_icon_at_startup = AppearanceManager::as_ref(app).app_icon_at_startup();
-            let current_icon = *AppIconSettings::as_ref(app).app_icon;
-            if current_icon == AppIcon::Default
-                && ChannelState::channel() != Channel::Local
-                && app_icon_at_startup != AppIcon::Default
-            {
-                let theme = appearance.theme();
-                let column = Flex::column().with_child(dropdown).with_child(
-                    appearance
-                        .ui_builder()
-                        .wrappable_text(
-                            localization::text_owned("You may need to restart Warp for MacOS to apply the preferred icon style."),
-                            true,
-                        )
-                        .with_style(UiComponentStyles {
-                            font_color: Some(
-                                theme.sub_text_color(theme.background()).into_solid(),
-                            ),
-                            margin: Some(Coords::default().bottom(8.)),
-                            ..Default::default()
-                        })
-                        .build()
-                        .finish(),
-                );
-                let column = if show_dock_icon_is_supported {
-                    column.with_child(show_dock_icon_toggle)
-                } else {
-                    column
-                };
-                return column.finish();
-            }
-        }
-
-        let column = Flex::column()
-            .with_spacing(if crate::warp_wisp::is_active() {
-                16.
-            } else {
-                0.
-            })
-            .with_child(dropdown);
-        let column = if show_dock_icon_is_supported {
-            column.with_child(show_dock_icon_toggle)
-        } else {
-            column
-        };
-        column.finish()
+        )
     }
 }
 

@@ -68,14 +68,17 @@ jobs:
           VERSION: ${{ steps.bundle.outputs.version }}
         run: |
           gh release create "v$VERSION" "WarpWisp-$VERSION-macos-arm64.dmg" SHA256SUMS.txt \
+            WarpWisp.app/Contents/Resources/FORK_NOTICE.md \
             WarpWisp.app/Contents/Resources/THIRD_PARTY_LICENSES.txt \
             --repo "$GITHUB_REPOSITORY" --target "$RELEASE_SHA" --title "WarpWisp v$VERSION" \
             --notes-file - <<NOTES
-          WarpWisp 是基于 Warp 的非官方轻量终端，适用于 Apple Silicon Mac。
+          WarpWisp 是基于 [Warp](https://github.com/warpdotdev/warp) 独立维护的轻量终端，适用于 Apple Silicon Mac。
+          Warp 名称与标志归 Denver Technologies, Inc. 所有。本项目与该公司无隶属关系，未获其赞助或背书。
 
           打开 DMG，将 WarpWisp 拖入 Applications。此包使用临时签名，未经 Apple 公证，首次打开可能被 macOS 拦截。
           从旧版升级请先阅读 [数据迁移说明](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_SHA/README.md#迁移旧数据)。
 
-          [下载本版源码](https://github.com/$GITHUB_REPOSITORY/archive/$RELEASE_SHA.zip) · [构建脚本及依赖版本](https://github.com/$GITHUB_REPOSITORY/tree/$RELEASE_SHA)
-          应用内附 AGPL-3.0 和 MIT 许可。随版本提供的 THIRD_PARTY_LICENSES.txt 包含第三方声明和依赖源码地址。
+          [下载本版源码](https://github.com/$GITHUB_REPOSITORY/archive/$RELEASE_SHA.zip) · [构建脚本及依赖版本](https://github.com/$GITHUB_REPOSITORY/tree/$RELEASE_SHA) · [分支与商标声明](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_SHA/FORK_NOTICE.md)
+
+          客户端采用 AGPL-3.0-only，WarpUI 采用 MIT。应用内附两份许可原文。第三方声明和依赖源码地址见 THIRD_PARTY_LICENSES.txt。
           NOTES

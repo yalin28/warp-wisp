@@ -139,18 +139,18 @@ impl RootView {
                 LightboxImage {
                     source: LightboxImageSource::Resolved {
                         asset_source: AssetSource::Bundled {
-                            path: "bundled/png/dev.png",
+                            path: "bundled/svg/terminal.svg",
                         },
                     },
-                    description: Some("First image (dev.png)".to_string()),
+                    description: Some("First image (terminal.svg)".to_string()),
                 },
                 LightboxImage {
                     source: LightboxImageSource::Resolved {
                         asset_source: AssetSource::Bundled {
-                            path: "bundled/png/dev.png",
+                            path: "bundled/svg/folder.svg",
                         },
                     },
-                    description: Some("Second image (also dev.png)".to_string()),
+                    description: Some("Second image (folder.svg)".to_string()),
                 },
             ],
             lightbox_current_index: 0,
