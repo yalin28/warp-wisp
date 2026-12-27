@@ -6,7 +6,9 @@ DMG and notices as an Actions artifact for seven days. It cannot create tags or 
 
 [WarpWisp macOS Release](warp-wisp-release.yml) rebuilds the merged commit after such a pull
 request merges. Both workflows call the same [read-only macOS build](warp-wisp-build.yml).
-Only the separate publish job can write to the repository.
+The initial build uses a standard ARM Mac. Reruns and manual preflights with `intel_runner`
+selected use a standard Intel Mac, generate the settings schema natively and cross-compile
+for arm64. Only the separate publish job can write to the repository.
 See the [release instructions](../../README.md#发布-macos-版本).
 
 ## Upstream Warp release configurations

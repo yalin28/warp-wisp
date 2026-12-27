@@ -2,6 +2,11 @@ name: WarpWisp macOS Preflight
 
 on:
   workflow_dispatch:
+    inputs:
+      intel_runner:
+        description: Use a standard Intel runner to cross-compile for Apple Silicon
+        type: boolean
+        default: false
   pull_request:
     branches: [release]
     types: [opened, synchronize, reopened, ready_for_review, edited]
@@ -23,3 +28,4 @@ jobs:
     uses: ./.github/workflows/warp-wisp-build.yml
     with:
       commit: ${{ github.sha }}
+      intel_runner: ${{ inputs.intel_runner == true }}

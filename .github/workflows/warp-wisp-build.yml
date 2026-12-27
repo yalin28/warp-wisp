@@ -6,6 +6,9 @@ on:
       commit:
         required: true
         type: string
+      intel_runner:
+        type: boolean
+        default: false
       release:
         type: boolean
         default: false
@@ -20,11 +23,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    # A rerun can use a different standard runner pool if GitHub cannot allocate an ARM Mac.
+    runs-on: ${{ (inputs.intel_runner || github.run_attempt > 1) && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 180
     env:
       TZ: Asia/Shanghai
-      CARGO_BUILD_JOBS: 2
+      CARGO_BUILD_JOBS: ${{ (inputs.intel_runner || github.run_attempt > 1) && 3 || 2 }}
       CARGO_PROFILE_RELEASE_WISP_DEBUG: 0
       BUILD_SHA: ${{ inputs.commit }}
       ARTIFACT: WarpWisp-${{ inputs.release && 'release' || 'preflight' }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -57,6 +61,7 @@ jobs:
           brew install protobuf create-dmg
           protoc --version
           rustup show active-toolchain
+          rustup target add aarch64-apple-darwin
           ./script/install_cargo_bundle
           ./script/install_cargo_release_deps --no-build-deps
           cargo binstall --no-confirm --force cargo-deny@0.22.3
@@ -64,9 +69,24 @@ jobs:
       - name: Check the shipping dependency graph and licenses
         run: |
           ./script/check_license_config_sync
-          ./script/test_warp_wisp_dependencies
+          CARGO_BUILD_TARGET=aarch64-apple-darwin ./script/test_warp_wisp_dependencies
           cargo deny -L error --locked --manifest-path app/Cargo.toml --no-default-features \
             --features release_bundle,extern_plist,gui,warp_wisp --target aarch64-apple-darwin check licenses
+
+      # Intel Macs cannot run the arm64 executable to export its settings.
+      - name: Generate the settings schema with a native helper
+        if: runner.arch == 'X64'
+        env:
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: 0
+          CARGO_PROFILE_RELEASE_DEBUG: 0
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          schema="$RUNNER_TEMP/warp-wisp-schema.json"
+          cargo run --locked --release --target x86_64-apple-darwin -p warp-wisp --bin warp-wisp \
+            --no-default-features --features release_bundle,extern_plist,gui,warp_wisp \
+            -- dump-settings-schema "$schema"
+          echo "SETTINGS_SCHEMA_SOURCE=$schema" >> "$GITHUB_ENV"
+          cargo clean --release --target x86_64-apple-darwin
 
       - name: Build and verify the Apple Silicon disk image
         id: bundle
@@ -76,6 +96,7 @@ jobs:
           ./script/macos/bundle --channel oss --artifact app --arch aarch64 --selfsign
           git diff --exit-code -- Cargo.lock
           out=target/release-lto/bundle/osx
+          test "$(lipo -archs "$out/WarpWisp.app/Contents/MacOS/warp-wisp")" = arm64
           ./script/macos/test_warp_wisp_bundle --verify-license-sources "$out/WarpWisp.app"
           ./script/macos/test_warp_wisp_install "$out/WarpWisp.app"
           ./script/macos/verify_warp_wisp_dmg "$out/WarpWisp.dmg" "$out/WarpWisp.app"
