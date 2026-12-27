@@ -1,26 +1,39 @@
-# Warp Personal Edition
+# Warp Lite
 
-这是基于 [Warp](https://github.com/warpdotdev/warp) 的个人版本，用于持续进行本地化、功能裁剪和界面调整。
+Warp Lite 是基于 [Warp](https://github.com/warpdotdev/warp) 的非官方个人版本，主要在 Apple Silicon Mac 上使用。启动后直接进入本地 Shell，无需登录。保留命令块、历史搜索、补全、标签页、分屏和会话恢复，也可以在终端里照常运行 SSH、Git、Codex 等命令行工具。
 
-本项目不是官方 Warp 产品，也不代表 Warp 官方立场。当前自用版本是 macOS 上的 Warp Lite：打开后直接进入本地终端，不依赖账户和云端服务。
+## 与官方仓库的差异
 
-## 当前状态
+| 场景 | 官方 Warp 分叉基线 | Warp Lite |
+| --- | --- | --- |
+| 启动与数据 | 包含账户、首次使用引导、团队和 Warp Drive | 跳过登录与引导，历史、设置和会话保存在本机。可从 WarpOss 复制旧数据 |
+| AI 与协作 | 提供内置 Agent、代码索引、共享会话与云端任务 | 移除相关入口，Lite 构建排除托管 AI、远端索引和共享会话传输。外部命令行工具仍由用户自行运行 |
+| 后台活动 | 包含遥测、崩溃上报、自动更新和 SSH 扩展 | 只保留本地日志，手动更新，不注入 SSH 包装脚本。用户命令仍可联网 |
+| 界面与操作 | 提供多主题和完整的功能设置 | 固定浅色，支持简体中文和英文。标签显示目录名，用堆叠图标提示分屏。右键菜单显示已绑定的快捷键，顶栏可直接打开命令面板和设置 |
 
-- 当前 macOS 开发分支为 `codex/warp-lite-v2`。最新正式包体积、性能数据和复测步骤见 [Warp Lite 开发与验收](WARP_LITE_PLAN.md)。
+### 精简了多少
+
+源码和依赖以[官方分叉点 `a45efa093`](https://github.com/warpdotdev/warp/commit/a45efa093ef2bfcb42717b1d29f2966651a68545) 和 [Lite 提交 `1a31e5ea8`](https://github.com/yalin28/warp/commit/1a31e5ea870edd03eadcbab55055332de637b725) 为对照。应用体积取自两次 Lite 构建记录。
+
+- **Rust 源码**净减少 **286,404 行**。按 `git diff --shortstat a45efa093 1a31e5ea8 -- '*.rs'` 统计，删除 309,570 行，新增 23,166 行，含测试、注释和空行。仓库里仍有兼容旧数据和其他构建目标的共享代码。
+- **GUI 构建依赖**从 **962 个减至 709 个**，减少 253 个（26.3%）。在同一台 Apple Silicon Mac 上，官方使用默认特性加 `gui`，Lite 使用 `--no-default-features --features gui,warp_lite`。用 `cargo tree -p warp --edges normal,build` 按包名和版本去重，包含根包。Lite 的打包配置也是 709 个。
+- **macOS 应用体积**从早期 Lite 的 **299.40 MiB 降至 53.06 MiB**，减少 246.34 MiB（82.3%）。对照的是本机 arm64 自签名构建 `20261223.144922` 和 `20261226.171204`，按 `.app` 内普通文件字节数求和。没有同口径的官方安装包数据。
+
+包体、启动耗时、内存和联网检查的原始记录见 [Warp Lite 开发与验收](WARP_LITE_PLAN.md)。
+
+## 本机使用
+
 - macOS 应用名是 Warp Lite，标识是 `dev.warp.WarpLite`，链接协议是 `warplite://`。数据库在 `~/Library/Application Support/dev.warp.WarpLite`，配置在 `~/.warp-lite`，日志是 `~/Library/Logs/warp-lite.log`。
 - 内部仍使用 `Channel::Oss` 和程序名 `warp-oss`，便于继续合并上游。图标沿用 OSS 图标。
 - 设置分为「外观与布局」「终端功能」「键盘快捷键」「关于和隐私」。Lite 固定使用浅色主题，保留终端字体、配色标签、分屏、提示符和 Shell（PS1）设置。旧主题偏好保留在原处。
 - 正式包供本机自签名安装，默认安装位置为 `/Applications/Warp Lite.app`。单独打包和隔离测试均不替换已安装的应用。自用阶段不上传、不公证、不公开发布。
-- 已完成旧配置下的 10 分钟空闲联网检查。整机睡眠唤醒和真实断线重连暂缓实测。共享依赖仍在拆分，Linux 和 Windows 打包脚本仍写着 WarpOss，TUI 打包仍启用已删除的 `voice_input`。
+- 目前只验证了 macOS 版。Linux 和 Windows 的打包脚本仍使用 WarpOss，TUI 打包仍引用已删除的 `voice_input`。
 
-## 当前目标
+## TODO
 
-- 以 macOS 作为第一阶段的主要验证平台。
-- 保留终端、标签页、分屏、搜索、历史、补全、快捷键和本地配置。
-- 完成简体中文界面，优先覆盖菜单、设置、命令面板和常用提示。
-- 按“隐藏入口 → 停止行为 → 清理状态 → 删除实现”的顺序裁剪功能。
-- 减少不必要的登录、云同步、团队、托管 AI、反馈和后台网络行为。
-- 继续清理无用依赖和资源，并补齐维护说明。
+- [ ] 补测整机睡眠唤醒、断网重连和长时间空闲后的后台请求。
+- [ ] 继续清理已确认不再使用的共享依赖和资源，保留旧数据库的读取与迁移能力。
+- [ ] 固定上游同步周期，同步后复测启动、终端、标签页、分屏、会话恢复和中文界面。
 
 ## 分支关系
 
@@ -90,90 +103,6 @@ git switch -c codex/feat/short-description
 ```
 
 功能完成后，先运行针对性验证，再合并回 `personal/main`。不要直接在 `master` 上开发个人功能，也不要把多个无关修改混成一个提交。
-
-## 项目计划
-
-### M0：建立可运行基线
-
-- [x] 保留 `master` 作为上游同步基线。
-- [x] 建立 `personal/main` 个人版本主线。
-- [x] 支持没有完整 Xcode Metal 工具链时的构建 fallback。
-- [x] 修正 Metal 工具缺失与 shader 编译失败的判断边界。
-- [x] 通过 `cargo fmt --all -- --check`。
-- [x] 通过 `RUSTC_WRAPPER= cargo check -p warpui`。
-- [x] 将 `personal/main` 推送到 `origin/personal/main`。
-- [x] 在本机完成一次应用启动和核心终端操作验证。
-
-### M1：功能盘点与入口裁剪
-
-- [x] 记录[初期功能清单与现行入口](M1_FEATURE_INVENTORY.md)，区分历史取舍和当前设置。
-- [x] 盘点 AI、Drive、团队、账户、Billing、Feedback 和 onboarding 入口（见 [M1_FEATURE_INVENTORY.md](M1_FEATURE_INVENTORY.md)）。
-- [x] 隐藏不需要的菜单、按钮、设置页、快捷命令和命令面板入口。
-- [x] 检查被隐藏功能是否仍会初始化后台服务或订阅事件。
-
-#### M1 参考案例（GitHub forks）
-
-为了减少从零实现，先参考上游公开 forks 中已经完成的功能取舍。数据快照为 2026-08-26，Star 和更新时间会随 GitHub 页面变化。forks 页面没有统一的“每月提交数”指标，因此这里用 Star 排名、仓库 `History` 提交总量和 forks 页面最近更新时间作为提交活跃度的可比代理，不把提交总量直接当作代码质量结论。
-
-| Star 排名 | 案例 | Star（forks 页面快照） | History | 最近更新 | 适配方向 |
-| --- | --- | ---: | ---: | --- | --- |
-| 1 | [zerx-lab/zap](https://github.com/zerx-lab/zap) | 约 2k | 810 | 2026-07-10 | local-first、BYOK、无强制云端、SSH、中文界面 |
-| 2 | [cesaryuan/warp-refined](https://github.com/cesaryuan/warp-refined) | 104 | 931 | 2026-07-31 | OpenAI-compatible、本地 AI、BYOK、中文 UI |
-| 3 | [SSYCloud/warp-cn](https://github.com/SSYCloud/warp-cn) | 52 | 277 | 2026-07-28 | 去除登录门控、简体中文、桌面安装包 |
-| 4 | [the1812/warp-offline](https://github.com/the1812/warp-offline) | 12 | 109 | 2026-04-30 | LocalOnly 服务模式、云端入口/网络/遥测裁剪 |
-
-推荐按下面的组合推进，而不是直接复制某一个 fork：
-
-- **M1 入口盘点与裁剪：** 以 [warp-offline 的离线裁剪清单](https://github.com/the1812/warp-offline/blob/master/README.md) 为核对表，重点检查账户、Billing、Team、Drive、Cloud Agent、云端会话、反馈、遥测和自动更新入口；以 [zap](https://github.com/zerx-lab/zap) 的 local-first 产品边界作为保留功能的参考。
-- **M2 本地优先与网络行为：** 优先参考 `zap` 的无强制云端、BYOP 和本地配置思路，再参考 `warp-offline` 的 `ServicesMode::LocalOnly`、后台订阅清理和网络策略。后续实现应先建立个人版的服务边界，再隐藏 UI，避免只删入口而留下后台初始化。
-- **本地 AI/BYOK：** 参考 [warp-refined](https://github.com/cesaryuan/warp-refined) 的自定义 OpenAI-compatible endpoint、本地后端和多轮历史处理；它更适合 AI 路径，不适合作为完整离线裁剪基线。
-- **M3 中文化与发布：** 参考 [warp-cn](https://github.com/SSYCloud/warp-cn) 的中文资源和登录门控处理，以及 `warp-refined` 的语言切换；`warp-cn` 仍保留较多云端能力，不应直接当作 M2 网络方案。
-
-其中，`zap` 是 Star 和持续提交信号最强的综合参考，`warp-offline` 是与当前 M1/M2 todo 最贴近的实现清单。`warp-offline` 的公开说明主要验证过 Windows 10 且近期更新较少，因此只借鉴边界和检查项；代码合并前仍需结合当前 `personal/main` 的模块结构逐项验证。
-
-### M2：本地优先与网络行为
-
-- [x] 停止不需要的认证、云同步和后台任务初始化。
-- [x] 审查遥测、崩溃报告、反馈和自动更新行为。
-- [x] 验证首次启动、断网和本地会话恢复。Lite 不再提供登录和退出登录。
-- [x] 确认离线状态下可以创建终端、打开标签页、分屏、搜索和恢复会话。
-- [x] 用旧配置和恢复的会话完成 10 分钟空闲联网检查。
-- [ ] 完成睡眠唤醒、断线重连和长周期任务的网络请求检查。
-
-### M3：简体中文
-
-- [x] 确定 i18n 资源格式和 fallback 规则。
-- [x] 先翻译菜单、右键菜单、设置页和命令面板。
-- [x] 再翻译常用提示、错误信息和关闭确认。Lite 不再保留 onboarding。
-- [x] 保留命令、路径、快捷键、模型名和代码片段的原文。
-- [x] 检查占位符、复数、长文本和中文字体 fallback。
-- [x] 覆盖中文输入法组合输入和键盘导航。
-
-### M4：界面调整
-
-- [x] 整理颜色、字体、圆角和间距等设计 token。
-- [x] 调整设置页、菜单、侧栏和常用终端界面的布局。
-- [x] 验证浅色界面、窗口缩放和长中文文本。Lite 固定浅色显示，保留原主题偏好。
-- [x] 保持鼠标、键盘、快捷键行为正常。
-- [x] 对交互变化补充针对性测试或截图回归记录。
-
-### M5：个人身份与发布
-
-- [x] 初步确定本机个人版本名称为 `Warp Lite`，当前沿用 OSS icon。
-- [ ] 在公开分发前确认 Warp 名称与 OSS icon 的品牌使用边界。
-- [x] 修改应用显示名称、Bundle ID、数据目录和 URL scheme。
-- [x] 评估自动更新、日志、崩溃报告和遥测目标。Lite 只保留本地日志。
-- [ ] 配置面向公开发布的 macOS 代码签名和 notarization 流程。自用包使用本机临时签名。
-- [x] 不将证书、私钥、provisioning profile、API key 或 notarization 凭据提交到仓库。
-- [x] 验证构建产物可以与旧 WarpOss 并行安装，不共用用户数据目录。
-
-### M6：长期维护
-
-- [ ] 建立固定的上游同步周期。
-- [ ] 每次同步后验证启动、终端、标签页、分屏、会话恢复和中文界面。
-- [ ] 删除已经确认不再使用的模块、依赖、资源和测试。
-- [ ] 为每个版本记录上游基线、个人修改和已知限制。
-- [ ] 在正式分发前完成许可证、第三方依赖和发布材料检查。
 
 ## 开发与验证
 
