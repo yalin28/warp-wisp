@@ -2,7 +2,7 @@
 
 **范围**　macOS Apple Silicon 上的 `warp-wisp`。打开即用本地 Shell，保留 Warp 的编辑、补全、历史和命令块。窗口组织和操作反馈参考 [Rex](https://www.superlogical.com/rex)、[Mac 操作](https://www.superlogical.com/rex/docs/reference/mac-actions)与[界面设置](https://www.superlogical.com/rex/docs/reference/mac-settings)。用户主动运行的 SSH、Git、Codex、Claude Code 等照常工作。应用不接入账户、云同步、Agent 编排、远端扩展或自动更新。独立 TUI、其他平台和公开发行不在本轮范围内。
 
-**更名与分发**　2026-12-27 起，开发分支为 `dev`，发布分支为 `release`。旧数据导入见[迁移说明](README.md#迁移旧数据)，应用标识与发布流程见[开发指南](docs/warp-wisp/development.md)。下方历史记录中的命令和路径已按当前命名更新，原始测量值和截图来自更名前的构建。
+**更名与分发**　2026-12-27 起，开发分支为 `dev`，发布分支为 `release`。应用标识与发布流程见[开发指南](docs/warp-wisp/development.md)。下方历史记录中的命令和路径已按当前命名更新，原始测量值和截图来自更名前的构建。
 
 **许可复核**　2026-12-27 在隔离副本中将两条 `GPL-2.0` 解析错误分别定位到 `lzma-sys` 的 `xz-5.2/COPYING.GPLv2` 和 `zstd-sys` 的 `zstd/COPYING`。按构建使用的组件核验许可后，原文件全部保留，重新生成清单时这两条错误消失。Apple Silicon 运行时有 524 组包名和版本，计入 `difflib` 和 `core-graphics-types` 各自的 Git 与 crates.io 来源后共 526 项。下方涉及解析失败的记录均为历史结果。分支来源和商标归属见[分支声明](FORK_NOTICE.md)。
 
@@ -468,7 +468,6 @@ WarpWisp、普通版及依赖边界检查通过。终端网格 331 项通过、2
 ### 第二十八轮 · 独立应用身份
 
 - **标识**　显示名改为 WarpWisp，应用标识为 `io.github.yalin28.WarpWisp`，链接协议为 `warpwisp://`。数据库在 `~/Library/Application Support/io.github.yalin28.WarpWisp`，配置在 `~/.warp-wisp`，日志为 `warp-wisp.log`。内部仍用 `Channel::Oss` 和程序名 `warp-wisp`，便于合并上游。TUI 沿用 `~/.warp_cli-oss`。
-- **旧数据**　退出 WarpOss 后，在首次启动 WarpWisp 前运行[导入脚本](script/macos/import_warp_wisp_data)。脚本复制数据库、配置和系统偏好，不含 `.mcp.json`、日志和钥匙串凭据。旧应用占用数据库或新数据已存在时拒绝执行。回退时直接打开 WarpOss。
 - **验证**　用现有数据副本导入，13 条历史、命令块、迁移记录和偏好逐项一致，原文件校验值不变。新旧应用同时运行时各用自己的数据库和日志。11 项 WarpWisp 窗口用例通过，Debug 包签名校验通过。
 - **范围**　当时未构建正式包和 DMG。Linux、Windows 打包脚本及桌面文件仍用 WarpOss，与新标识不一致，在这些平台打包前需先同步。正式包见第二十九轮。
 

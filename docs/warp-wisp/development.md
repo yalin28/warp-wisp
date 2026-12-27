@@ -78,8 +78,6 @@ RUSTC_WRAPPER= cargo check -p warpui
 
 ## 应用标识与本地数据
 
-迁移 Warp Lite 或 WarpOss 的数据前，请阅读[迁移说明](../../README.md#迁移旧数据)。
-
 - macOS 应用名是 WarpWisp，标识是 `io.github.yalin28.WarpWisp`，链接协议是 `warpwisp://`。数据库在 `~/Library/Application Support/io.github.yalin28.WarpWisp`，配置在 `~/.warp-wisp`，日志是 `~/Library/Logs/warp-wisp.log`。
 - Rust 包和可执行文件均为 `warp-wisp`，功能开关为 `warp_wisp`。保留上游库名 `warp` 和 `Channel::Oss`。
 - Finder 和 Dock 共用应用主图标。可以在「外观与布局」切换是否在程序坞中显示应用，旧版图标样式偏好不再生效。
@@ -173,7 +171,7 @@ style(settings): 调整设置页侧栏间距
 
 | 场景 | 官方 Warp 分叉基线 | WarpWisp |
 | --- | --- | --- |
-| 启动与数据 | 包含账户、首次使用引导、团队和 Warp Drive | 跳过登录与引导，历史、设置和会话保存在本机。可从旧版复制数据 |
+| 启动与数据 | 包含账户、首次使用引导、团队和 Warp Drive | 跳过登录与引导，历史、设置和会话保存在本机 |
 | AI 与协作 | 提供内置 Agent、代码索引、共享会话与云端任务 | 移除相关入口，WarpWisp 构建排除托管 AI、远端索引和共享会话传输。外部命令行工具仍由用户自行运行 |
 | 后台活动 | 包含遥测、崩溃上报、自动更新和 SSH 扩展 | 只保留本地日志，手动更新，不注入 SSH 包装脚本。用户命令仍可联网 |
 | 界面与操作 | 提供多主题和完整的功能设置 | 固定浅色，支持简体中文和英文。标签显示目录名，用堆叠图标提示分屏。右键菜单显示已绑定的快捷键，顶栏可直接打开命令面板和设置 |
