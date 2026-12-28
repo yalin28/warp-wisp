@@ -19,7 +19,6 @@ use warp_completer::completer::{
 };
 use warp_completer::meta::Span;
 use warp_util::standardized_path::StandardizedPath;
-use warp_util::user_input::UserInput;
 use warpui::platform::WindowStyle;
 use warpui::text::SelectionType;
 use warpui::{App, ReadModel, UpdateView, WindowId};
@@ -62,15 +61,13 @@ use crate::server::server_api::ServerApiProvider;
 use crate::server::sync_queue::SyncQueue;
 use crate::server::telemetry::context_provider::AppTelemetryContextProvider;
 use crate::settings::{
-    AliasExpansionSettings, AppEditorSettings, InputBoxType, LongRunningCommandSubmissionMode,
-    PrivacySettings, PromptSubmissionMode,
+    InputBoxType, LongRunningCommandSubmissionMode, PrivacySettings, PromptSubmissionMode,
 };
 use crate::settings_view::keybindings::KeybindingChangedNotifier;
 #[cfg(windows)]
 use crate::system::SystemInfo;
 use crate::system::SystemStats;
 use crate::terminal::TerminalView;
-use crate::terminal::alt_screen_reporting::AltScreenReporting;
 use crate::terminal::block_list_viewport::ScrollPosition;
 use crate::terminal::cli_agent_sessions::{
     CLIAgentInputEntrypoint, CLIAgentInputState, CLIAgentSession, CLIAgentSessionContext,
@@ -273,7 +270,7 @@ pub fn initialize_app(app: &mut App) {
         CodebaseIndexManager::new_for_test(ServerApiProvider::as_ref(ctx).get(), ctx)
     });
     app.add_singleton_model(|_| IgnoredSuggestionsModel::new(vec![]));
-    app.add_singleton_model(|_| TemplatableMCPServerManager::default());
+    app.add_singleton_model::<TemplatableMCPServerManager, _>(|_| Default::default());
     app.add_singleton_model(|ctx| {
         AIExecutionProfilesModel::new(&crate::LaunchMode::new_for_unit_test(), ctx)
     });
@@ -303,7 +300,6 @@ pub fn initialize_app(app: &mut App) {
     }
 
     app.update(experiments::init);
-    AltScreenReporting::register(app);
     app.add_singleton_model(|_| RestoredAgentConversations::new_seeded(vec![]));
     app.add_singleton_model(OneTimeModalModel::new);
     app.add_singleton_model(|_| WorkspaceRegistry::new());
@@ -358,15 +354,6 @@ fn bootstrap_terminal(
                 ctx,
             );
         });
-    });
-}
-
-fn enable_vim_mode(app: &mut App) {
-    AppEditorSettings::handle(app).update(app, |editor_settings, ctx| {
-        editor_settings
-            .vim_mode
-            .set_value(true, ctx)
-            .expect("set value must succeed");
     });
 }
 
@@ -597,14 +584,6 @@ fn editor_model_snapshot(input: &Input, ctx: &mut ViewContext<Input>) -> EditorS
     input
         .editor()
         .read(ctx, |editor, ctx| editor.snapshot_model(ctx))
-}
-
-fn set_alias_expansion_setting(new_value: bool, app: &mut App) {
-    AliasExpansionSettings::handle(app).update(app, |settings, ctx| {
-        if let Err(e) = settings.alias_expansion_enabled.set_value(new_value, ctx) {
-            panic!("Unable to set alias expansion setting in test, {e:?}");
-        }
-    });
 }
 
 /// Inserts block with dummy text and returns the block index.
@@ -2807,103 +2786,6 @@ fn test_history_up_multiline() {
     });
 }
 
-#[test]
-fn test_history_up_multiline_vim() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let history_file_commands = vec![
-            "cd ~\necho hello".to_string(),
-            "git add .\n git rm .".to_string(),
-        ];
-
-        // Create a terminal window with Vim mode enbled.
-        let terminal =
-            add_window_with_bootstrapped_terminal(&mut app, Some(history_file_commands), None)
-                .await;
-        let input = &terminal.read(&app, |terminal, _| terminal.input().clone());
-        let suggestions = input.read(&app, |input, _ctx| input.input_suggestions.clone());
-        let editor = input.read(&app, |input, _ctx| input.editor.clone());
-        AppEditorSettings::handle(&app).update(&mut app, |settings, settings_ctx| {
-            let _ = settings.vim_mode.set_value(true, settings_ctx);
-        });
-
-        // Switch into Vim Normal mode.
-        editor.update(&mut app, |editor, ctx| {
-            editor.vim_keystroke(&Keystroke::parse("escape").unwrap(), ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-
-        let vim_up_action = EditorAction::VimUserInsert(UserInput::new("k"));
-        let vim_down_action = EditorAction::VimUserInsert(UserInput::new("j"));
-
-        // Trigger the history menu.
-        input.update(&mut app, |input, ctx| {
-            input.handle_action(&InputAction::Up, ctx);
-        });
-
-        // The first suggestion should be inserted into the input buffer.
-        suggestions.read(&app, |suggestions, _ctx| {
-            assert_eq!(suggestions.items().len(), 2);
-            assert_eq!(suggestions.item_text(1).as_str(), "git add .\n git rm .");
-            assert_eq!(suggestions.item_text(0).as_str(), "cd ~\necho hello");
-        });
-        input.read(&app, |input, ctx| {
-            assert_eq!("git add .\n git rm .", input.buffer_text(ctx));
-        });
-
-        // Move up within the input buffer.
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&vim_up_action, ctx);
-        });
-
-        // The contents of the buffer should not change
-        // because the cursor moved up one line.
-        input.read(&app, |input, ctx| {
-            assert_eq!("git add .\n git rm .", input.buffer_text(ctx));
-        });
-
-        // Attempt to move up from the first line in the input buffer.
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&vim_up_action, ctx);
-        });
-
-        // Now that we've reached the first line,
-        // the upward motion takes us to the next suggestion.
-        input.read(&app, |input, ctx| {
-            assert_eq!("cd ~\necho hello", input.buffer_text(ctx));
-        });
-
-        // Move down from the bottom line of the second suggestion.
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&vim_down_action, ctx);
-        });
-
-        // Since the cursor was on the bottom line,
-        // We now go back on the last suggestion.
-        input.read(&app, |input, ctx| {
-            assert_eq!("git add .\n git rm .", input.buffer_text(ctx));
-        });
-
-        // Move down from the bottom line of the last suggestion.
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&vim_down_action, ctx);
-        });
-
-        // Now that we've reached the last line,
-        // This closes the history up menu and restores the original buffer.
-        input.read(&app, |input, ctx| {
-            assert_eq!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                &InputSuggestionsMode::Closed
-            );
-            assert!(input.buffer_text(ctx).is_empty());
-        });
-    });
-}
-
 /// TODO(andy) This test depends on [`terminal::writeable_pty::command_history::update_command_history`]
 /// It should be moved into its own test module there, as that is really what's being tested here,
 /// i.e. that is where the check for ignorespace is actually happening. I left it here due to the
@@ -4610,46 +4492,6 @@ fn test_create_docker_sandbox_slash_command_executes_and_clears_buffer() {
 }
 
 #[test]
-fn test_agent_mode_set_when_block_attached() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let terminal = add_window_with_bootstrapped_terminal(
-            &mut app, None, /* history_file_commands */
-            None,
-        )
-        .await;
-        let input = terminal.read(&app, |terminal, _| terminal.input().clone());
-
-        // Start with natural language detection
-        input.update(&mut app, |input, ctx| {
-            input.set_input_mode_natural_language_detection(ctx);
-            assert!(!input.ai_input_model.as_ref(ctx).is_ai_input_enabled());
-        });
-
-        // Attach a block
-        input.update(&mut app, |input, ctx| {
-            input.user_insert("<plan:398bf127-b3ca-47ab-b15c-f569dd982651>", ctx);
-        });
-
-        // Should be in agent mode now
-        input.read(&app, |input, ctx| {
-            assert!(input.ai_input_model.as_ref(ctx).is_ai_input_enabled());
-        });
-
-        // Add a prompt
-        input.update(&mut app, |input, ctx| {
-            input.user_insert(" implement this plan", ctx);
-        });
-
-        // Verify we're still in agent mode
-        input.read(&app, |input, ctx| {
-            assert!(input.ai_input_model.as_ref(ctx).is_ai_input_enabled());
-        });
-    });
-}
-
-#[test]
 fn test_tab_completion_single_prefix_suggestion_with_fuzzy_suggestions() {
     // If there is a single prefix suggestion with other fuzzy suggestions,
     // we should insert that prefix suggestion directly into the buffer
@@ -6178,268 +6020,7 @@ fn test_last_word_insertions_multiline() {
 }
 
 #[test]
-fn test_alias_expansion() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let aliases = HashMap::from_iter([("gco".into(), "git checkout".into())]);
-        let session_info = SessionInfo::new_for_test().with_aliases(aliases);
-
-        set_alias_expansion_setting(true, &mut app);
-        let terminal = add_window_with_bootstrapped_terminal(
-            &mut app,
-            None, /* history_file_commands */
-            Some(session_info),
-        )
-        .await;
-        let (input, editor) = terminal.read(&app, |terminal, ctx| {
-            let input = terminal.input().clone();
-            let editor = input.as_ref(ctx).editor().clone();
-            (input, editor)
-        });
-        input.update(&mut app, |input, ctx| {
-            input.set_active_block_metadata(
-                BlockMetadata::new(Some(SessionId::from(0)), Some("~".into())),
-                false,
-                ctx,
-            )
-        });
-
-        // Commands are expanded when cursor is at end of line
-        input.update(&mut app, |input, ctx| {
-            input.user_insert("gco ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "gco |"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            assert_eq!(input.buffer_text(ctx), "git checkout ");
-        });
-
-        // Commands are expanded when cursor is in middle of the line
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("gco test", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            use crate::editor::EditorAction;
-            editor.move_to_buffer_end(ctx);
-            editor.handle_action(&EditorAction::MoveBackwardOneWord, ctx);
-            // Cursor is now at "gco |test"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            assert_eq!(input.buffer_text(ctx), "git checkout test");
-        });
-    });
-}
-
-#[test]
-fn test_alias_expansion_multiple_commands_in_input() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let aliases = HashMap::from_iter([("gco".into(), "git checkout".into())]);
-        let session_info = SessionInfo::new_for_test().with_aliases(aliases);
-
-        set_alias_expansion_setting(true, &mut app);
-        let terminal = add_window_with_bootstrapped_terminal(
-            &mut app,
-            None, /* history_file_commands */
-            Some(session_info),
-        )
-        .await;
-        let (input, editor) = terminal.read(&app, |terminal, ctx| {
-            let input = terminal.input().clone();
-            let editor = input.as_ref(ctx).editor().clone();
-            (input, editor)
-        });
-        input.update(&mut app, |input, ctx| {
-            input.set_active_block_metadata(
-                BlockMetadata::new(Some(SessionId::from(0)), Some("~".into())),
-                false,
-                ctx,
-            )
-        });
-
-        // Multilined commands are expanded
-        input.update(&mut app, |input, ctx| {
-            input.user_insert("test \ngco ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "test \ngco |"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            assert_eq!(input.buffer_text(ctx), "test \ngit checkout ");
-        });
-
-        // Mulitlined commands with multiple cursors are not expanded
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("gco \ngco ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            use crate::editor::EditorAction;
-            editor.move_to_buffer_end(ctx);
-            editor.handle_action(&EditorAction::AddCursorAbove, ctx);
-            // Cursor is now at "gco |\ngco |"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            assert_eq!(input.buffer_text(ctx), "gco \ngco ");
-        });
-
-        // Chained commands are expanded
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("vim && gco ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "vim && gco |"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            assert_eq!(input.buffer_text(ctx), "vim && git checkout ");
-        });
-
-        // Nested commands are expanded
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("cd $(gco ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "cd $(gco |"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            assert_eq!(input.buffer_text(ctx), "cd $(git checkout ");
-        });
-    });
-}
-
-#[test]
-fn test_alias_expansion_when_invalid_expansion() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let aliases = HashMap::from_iter([("gco".into(), "git checkout".into())]);
-        let session_info = SessionInfo::new_for_test().with_aliases(aliases);
-
-        set_alias_expansion_setting(true, &mut app);
-        let terminal = add_window_with_bootstrapped_terminal(
-            &mut app,
-            None, /* history_file_commands */
-            Some(session_info),
-        )
-        .await;
-        let (input, editor) = terminal.read(&app, |terminal, ctx| {
-            let input = terminal.input().clone();
-            let editor = input.as_ref(ctx).editor().clone();
-            (input, editor)
-        });
-        input.update(&mut app, |input, ctx| {
-            input.set_active_block_metadata(
-                BlockMetadata::new(Some(SessionId::from(0)), Some("~".into())),
-                false,
-                ctx,
-            )
-        });
-
-        // No expansion if the token is an argument
-        input.update(&mut app, |input, ctx| {
-            input.user_insert("test gco ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "test gco |"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            assert_eq!(input.buffer_text(ctx), "test gco ");
-        });
-
-        // No expansion if the token is not an alias
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("test ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "test |"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            assert_eq!(input.buffer_text(ctx), "test ");
-        });
-    });
-}
-
-#[test]
-fn test_alias_expansion_when_alias_includes_itself() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let aliases =
-            HashMap::from_iter([("g".into(), "git".into()), ("ls".into(), "ls -G".into())]);
-        let session_info = SessionInfo::new_for_test().with_aliases(aliases);
-
-        set_alias_expansion_setting(true, &mut app);
-        let terminal = add_window_with_bootstrapped_terminal(
-            &mut app,
-            None, /* history_file_commands */
-            Some(session_info),
-        )
-        .await;
-        let (input, editor) = terminal.read(&app, |terminal, ctx| {
-            let input = terminal.input().clone();
-            let editor = input.as_ref(ctx).editor().clone();
-            (input, editor)
-        });
-        input.update(&mut app, |input, ctx| {
-            input.set_active_block_metadata(
-                BlockMetadata::new(Some(SessionId::from(0)), Some("~".into())),
-                false,
-                ctx,
-            )
-        });
-
-        // An alias that includes itself is not expanded
-        input.update(&mut app, |input, ctx| {
-            input.user_insert("ls ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "ls |"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            assert_eq!(input.buffer_text(ctx), "ls ");
-        });
-
-        // Aliases that are only a substring of the alias value are still expanded
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("g ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "g |"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            assert_eq!(input.buffer_text(ctx), "git ");
-        });
-    });
-}
-
-#[test]
-fn test_alias_expansion_with_abbreviations() {
+fn test_expand_shell_abbreviation() {
     App::test((), |mut app| async move {
         initialize_app(&mut app);
 
@@ -6449,7 +6030,6 @@ fn test_alias_expansion_with_abbreviations() {
             .with_aliases(aliases)
             .with_abbreviations(abbreviations);
 
-        set_alias_expansion_setting(true, &mut app);
         let terminal = add_window_with_bootstrapped_terminal(
             &mut app,
             None, /* history_file_commands */
@@ -6484,7 +6064,7 @@ fn test_alias_expansion_with_abbreviations() {
 }
 
 #[test]
-fn test_alias_expansion_when_alias_expansion_is_disabled() {
+fn test_shell_alias_stays_as_typed() {
     App::test((), |mut app| async move {
         initialize_app(&mut app);
 
@@ -6495,7 +6075,6 @@ fn test_alias_expansion_when_alias_expansion_is_disabled() {
             .with_aliases(aliases)
             .with_abbreviations(abbreviations);
 
-        set_alias_expansion_setting(false, &mut app);
         let terminal = add_window_with_bootstrapped_terminal(
             &mut app,
             None, /* history_file_commands */
@@ -6539,165 +6118,6 @@ fn test_alias_expansion_when_alias_expansion_is_disabled() {
         input.update(&mut app, |input, ctx| {
             input.run_expansion_on_space(ctx);
             assert_eq!(input.buffer_text(ctx), "git checkout ");
-        });
-    });
-}
-
-#[test]
-fn test_alias_expansion_disabled_in_ai_input_mode() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let aliases = HashMap::from_iter([("gco".into(), "git checkout".into())]);
-        let session_info = SessionInfo::new_for_test().with_aliases(aliases);
-
-        // Enable alias expansion setting
-        set_alias_expansion_setting(true, &mut app);
-        let terminal = add_window_with_bootstrapped_terminal(
-            &mut app,
-            None, /* history_file_commands */
-            Some(session_info),
-        )
-        .await;
-
-        let input = terminal.read(&app, |terminal, _| terminal.input().clone());
-        let editor = input.read(&app, |input, _| input.editor().clone());
-
-        input.update(&mut app, |input, ctx| {
-            input.set_active_block_metadata(
-                BlockMetadata::new(Some(SessionId::from(0)), Some("~".into())),
-                false,
-                ctx,
-            )
-        });
-
-        // Set input type to AI mode
-        input.update(&mut app, |input, ctx| {
-            input.ai_input_model().update(ctx, |ai_input, ctx| {
-                ai_input.set_input_config(
-                    InputConfig {
-                        input_type: InputType::AI,
-                        is_locked: true,
-                    },
-                    true, /* is_input_buffer_empty */
-                    None,
-                    ctx,
-                );
-            });
-        });
-
-        // Aliases should NOT be expanded when in AI input mode, even with setting enabled
-        input.update(&mut app, |input, ctx| {
-            input.user_insert("gco ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "gco |"
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            // Alias should NOT be expanded since we're in AI input mode
-            assert_eq!(input.buffer_text(ctx), "gco ");
-        });
-
-        // Now switch back to Shell mode and verify expansion works
-        input.update(&mut app, |input, ctx| {
-            input.ai_input_model().update(ctx, |ai_input, ctx| {
-                ai_input.set_input_config(
-                    InputConfig {
-                        input_type: InputType::Shell,
-                        is_locked: true,
-                    },
-                    false, /* is_input_buffer_empty */
-                    None,
-                    ctx,
-                );
-            });
-        });
-
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("gco ", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-        });
-        input.update(&mut app, |input, ctx| {
-            input.run_expansion_on_space(ctx);
-            // Alias should now be expanded since we're in Shell mode
-            assert_eq!(input.buffer_text(ctx), "git checkout ");
-        });
-    });
-}
-
-#[test]
-fn test_get_expanded_command_on_execute() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let aliases = HashMap::from_iter([("gco".into(), "git checkout".into())]);
-        let session_info = SessionInfo::new_for_test().with_aliases(aliases);
-
-        set_alias_expansion_setting(true, &mut app);
-        let terminal = add_window_with_bootstrapped_terminal(
-            &mut app,
-            None, /* history_file_commands */
-            Some(session_info),
-        )
-        .await;
-
-        let input = terminal.read(&app, |terminal, _| terminal.input().clone());
-        let editor = input.read(&app, |input, _| input.editor().clone());
-
-        input.update(&mut app, |input, ctx| {
-            input.set_active_block_metadata(
-                BlockMetadata::new(Some(SessionId::from(0)), Some("~".into())),
-                false,
-                ctx,
-            )
-        });
-
-        // Expansion happens at the end of the line
-        input.update(&mut app, |input, ctx| {
-            input.user_insert("gco", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "gco|"
-        });
-        input.update(&mut app, |input, ctx| {
-            let result = input.get_expanded_command_on_execute(ctx);
-            assert_eq!(result, Some("git checkout".into()));
-        });
-
-        // Commands are expanded when cursor is in middle of the line
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("gco test", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            use crate::editor::EditorAction;
-            editor.move_to_buffer_start(ctx);
-            editor.handle_action(&EditorAction::MoveForwardOneWord, ctx);
-            // Cursor is now at "gco| test"
-        });
-        input.update(&mut app, |input, ctx| {
-            let result = input.get_expanded_command_on_execute(ctx);
-            assert_eq!(result, Some("git checkout test".into()));
-        });
-
-        // Returns None if there is no alias to be expanded.
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("echo Hello", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.move_to_buffer_end(ctx);
-            // Cursor is now at "echo Hello|"
-        });
-        input.update(&mut app, |input, ctx| {
-            let result = input.get_expanded_command_on_execute(ctx);
-            assert_eq!(result, None);
         });
     });
 }
@@ -6960,135 +6380,6 @@ fn test_classic_tab_completions_keep_menu_open_while_cycling() {
             );
         });
     })
-}
-
-#[test]
-fn test_vim_escape_with_history_menu() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        enable_vim_mode(&mut app);
-        let history_file_commands = vec!["cd ~".to_string(), "ls".to_string()];
-        let terminal =
-            add_window_with_bootstrapped_terminal(&mut app, Some(history_file_commands), None)
-                .await;
-        let (input, editor) = terminal.read(&app, |view, ctx| {
-            let input = view.input().clone();
-            let editor = input.as_ref(ctx).editor().clone();
-            (input, editor)
-        });
-
-        // Arrow up displays history in the correct order for an empty buffer
-        input.update(&mut app, |input, ctx| {
-            input.editor_up(ctx);
-        });
-        input.read(&app, |input, ctx| {
-            assert!(matches!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                InputSuggestionsMode::HistoryUp { .. }
-            ));
-        });
-
-        // If input suggestions are history, Esc key should exit normal mode before dismissing the
-        // history menu.
-        editor.update(&mut app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Insert));
-            editor.escape(ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-        input.read(&app, |input, ctx| {
-            assert!(matches!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                InputSuggestionsMode::HistoryUp { .. }
-            ));
-        });
-
-        editor.update(&mut app, |editor, ctx| {
-            editor.escape(ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-        input.read(&app, |input, ctx| {
-            assert!(matches!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                InputSuggestionsMode::Closed
-            ));
-        });
-    });
-}
-
-#[test]
-fn test_vim_escape_with_completions() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        enable_vim_mode(&mut app);
-        let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
-
-        let input = terminal.read(&app, |terminal, _| terminal.input().clone());
-        let editor = input.read(&app, |input, _| input.editor().clone());
-
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Insert));
-        });
-        input.update(&mut app, |input, ctx| {
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("c", ctx);
-            input.user_insert("d", ctx);
-            input.user_insert(" ", ctx);
-        });
-        input.read(&app, |input, ctx| {
-            assert_eq!(input.buffer_text(ctx), "cd ");
-        });
-        input.update(&mut app, |input, ctx| {
-            input.input_tab(ctx);
-            input.handle_completion_suggestions_results(
-                build_suggestion_results(
-                    vec![
-                        argument_suggestion("Documents"),
-                        argument_suggestion("Pictures"),
-                    ],
-                    (3, 3),
-                    MatchStrategy::CaseInsensitive,
-                ),
-                CompletionsTrigger::Keybinding,
-                editor_model_snapshot(input, ctx),
-                ctx,
-            );
-        });
-        input.read(&app, |input, ctx| {
-            assert_eq!(input.buffer_text(ctx), "cd ");
-            assert!(matches!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                InputSuggestionsMode::CompletionSuggestions { .. }
-            ));
-        });
-
-        // If input suggestions are completions, Esc key should dismiss that before exiting normal
-        // mode.
-        editor.update(&mut app, |editor, ctx| {
-            editor.escape(ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Insert));
-        });
-        input.read(&app, |input, ctx| {
-            assert!(matches!(
-                input.suggestions_mode_model.as_ref(ctx).mode(),
-                InputSuggestionsMode::Closed
-            ));
-        });
-
-        editor.update(&mut app, |editor, ctx| {
-            editor.escape(ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-    });
 }
 
 #[test]
@@ -7739,67 +7030,6 @@ fn test_cloud_handoff_prefix_activates_in_powershell_when_nld_disabled() {
     });
 }
 #[test]
-fn test_cloud_handoff_prefix_vim_escape_exits_insert_before_handoff_mode() {
-    App::test((), |mut app| async move {
-        let _agent_view_flag = FeatureFlag::AgentView.override_enabled(true);
-        let _oz_handoff_flag = FeatureFlag::OzHandoff.override_enabled(true);
-        let _handoff_local_cloud_flag = FeatureFlag::HandoffLocalCloud.override_enabled(true);
-
-        initialize_app(&mut app);
-        enable_vim_mode(&mut app);
-        AISettings::handle(&app).update(&mut app, |ai_settings, ctx| {
-            let _ = ai_settings
-                .ai_autodetection_enabled_internal
-                .set_value(false, ctx);
-        });
-        let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
-        let (input, editor) = terminal.read(&app, |terminal, ctx| {
-            let input = terminal.input().clone();
-            let editor = input.as_ref(ctx).editor().clone();
-            (input, editor)
-        });
-        enter_fullscreen_agent_view_for_test(&terminal, &mut app);
-
-        input.update(&mut app, |input, ctx| {
-            input.activate_cloud_handoff_compose(HandoffEntryPoint::Ampersand, ctx);
-            input.user_insert("fix tests", ctx);
-        });
-
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Insert));
-        });
-        input.read(&app, |input, ctx| {
-            assert_eq!(input.buffer_text(ctx), "fix tests");
-            assert_eq!(input.prefix_mode(ctx), InputPrefixMode::CloudHandoff);
-        });
-
-        editor.update(&mut app, |editor, ctx| {
-            editor.escape(ctx);
-        });
-
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-        input.read(&app, |input, ctx| {
-            assert_eq!(input.buffer_text(ctx), "fix tests");
-            assert_eq!(input.prefix_mode(ctx), InputPrefixMode::CloudHandoff);
-        });
-
-        editor.update(&mut app, |editor, ctx| {
-            editor.escape(ctx);
-        });
-
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-        input.read(&app, |input, ctx| {
-            assert_eq!(input.buffer_text(ctx), "fix tests");
-            assert_eq!(input.prefix_mode(ctx), InputPrefixMode::None);
-            assert!(!input.handoff_compose_state.as_ref(ctx).is_active());
-        });
-    });
-}
-#[test]
 fn test_cloud_handoff_prefix_ignores_terminal_input_mode_toggle() {
     App::test((), |mut app| async move {
         let _agent_view_flag = FeatureFlag::AgentView.override_enabled(true);
@@ -7893,108 +7123,6 @@ fn test_source_less_locked_config_clears_decision_source() {
                 assert_eq!(input_model.last_ai_autodetection_source(), None);
             });
         });
-    });
-}
-
-#[test]
-fn test_image_attachment_preserves_lock_state() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let terminal = add_window_with_bootstrapped_terminal(
-            &mut app, None, /* history_file_commands */
-            None,
-        )
-        .await;
-        let input = terminal.read(&app, |terminal, _| terminal.input().clone());
-
-        // Test with locked Shell mode
-        input.update(&mut app, |input, ctx| {
-            input.ai_input_model().update(ctx, |ai_input, ctx| {
-                ai_input.set_input_config(
-                    InputConfig {
-                        input_type: InputType::Shell,
-                        is_locked: true,
-                    },
-                    true, /* is_input_buffer_empty */
-                    None,
-                    ctx,
-                );
-            });
-        });
-
-        // Select image (should switch to AI mode but preserve lock state)
-        input.update(&mut app, |input, ctx| {
-            input.handle_universal_developer_input_button_bar_event(
-                &UniversalDeveloperInputButtonBarEvent::SelectFile,
-                ctx,
-            );
-        });
-
-        // Verify we're in AI mode but still locked
-        let locked_config = input.read(&app, |input, _| {
-            app.read_model(input.ai_input_model(), |ai_input, _| {
-                ai_input.input_config()
-            })
-        });
-        assert_eq!(locked_config.input_type, InputType::AI);
-        assert!(
-            locked_config.is_locked,
-            "Lock state should be preserved when selecting image"
-        );
-        let locked_source = input.read(&app, |input, _| {
-            app.read_model(input.ai_input_model(), |ai_input, _| {
-                ai_input.last_ai_autodetection_source()
-            })
-        });
-        assert_eq!(
-            locked_source,
-            Some(InputTypeAutoDetectionSource::AttachmentForcedAi)
-        );
-
-        // Test with unlocked Shell mode
-        input.update(&mut app, |input, ctx| {
-            input.ai_input_model().update(ctx, |ai_input, ctx| {
-                ai_input.set_input_config(
-                    InputConfig {
-                        input_type: InputType::Shell,
-                        is_locked: false,
-                    },
-                    true, /* is_input_buffer_empty */
-                    None,
-                    ctx,
-                );
-            });
-        });
-
-        // Select image again
-        input.update(&mut app, |input, ctx| {
-            input.handle_universal_developer_input_button_bar_event(
-                &UniversalDeveloperInputButtonBarEvent::SelectFile,
-                ctx,
-            );
-        });
-
-        // Verify we're in AI mode but still unlocked
-        let unlocked_config = input.read(&app, |input, _| {
-            app.read_model(input.ai_input_model(), |ai_input, _| {
-                ai_input.input_config()
-            })
-        });
-        assert_eq!(unlocked_config.input_type, InputType::AI);
-        assert!(
-            !unlocked_config.is_locked,
-            "Auto-detection should be preserved when selecting image"
-        );
-        let unlocked_source = input.read(&app, |input, _| {
-            app.read_model(input.ai_input_model(), |ai_input, _| {
-                ai_input.last_ai_autodetection_source()
-            })
-        });
-        assert_eq!(
-            unlocked_source,
-            Some(InputTypeAutoDetectionSource::AttachmentForcedAi)
-        );
     });
 }
 
@@ -8307,64 +7435,6 @@ fn test_agent_view_terminal_only_initial_input_config_unlocked_when_autodetectio
 }
 
 #[test]
-fn test_terminal_only_ai_enter_enters_agent_view_and_clears_buffer() {
-    use crate::ai::blocklist::InputConfig;
-
-    App::test((), |mut app| async move {
-        let _am_flag = FeatureFlag::AgentMode.override_enabled(true);
-        let _agent_view_flag = FeatureFlag::AgentView.override_enabled(true);
-
-        initialize_app(&mut app);
-
-        AISettings::handle(&app).update(&mut app, |ai_settings, ctx| {
-            let _ = ai_settings
-                .ai_autodetection_enabled_internal
-                .set_value(true, ctx);
-            assert!(ai_settings.is_ai_autodetection_enabled(ctx));
-        });
-
-        let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
-        let input = terminal.read(&app, |terminal, _| terminal.input().clone());
-
-        // Put the input into (unlocked) AI mode while agent view is inactive.
-        input.update(&mut app, |input, ctx| {
-            input.ai_input_model().update(ctx, |ai_input, ctx| {
-                ai_input.set_input_config(
-                    InputConfig {
-                        input_type: InputType::AI,
-                        is_locked: false,
-                    },
-                    false, /* is_input_buffer_empty */
-                    None,
-                    ctx,
-                );
-            });
-
-            input.clear_buffer_and_reset_undo_stack(ctx);
-            input.user_insert("what is the current date", ctx);
-        });
-
-        input.update(&mut app, |input, ctx| {
-            input.input_enter(ctx);
-        });
-
-        // Buffer should be cleared.
-        input.read(&app, |input, ctx| {
-            assert!(input.buffer_text(ctx).is_empty());
-        });
-
-        // Agent view should now be active.
-        terminal.read(&app, |terminal, _| {
-            let state = *terminal.model.lock().block_list().transcript_scope();
-            assert!(matches!(
-                state,
-                crate::terminal::model::block::TranscriptScope::Conversation(_)
-            ));
-        });
-    });
-}
-
-#[test]
 fn test_terminal_only_escape_locks_shell_mode() {
     use crate::ai::blocklist::InputConfig;
 
@@ -8522,71 +7592,6 @@ fn test_page_up_and_down_do_not_scroll_terminal_when_suggestions_are_visible() {
             assert_eq!(input.buffer_text(ctx), initial_buffer);
             assert!(input.suggestions_mode_model.as_ref(ctx).is_visible());
         });
-    });
-}
-
-#[test]
-fn test_page_up_and_down_scroll_terminal_with_vim_mode_enabled() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let terminal = add_window_with_bootstrapped_terminal(&mut app, None, None).await;
-        let (input, editor) = terminal.read(&app, |terminal, ctx| {
-            let input = terminal.input().clone();
-            let editor = input.as_ref(ctx).editor().clone();
-            (input, editor)
-        });
-
-        terminal.update(&mut app, |terminal, _| {
-            terminal
-                .model
-                .lock()
-                .simulate_block("ls", &"\n".repeat(1000));
-        });
-
-        AppEditorSettings::handle(&app).update(&mut app, |settings, settings_ctx| {
-            let _ = settings.vim_mode.set_value(true, settings_ctx);
-        });
-
-        input.update(&mut app, |input, ctx| {
-            input.user_insert("echo first line\necho second line", ctx);
-        });
-        editor.update(&mut app, |editor, ctx| {
-            editor.vim_keystroke(&Keystroke::parse("escape").unwrap(), ctx);
-        });
-        editor.read(&app, |editor, ctx| {
-            assert_eq!(editor.vim_mode(ctx), Some(VimMode::Normal));
-        });
-
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&EditorAction::PageUp, ctx);
-        });
-
-        assert_eq!(
-            input.read(&app, |input, ctx| input.buffer_text(ctx)),
-            "echo first line\necho second line"
-        );
-        let scroll_position_after_page_up =
-            terminal.read(&app, |terminal, _| terminal.scroll_position());
-        assert!(matches!(
-            scroll_position_after_page_up,
-            ScrollPosition::FixedAtPosition { .. }
-        ));
-
-        editor.update(&mut app, |editor, ctx| {
-            editor.handle_action(&EditorAction::PageDown, ctx);
-        });
-
-        assert_eq!(
-            input.read(&app, |input, ctx| input.buffer_text(ctx)),
-            "echo first line\necho second line"
-        );
-        let scroll_position_after_page_down =
-            terminal.read(&app, |terminal, _| terminal.scroll_position());
-        assert_ne!(
-            scroll_position_after_page_down,
-            scroll_position_after_page_up
-        );
     });
 }
 

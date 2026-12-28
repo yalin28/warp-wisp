@@ -13,7 +13,7 @@ use warpui::elements::{
 use warpui::platform::Cursor;
 use warpui::{AppContext, EntityId, ViewContext};
 
-use super::{ActivationReason, PaneGroup, PaneId};
+use super::{PaneGroup, PaneId};
 use crate::app_state;
 use crate::pane_group::{DraggedBorder, PaneGroupAction, get_minimum_pane_size};
 use crate::themes::theme::WarpTheme;
@@ -549,7 +549,7 @@ impl PaneData {
 
     pub fn render(&self, theme: &WarpTheme, app: &AppContext) -> Box<dyn Element> {
         match &self.root {
-            PaneNode::Leaf(pane) => pane.render(app),
+            PaneNode::Leaf(pane) => pane.render(),
             PaneNode::Branch(node) => {
                 let panes = node.render(theme, &self.hidden_panes, app);
                 if crate::warp_wisp::is_active() && self.visible_pane_count() > 1 {
@@ -775,12 +775,9 @@ impl PaneNode {
         match self {
             PaneNode::Leaf(view) => {
                 let view = *view;
-                EventHandler::new(view.render(app))
+                EventHandler::new(view.render())
                     .on_left_mouse_down(move |ctx, _, _| {
-                        ctx.dispatch_typed_action(PaneGroupAction::Activate(
-                            view,
-                            ActivationReason::Click,
-                        ));
+                        ctx.dispatch_typed_action(PaneGroupAction::Activate(view));
                         DispatchEventResult::StopPropagation
                     })
                     .finish()

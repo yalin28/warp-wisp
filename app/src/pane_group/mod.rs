@@ -100,7 +100,6 @@ use crate::server::ids::{ObjectUid, SyncId};
 use crate::server::server_api::ServerApi;
 use crate::server::telemetry::{PaletteSource, SharingDialogSource, TelemetryEvent};
 use crate::session_management::SessionNavigationData;
-use crate::settings::PaneSettings;
 use crate::settings_view::SettingsSection;
 use crate::shell_indicator::ShellIndicatorType;
 use crate::terminal::available_shells::{AvailableShell, AvailableShells};
@@ -257,18 +256,12 @@ fn resolve_tab_config_shell(name: &str, ctx: &AppContext) -> Option<AvailableShe
 const WARP_SHELL_COMPATIBILITY_DOCS: &str =
     "https://docs.warp.dev/getting-started/supported-shells";
 
-#[derive(Debug, Clone, Copy)]
-pub enum ActivationReason {
-    Click,
-    Hover,
-}
-
 #[derive(Debug, Clone)]
 pub enum PaneGroupAction {
     Add(Direction),
     Remove(PaneId),
     RemoveActive,
-    Activate(PaneId, ActivationReason),
+    Activate(PaneId),
     ResizeMove(Vector2F),
     StartResizing(DraggedBorder),
     ResetPaneSizes(EntityId),
@@ -735,14 +728,6 @@ pub enum TabBarHoverIndex {
         group: Option<TabGroupId>,
     },
     OverTab(usize),
-}
-
-/// Axis of the tab bar a pane is being dragged over. Selects horizontal vs
-/// vertical-axis geometry when resolving the hovered insertion point.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TabBarAxis {
-    Horizontal,
-    Vertical,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1535,7 +1520,7 @@ impl PaneGroup {
         deferred_panes: &mut Vec<(PaneId, LeafSnapshot)>,
         pending_ambient_restorations: &mut Vec<(AmbientAgentTaskId, PaneId)>,
     ) -> anyhow::Result<(PaneData, InitialFocus)> {
-        let custom_vertical_tabs_title = leaf.custom_vertical_tabs_title.clone();
+        let custom_pane_title = leaf.custom_pane_title.clone();
         let result = match leaf.contents {
             LeafContents::AIDocument(_) => {
                 // Defer AI document pane restoration until after terminal panes are restored.
@@ -1865,14 +1850,14 @@ impl PaneGroup {
             }
         };
 
-        if let (Ok((pane_data, _)), Some(title)) = (&result, custom_vertical_tabs_title.as_deref())
+        if let (Ok((pane_data, _)), Some(title)) = (&result, custom_pane_title.as_deref())
             && let PaneNode::Leaf(pane_id) = &pane_data.root
             && let Some(pane) = pane_contents.get(pane_id)
         {
             pane.as_pane()
                 .pane_configuration()
                 .update(ctx, |configuration, ctx| {
-                    configuration.set_custom_vertical_tabs_title(title, ctx);
+                    configuration.set_custom_pane_title(title, ctx);
                 });
         }
 
@@ -1887,7 +1872,7 @@ impl PaneGroup {
         ctx: &mut ViewContext<Self>,
     ) -> (PaneData, InitialFocus) {
         for (placeholder_id, leaf) in deferred_panes {
-            let custom_vertical_tabs_title = leaf.custom_vertical_tabs_title.clone();
+            let custom_pane_title = leaf.custom_pane_title.clone();
             match leaf.contents {
                 LeafContents::AIDocument(aidocument_snapshot) => {
                     match aidocument_snapshot {
@@ -1936,11 +1921,11 @@ impl PaneGroup {
                             if result.1.focused_pane == Some(placeholder_id) {
                                 result.1.focused_pane = Some(real_id);
                             }
-                            if let Some(title) = custom_vertical_tabs_title.as_deref() {
+                            if let Some(title) = custom_pane_title.as_deref() {
                                 pane.as_pane().pane_configuration().update(
                                     ctx,
                                     |configuration, ctx| {
-                                        configuration.set_custom_vertical_tabs_title(title, ctx);
+                                        configuration.set_custom_pane_title(title, ctx);
                                     },
                                 );
                             }
@@ -2030,19 +2015,19 @@ impl PaneGroup {
                 {
                     snapshot.is_active = true;
                 }
-                let custom_vertical_tabs_title =
+                let custom_pane_title =
                     self.pane_contents.get(&snapshot_pane_id).and_then(|pane| {
                         pane.as_pane()
                             .pane_configuration()
                             .as_ref(app)
-                            .custom_vertical_tabs_title()
+                            .custom_pane_title()
                             .map(str::to_owned)
                     });
                 PaneNodeSnapshot::Leaf(LeafSnapshot {
                     // Focus is tracked against the visible leaf, not the
                     // substituted original.
                     is_focused: *pane_id == self.focused_pane_id(app),
-                    custom_vertical_tabs_title,
+                    custom_pane_title,
                     contents,
                 })
             }
@@ -2847,10 +2832,6 @@ impl PaneGroup {
         });
         ctx.subscribe_to_model(&focus_state, |me, _, event, ctx| {
             me.handle_focus_state_event(event, ctx);
-        });
-
-        ctx.subscribe_to_model(&PaneSettings::handle(ctx), |_, _, _, ctx| {
-            ctx.notify();
         });
 
         let user_default_shell_changed_banner = ctx.add_typed_action_view(|_| {
@@ -3967,20 +3948,6 @@ impl PaneGroup {
     /// Only considers visible panes (excludes panes hidden for close, move, job, etc.).
     pub fn pane_id_by_index(&self, pane_index: usize) -> Option<PaneId> {
         self.panes.visible_pane_ids().get(pane_index).copied()
-    }
-
-    pub fn set_dim_even_if_focused_for_all_panes(
-        &mut self,
-        dim_even_if_focused: bool,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        for pane in self.pane_contents.values() {
-            let pane = pane.as_pane();
-            let configuration = pane.pane_configuration();
-            configuration.update(ctx, |config, ctx| {
-                config.set_dim_even_if_focused(dim_even_if_focused, ctx);
-            });
-        }
     }
 
     pub fn set_left_panel_open(&mut self, is_open: bool, ctx: &mut ViewContext<Self>) {
@@ -5353,38 +5320,10 @@ impl PaneGroup {
         }
     }
 
-    fn focus_pane_on_mouse_event(
-        &mut self,
-        id: PaneId,
-        reason: ActivationReason,
-        ctx: &mut ViewContext<Self>,
-    ) {
+    fn focus_pane_on_mouse_event(&mut self, id: PaneId, ctx: &mut ViewContext<Self>) {
         let Some(content) = self.pane_contents.get(&id) else {
             return;
         };
-
-        if matches!(reason, ActivationReason::Hover) {
-            if !ctx.windows().app_is_active() {
-                // Don't focus panes on hover if the app is not active.
-                return;
-            }
-
-            if self.is_being_resized() || self.any_pane_being_dragged(ctx) {
-                // Don't focus panes on hover if the app is being resized or a pane is being dragged.
-                return;
-            }
-
-            #[cfg(target_os = "macos")]
-            {
-                // if the app is active, but the window is not active, activate the target window.
-                let current_window_id: WindowId = ctx.window_id();
-                let active_window_id = ctx.windows().state().active_window;
-                if active_window_id != Some(current_window_id) {
-                    ctx.windows()
-                        .show_window_and_focus_app_without_ordering_front(current_window_id);
-                }
-            }
-        }
 
         if let Some(session) = content.as_any().downcast_ref::<TerminalPane>() {
             // Only activate the session if link tooltip is disabled or there is no highlighted link.
@@ -7265,8 +7204,7 @@ impl PaneGroup {
         ctx.subscribe_to_model(&pane.pane_configuration(), |_group, _, event, ctx| {
             if matches!(
                 event,
-                PaneConfigurationEvent::TitleUpdated
-                    | PaneConfigurationEvent::VerticalTabsTitleUpdated
+                PaneConfigurationEvent::TitleUpdated | PaneConfigurationEvent::PaneTitleUpdated
             ) {
                 ctx.emit(Event::PaneTitleUpdated);
             }
@@ -7470,7 +7408,7 @@ impl TypedActionView for PaneGroup {
             }
             Remove(view_id) => self.close_pane_with_confirmation(*view_id, ctx),
             RemoveActive => self.close_active_pane_with_confirmation(ctx),
-            Activate(view_id, reason) => self.focus_pane_on_mouse_event(*view_id, *reason, ctx),
+            Activate(view_id) => self.focus_pane_on_mouse_event(*view_id, ctx),
             ResizeMove(position) => self.maybe_resize_pane(*position, ctx),
             StartResizing(border) => self.start_resizing(*border, ctx),
             ResetPaneSizes(border_id) => self.reset_pane_sizes(*border_id, ctx),
@@ -7561,7 +7499,7 @@ impl View for PaneGroup {
         }
 
         let main_content = if self.is_focused_pane_maximized(app) {
-            self.focused_pane_id(app).render(app)
+            self.focused_pane_id(app).render()
         } else {
             EventHandler::new(self.panes.render(appearance.theme(), app))
                 .on_mouse_dragged(move |ctx, _, position| {

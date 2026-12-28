@@ -13,10 +13,6 @@ use warpui::platform::keyboard::KeyCode;
 use warpui::{EntityId, WeakViewHandle, WindowId};
 
 use super::global_actions::{ForkFromExchange, ForkedConversationDestination};
-use super::tab_settings::{
-    VerticalTabsCompactSubtitle, VerticalTabsDisplayGranularity, VerticalTabsPrimaryInfo,
-    VerticalTabsTabItemMode, VerticalTabsViewMode,
-};
 use super::view::WorkspaceBanner;
 use crate::ai::agent::AIAgentExchangeId;
 use crate::ai::agent::api::ServerConversationToken;
@@ -74,22 +70,11 @@ pub enum RestoreConversationLayout {
     NewTab,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub enum TabContextMenuAnchor {
-    Pointer(Vector2F),
-    VerticalTabsKebab,
-}
-
 /// Describes how the new-session dropdown menu was opened so the renderer
 /// can pick the right anchor strategy.
 #[derive(Debug, Clone, Copy)]
 pub enum NewSessionMenuAnchor {
-    /// Menu was opened from the `+` add-tab button. When vertical tabs are
-    /// active, the renderer anchors below the button's save position;
-    /// otherwise the contained position is used directly.
     AddTabButton(Vector2F),
-    /// Menu was opened by right-clicking the vertical tabs panel.
-    /// Always anchored at the contained pointer position.
     Pointer(Vector2F),
 }
 
@@ -97,20 +82,6 @@ impl NewSessionMenuAnchor {
     pub fn position(&self) -> Vector2F {
         match self {
             Self::AddTabButton(position) | Self::Pointer(position) => *position,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub enum VerticalTabsPaneContextMenuTarget {
-    ClickedPane(PaneViewLocator),
-    ActivePane(PaneViewLocator),
-}
-
-impl VerticalTabsPaneContextMenuTarget {
-    pub fn locator(self) -> PaneViewLocator {
-        match self {
-            Self::ClickedPane(locator) | Self::ActivePane(locator) => locator,
         }
     }
 }
@@ -152,19 +123,14 @@ pub enum WorkspaceAction {
     SetActiveTabColor(SelectedTabColor),
     ToggleTabRightClickMenu {
         tab_index: usize,
-        anchor: TabContextMenuAnchor,
+        anchor: Vector2F,
     },
     /// Toggles the multi-tab selection right-click menu.
     /// Dispatched by the UI when the right-clicked tab is part of a multi-tab
     /// selection (cmd-click or shift-click).
     ToggleTabSelectionRightClickMenu {
         tab_index: usize,
-        anchor: TabContextMenuAnchor,
-    },
-    ToggleVerticalTabsPaneContextMenu {
-        tab_index: usize,
-        target: VerticalTabsPaneContextMenuTarget,
-        position: Vector2F,
+        anchor: Vector2F,
     },
     TabHoverWidthStart {
         width: f32,
@@ -202,7 +168,7 @@ pub enum WorkspaceAction {
         locator: PaneViewLocator,
     },
     /// Toggles whether the tab at `locator` is part of the active multi-selection.
-    /// Dispatched on cmd-click of a vertical tab row.
+    /// Dispatched on cmd-click of a tab.
     ToggleTabMultiSelection {
         locator: PaneViewLocator,
     },
@@ -227,7 +193,7 @@ pub enum WorkspaceAction {
     RemoveActiveOrSelectedTabsFromGroup,
     ToggleTabGroupRightClickMenu {
         group_id: TabGroupId,
-        anchor: TabContextMenuAnchor,
+        anchor: Vector2F,
     },
     UngroupTabs(TabGroupId),
     NewTabInGroup(TabGroupId),
@@ -288,9 +254,6 @@ pub enum WorkspaceAction {
     IncreaseFontSize,
     DecreaseFontSize,
     ResetFontSize,
-    IncreaseZoom,
-    DecreaseZoom,
-    ResetZoom,
     ActivateTabByNumber(usize),
     SetTabShortcutModifierKey {
         key_code: KeyCode,
@@ -346,9 +309,6 @@ pub enum WorkspaceAction {
     CreatePersonalEnvVarCollection,
     CreatePersonalAIPrompt,
     CreateTeamAIPrompt,
-    ToggleMouseReporting,
-    ToggleScrollReporting,
-    ToggleFocusReporting,
     StartTabDrag,
     DragTab {
         tab_index: usize,
@@ -376,20 +336,8 @@ pub enum WorkspaceAction {
     /// Toggles the right panel. This happens as an explicit action from the user.
     ToggleRightPanel,
     /// Opens the code review panel (right panel) without toggling. If already open,
-    /// switches to the target pane's repo. Used by vertical tabs diff stats chip.
+    /// switches to the target pane's repo.
     OpenCodeReviewPanel(PaneViewLocator),
-    /// Toggles the vertical tabs panel. This happens as an explicit action from the user.
-    ToggleVerticalTabsPanel,
-    OpenVerticalTabsPanel,
-    ToggleVerticalTabsSettingsPopup,
-    SetVerticalTabsDisplayGranularity(VerticalTabsDisplayGranularity),
-    SetVerticalTabsTabItemMode(VerticalTabsTabItemMode),
-    SetVerticalTabsViewMode(VerticalTabsViewMode),
-    SetVerticalTabsPrimaryInfo(VerticalTabsPrimaryInfo),
-    SetVerticalTabsCompactSubtitle(VerticalTabsCompactSubtitle),
-    ToggleVerticalTabsShowPrLink,
-    ToggleVerticalTabsShowDiffStats,
-    ToggleVerticalTabsShowDetailsOnHover,
     /// Closes the focused panel. This happens as an explicit action from the user.
     ClosePanel,
     CopyTextToClipboard(String),
@@ -921,11 +869,7 @@ impl WorkspaceAction {
             | ForkAIConversation { .. }
             | SummarizeAIConversation { .. }
             | OpenRepository { .. }
-            | SelectTabConfig(_)
-            | ToggleVerticalTabsPanel
-            | OpenVerticalTabsPanel => true, // actions that actually change a state of the state of user's
-            // workspace would most likely require a save, so that if the app gets
-            // restarted, the user can continue working
+            | SelectTabConfig(_) => true,
             CopyVersion(_)
             | ConfigureKeybindingSettings { .. }
             | ExportAllWarpDriveObjects
@@ -937,9 +881,6 @@ impl WorkspaceAction {
             | IncreaseFontSize
             | DecreaseFontSize
             | ResetFontSize
-            | IncreaseZoom
-            | DecreaseZoom
-            | ResetZoom
             | OpenPalette { .. }
             | TogglePalette { mode: _, source: _ }
             | ShowUpgrade
@@ -952,7 +893,6 @@ impl WorkspaceAction {
             | ToggleTabRightClickMenu { .. }
             | ToggleTabSelectionRightClickMenu { .. }
             | ToggleTabGroupRightClickMenu { .. }
-            | ToggleVerticalTabsPaneContextMenu { .. }
             | OpenNewSessionMenu { .. }
             | ToggleTabConfigsMenu
             | ToggleNewSessionMenu { .. }
@@ -966,9 +906,6 @@ impl WorkspaceAction {
             | OpenPromptSuggestionsUnavailableModal
             | ToggleKeybindingsPage
             | ShowCommandSearch(_)
-            | ToggleMouseReporting
-            | ToggleScrollReporting
-            | ToggleFocusReporting
             | ImportToPersonalDrive
             | ImportToTeamDrive
             | CreatePersonalNotebook
@@ -992,15 +929,6 @@ impl WorkspaceAction {
             | ClosePanel
             | ToggleRightPanel
             | OpenCodeReviewPanel(..)
-            | ToggleVerticalTabsSettingsPopup
-            | SetVerticalTabsDisplayGranularity(_)
-            | SetVerticalTabsTabItemMode(_)
-            | SetVerticalTabsViewMode(_)
-            | SetVerticalTabsPrimaryInfo(_)
-            | SetVerticalTabsCompactSubtitle(_)
-            | ToggleVerticalTabsShowPrLink
-            | ToggleVerticalTabsShowDiffStats
-            | ToggleVerticalTabsShowDetailsOnHover
             | ToggleWelcomeTips
             | CopyTextToClipboard(_)
             | CopyCurrentPath

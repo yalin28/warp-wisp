@@ -462,8 +462,8 @@ pub fn test_middle_click_paste() -> Builder {
                     })
                 })
                 .add_named_assertion(
-                    "Ensure the text is pasted once",
-                    input_contains_string(0, String::from("abc")),
+                    "Middle click leaves the editor unchanged",
+                    input_contains_string(0, String::new()),
                 ),
         )
         .with_step(
@@ -487,8 +487,8 @@ pub fn test_middle_click_paste() -> Builder {
                     })
                 })
                 .add_named_assertion(
-                    "Ensure the text is pasted again",
-                    input_contains_string(0, String::from("abcabc")),
+                    "Middle click on the prompt leaves input unchanged",
+                    input_contains_string(0, String::new()),
                 ),
         )
 }

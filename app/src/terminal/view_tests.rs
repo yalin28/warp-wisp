@@ -6,10 +6,8 @@ use std::rc::Rc;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use chrono::{Local, Utc};
+use chrono::Local;
 use parking_lot::FairMutex;
-use session_sharing_protocol::common::CLIAgentSessionState;
-use warp_cli::agent::Harness;
 use warp_terminal::model::escape_sequences::{BRACKETED_PASTE_END, BRACKETED_PASTE_START, C0};
 use warpui::notification::UserNotification;
 use warpui::platform::WindowStyle;
@@ -23,39 +21,27 @@ use crate::ai::agent::{
     AIAgentActionId, AIAgentExchange, AIAgentExchangeId, AIAgentInput, AIAgentOutput,
     AIAgentOutputStatus, AgentReviewCommentBatch, UserQueryMode,
 };
-use crate::ai::agent_conversations_model::AgentConversationsModel;
-use crate::ai::ambient_agents::task::TaskPrincipalInfo;
-use crate::ai::ambient_agents::{AmbientAgentTask, AmbientAgentTaskId, AmbientAgentTaskState};
+use crate::ai::ambient_agents::AmbientAgentTaskId;
 use crate::ai::blocklist::agent_view::toolbar_item::AgentToolbarItemKind;
 use crate::ai::blocklist::agent_view::{
-    AgentViewEntryBlock, AgentViewEntryOrigin, AgentViewState, EnterAgentBlockAction,
-    ExitAgentViewError,
+    AgentViewEntryBlock, AgentViewEntryOrigin, EnterAgentBlockAction, ExitAgentViewError,
 };
 use crate::ai::blocklist::block::cli_controller::UserTakeOverReason;
 use crate::ai::blocklist::{
     BlocklistAIHistoryEvent, BlocklistAIHistoryModel, FakeAIBlockModel, InputConfig, InputType,
-    ResponseStream, ResponseStreamId,
-};
-use crate::ai::cloud_environments::{
-    AmbientAgentEnvironment, CloudAmbientAgentEnvironment, CloudAmbientAgentEnvironmentModel,
+    ResponseStreamId,
 };
 use crate::ai::llms::LLMId;
-use crate::auth::user::TEST_USER_UID;
-use crate::cloud_object::model::persistence::CloudModel;
-use crate::cloud_object::{CloudObjectMetadata, CloudObjectPermissions};
 use crate::code_review::comments::{
     AttachedReviewComment, AttachedReviewCommentTarget, CommentOrigin,
 };
 use crate::context_chips::prompt::Prompt;
 use crate::editor::{AutosuggestionLocation, AutosuggestionType, CrdtOperation};
 use crate::features::FeatureFlag;
-use crate::pane_group::focus_state::PaneGroupFocusState;
 use crate::pane_group::pane::PaneStack;
-use crate::pane_group::{BackingView, TerminalPaneId};
-use crate::server::ids::{ClientId, SyncId};
 use crate::server::server_api::ServerApiProvider;
 use crate::server::server_api::ai::SpawnAgentRequest;
-use crate::settings::{AISettings, AppEditorSettings, RightClickBehavior, WarpPromptSeparator};
+use crate::settings::{AISettings, RightClickBehavior, WarpPromptSeparator};
 use crate::terminal::alt_screen::should_intercept_mouse;
 use crate::terminal::block_list_element::{SnackbarPoint, SnackbarTranslationMode};
 use crate::terminal::block_list_viewport::{ClampingMode, ScrollLines};
@@ -77,14 +63,9 @@ use crate::terminal::model::terminal_model::WithinBlock;
 use crate::terminal::session_settings::{
     AgentToolbarChipSelection, GithubPrPromptChipDefaultValidation,
 };
-use crate::terminal::shared_session::shared_handlers::{
-    RemoteUpdateGuard, apply_cli_agent_state_update,
-};
-use crate::terminal::shared_session::{SharedSessionSource, SharedSessionStatus};
 use crate::terminal::shell::ShellName;
 use crate::terminal::view::ambient_agent::AmbientAgentViewModelEvent;
 use crate::terminal::view::load_ai_conversation::RestoredAIConversation;
-use crate::terminal::view::shared_session::ConversationEndedTombstoneView;
 use crate::terminal::{
     CLIAgent, MockTerminalManager, ShellLaunchState, TerminalManager, TerminalModel,
     should_right_click_paste,
@@ -105,41 +86,6 @@ fn add_window_with_cloud_mode_terminal(app: &mut App) -> ViewHandle<TerminalView
         view.model.lock().set_is_dummy_cloud_mode_session(true);
     });
     terminal
-}
-
-/// Builds a resumable, owned (created by the current test user) Oz cloud task so
-/// `resolve_ai_query_routing` classifies a pane bound to it as a `NewCloudVm` follow-up target.
-fn owned_resumable_oz_task(task_id: AmbientAgentTaskId) -> AmbientAgentTask {
-    let now = Utc::now();
-    AmbientAgentTask {
-        task_id,
-        parent_run_id: None,
-        title: "Task".to_string(),
-        state: AmbientAgentTaskState::Succeeded,
-        prompt: "test".to_string(),
-        created_at: now,
-        started_at: Some(now),
-        updated_at: now,
-        run_time: None,
-        status_message: None,
-        source: None,
-        execution_location: None,
-        session_id: None,
-        session_link: None,
-        creator: Some(TaskPrincipalInfo {
-            creator_type: "USER".to_string(),
-            uid: TEST_USER_UID.to_string(),
-            display_name: None,
-        }),
-        executor: None,
-        conversation_id: None,
-        request_usage: None,
-        is_sandbox_running: false,
-        agent_config_snapshot: None,
-        artifacts: vec![],
-        last_event_sequence: None,
-        children: vec![],
-    }
 }
 
 /// The AI blocks currently flagged to render the transcript-navigation ring.
@@ -170,7 +116,7 @@ fn has_pending_user_query_block(view: &TerminalView) -> bool {
 fn agent_view_lifecycle_updates_input_mode() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
         let terminal = add_window_with_terminal(&mut app, None);
 
         terminal.read(&app, |view, ctx| {
@@ -713,7 +659,7 @@ fn focus_reporting_writes_focus_events_in_normal_screen() {
             ansi::Handler::set_mode(&mut *model, ansi::Mode::ReportFocusInOut);
             assert!(model.is_term_mode_set(TermMode::FOCUS_IN_OUT));
             drop(model);
-            assert!(view.should_report_focus(ctx));
+            assert!(view.should_report_focus());
 
             view.maybe_report_focus_out(ctx);
             view.maybe_report_focus_in(ctx);
@@ -781,14 +727,14 @@ fn block_list_right_click_forwards_to_pty_when_long_running_block_owns_mouse() {
         };
         let presenter = Rc::new(RefCell::new(Presenter::new(window_id)));
 
-        let size_info = terminal.update(&mut app, |view, ctx| {
+        let size_info = terminal.update(&mut app, |view, _| {
             let mut model = view.model.lock();
             model.simulate_long_running_block("cmd", "output");
             model.set_mode(ansi::Mode::SgrMouse);
             model.set_mode(ansi::Mode::ReportMouseClicks);
             assert!(!model.is_alt_screen_active());
             assert!(
-                !should_intercept_mouse(&model, false, ctx),
+                !should_intercept_mouse(&model, false),
                 "the running command should own the mouse with SGR reporting enabled"
             );
             *view.size_info
@@ -888,13 +834,13 @@ fn block_list_shift_right_click_opens_context_menu_when_right_click_pastes() {
         };
         let presenter = Rc::new(RefCell::new(Presenter::new(window_id)));
 
-        let size_info = terminal.update(&mut app, |view, ctx| {
+        let size_info = terminal.update(&mut app, |view, _| {
             let mut model = view.model.lock();
             model.simulate_long_running_block("cmd", "output");
             assert!(!model.is_alt_screen_active());
             // No mouse reporting is enabled, so Warp -- not the running command -- owns this
             // right-click regardless of Shift.
-            assert!(should_intercept_mouse(&model, false, ctx));
+            assert!(should_intercept_mouse(&model, false));
             *view.size_info
         });
 
@@ -988,7 +934,7 @@ fn alt_screen_shift_right_click_opens_context_menu_when_right_click_pastes() {
         };
         let presenter = Rc::new(RefCell::new(Presenter::new(window_id)));
 
-        let size_info = terminal.update(&mut app, |view, ctx| {
+        let size_info = terminal.update(&mut app, |view, _| {
             let mut model = view.model.lock();
             model.set_mode(ansi::Mode::SwapScreen {
                 save_cursor_and_clear_screen: true,
@@ -996,8 +942,8 @@ fn alt_screen_shift_right_click_opens_context_menu_when_right_click_pastes() {
             assert!(model.is_alt_screen_active());
             // No mouse reporting is enabled, so Warp -- not the alt-screen application -- owns
             // this right-click, with or without Shift.
-            assert!(should_intercept_mouse(&model, false, ctx));
-            assert!(should_intercept_mouse(&model, true, ctx));
+            assert!(should_intercept_mouse(&model, false));
+            assert!(should_intercept_mouse(&model, true));
             *view.size_info
         });
 
@@ -2150,44 +2096,6 @@ fn unregister_cli_agent_session_restores_unlocked_input_config() {
     })
 }
 
-#[test]
-fn clear_buffer_action_in_fullscreen_agent_view_starts_new_conversation() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
-
-        let terminal = add_window_with_terminal(&mut app, None);
-
-        let original_conversation_id = terminal.update(&mut app, |view, ctx| {
-            view.agent_view_controller().update(ctx, |controller, ctx| {
-                controller
-                    .try_enter_agent_view(
-                        None,
-                        AgentViewEntryOrigin::Input {
-                            was_prompt_autodetected: false,
-                        },
-                        ctx,
-                    )
-                    .expect("Should be able to enter agent view")
-            })
-        });
-
-        terminal.update(&mut app, |view, ctx| {
-            view.handle_action(&TerminalAction::ClearBuffer, ctx);
-        });
-
-        terminal.update(&mut app, |view, ctx| {
-            let new_conversation_id = view
-                .agent_view_controller()
-                .as_ref(ctx)
-                .agent_view_state()
-                .active_conversation_id()
-                .expect("agent view should still be active");
-            assert_ne!(new_conversation_id, original_conversation_id);
-        });
-    })
-}
-
 fn agent_jump_user_query(query: &str) -> AIAgentInput {
     AIAgentInput::UserQuery {
         query: query.to_owned(),
@@ -2832,8 +2740,8 @@ fn escape_does_not_exit_local_agent_view_with_long_running_command() {
 fn root_cloud_mode_pane_sets_root_cloud_mode_context_key() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
-        FeatureFlag::CloudMode.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
+        let _cloud_mode = FeatureFlag::CloudMode.override_enabled(true);
 
         let terminal = add_window_with_cloud_mode_terminal(&mut app);
         let nested_terminal = add_window_with_cloud_mode_terminal(&mut app);
@@ -2886,411 +2794,6 @@ fn root_cloud_mode_pane_sets_root_cloud_mode_context_key() {
                     .keymap_context(ctx)
                     .set
                     .contains(init::ROOT_CLOUD_MODE_PANE_KEY)
-            );
-        });
-    });
-}
-
-#[test]
-fn cloud_mode_v1_agent_prefixed_query_spawns_cloud_agent() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let _agent_mode = FeatureFlag::AgentMode.override_enabled(true);
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-        let _cloud_mode = FeatureFlag::CloudMode.override_enabled(true);
-        let _cloud_mode_input_v2 = FeatureFlag::CloudModeInputV2.override_enabled(false);
-
-        let terminal = add_window_with_cloud_mode_terminal(&mut app);
-        let input = terminal.read(&app, |view, _| view.input.clone());
-
-        input.update(&mut app, |input, ctx| {
-            input.ai_input_model().update(ctx, |ai_input, ctx| {
-                ai_input.set_input_config(
-                    InputConfig {
-                        input_type: InputType::AI,
-                        is_locked: false,
-                    },
-                    true,
-                    None,
-                    ctx,
-                );
-            });
-            assert!(!input.is_cloud_mode_input_v2_composing(ctx));
-            input.replace_buffer_content("/agent fix the tests", ctx);
-            input.input_enter(ctx);
-        });
-
-        terminal.read(&app, |view, ctx| {
-            let ambient_model = view
-                .ambient_agent_view_model()
-                .expect("cloud mode terminal should have ambient model")
-                .as_ref(ctx);
-            let request = ambient_model
-                .request()
-                .expect("enter should submit through the cloud agent spawn path");
-            assert_eq!(request.prompt.as_deref(), Some("/agent fix the tests"));
-            assert_eq!(request.mode, UserQueryMode::Normal);
-            assert!(input.as_ref(ctx).buffer_text(ctx).is_empty());
-        });
-    });
-}
-
-#[test]
-fn cloud_mode_v2_agent_prefixed_query_spawns_cloud_agent() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let _agent_mode = FeatureFlag::AgentMode.override_enabled(true);
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-        let _cloud_mode = FeatureFlag::CloudMode.override_enabled(true);
-        let _cloud_mode_input_v2 = FeatureFlag::CloudModeInputV2.override_enabled(true);
-
-        let terminal = add_window_with_cloud_mode_terminal(&mut app);
-        let input = terminal.read(&app, |view, _| view.input.clone());
-
-        // The cloud mode v2 submit path now opens a create-environment modal if
-        // no environment is selected. Register a stub environment and select it
-        // so the test exercises the spawn path instead of the modal-open path.
-        let env_id = register_test_cloud_environment(&mut app);
-        terminal.update(&mut app, |view, ctx| {
-            view.ambient_agent_view_model()
-                .expect("cloud mode terminal should have ambient model")
-                .update(ctx, |model, ctx| {
-                    model.set_environment_id(Some(env_id), ctx);
-                });
-        });
-
-        input.update(&mut app, |input, ctx| {
-            assert!(input.is_cloud_mode_input_v2_composing(ctx));
-            input.replace_buffer_content("/agent fix the tests", ctx);
-            input.input_enter(ctx);
-        });
-
-        terminal.read(&app, |view, ctx| {
-            let ambient_model = view
-                .ambient_agent_view_model()
-                .expect("cloud mode terminal should have ambient model")
-                .as_ref(ctx);
-            let request = ambient_model
-                .request()
-                .expect("enter should submit through the cloud agent spawn path");
-            assert_eq!(request.prompt.as_deref(), Some("/agent fix the tests"));
-            assert_eq!(request.mode, UserQueryMode::Normal);
-            assert!(input.as_ref(ctx).buffer_text(ctx).is_empty());
-        });
-    });
-}
-
-/// Registers a stub `CloudAmbientAgentEnvironment` in the test `CloudModel` and
-/// returns its `SyncId` so the caller can attach it to an ambient view model.
-fn register_test_cloud_environment(app: &mut App) -> SyncId {
-    let sync_id = SyncId::ClientId(ClientId::new());
-    app.update(|ctx| {
-        let environment = AmbientAgentEnvironment::new(
-            "Test Environment".to_string(),
-            None,
-            vec![],
-            "ubuntu:latest".to_string(),
-            vec![],
-        );
-        let object = CloudAmbientAgentEnvironment::new(
-            sync_id,
-            CloudAmbientAgentEnvironmentModel::new(environment),
-            CloudObjectMetadata::mock(),
-            CloudObjectPermissions::mock_personal(),
-        );
-        CloudModel::handle(ctx).update(ctx, |model, ctx| {
-            model.create_object(sync_id, object, ctx);
-        });
-    });
-    sync_id
-}
-
-#[test]
-fn shared_third_party_viewer_sync_enters_agent_view_and_retags_existing_block() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-        let _agent_harness = FeatureFlag::AgentHarness.override_enabled(true);
-
-        let terminal = add_window_with_cloud_mode_terminal(&mut app);
-
-        terminal.update(&mut app, |view, ctx| {
-            let harness_block_id = {
-                let mut model = view.model.lock();
-                model.set_shared_session_source(SharedSessionSource::ambient_agent(None));
-                model.set_shared_session_status(SharedSessionStatus::ActiveViewer {
-                    role: Default::default(),
-                });
-                model.simulate_block("claude", "running");
-                model
-                    .block_list()
-                    .blocks()
-                    .iter()
-                    .find(|block| block.command_to_string() == "claude")
-                    .expect("harness block should exist")
-                    .id()
-                    .clone()
-            };
-
-            view.ambient_agent_view_model()
-                .expect("cloud mode terminal should have ambient model")
-                .update(ctx, |model, ctx| {
-                    model.set_harness(Harness::Claude, ctx);
-                });
-
-            let conversation_id = view
-                .sync_agent_view_for_shared_third_party_viewer(ctx)
-                .expect("shared third-party viewer should sync");
-            let idempotent_conversation_id = view
-                .sync_agent_view_for_shared_third_party_viewer(ctx)
-                .expect("sync should be idempotent");
-            assert_eq!(conversation_id, idempotent_conversation_id);
-
-            let controller = view.agent_view_controller().as_ref(ctx);
-            match controller.agent_view_state() {
-                AgentViewState::Active { origin, .. } => {
-                    assert_eq!(
-                        controller.agent_view_state().active_conversation_id(),
-                        Some(conversation_id)
-                    );
-                    assert_eq!(*origin, AgentViewEntryOrigin::ThirdPartyCloudAgent);
-                }
-                state => panic!("expected active agent view, got {state:?}"),
-            }
-
-            let model = view.model.lock();
-            let block = model
-                .block_list()
-                .block_with_id(&harness_block_id)
-                .expect("harness block should still exist");
-            assert!(!block.should_hide_block(model.block_list().transcript_scope()));
-            match block.agent_view_visibility() {
-                AgentViewVisibility::Terminal {
-                    conversation_ids,
-                    pending_conversation_ids,
-                } => {
-                    assert!(pending_conversation_ids.is_empty());
-                    assert!(conversation_ids.contains(&conversation_id));
-                }
-                visibility => panic!("expected terminal block visibility, got {visibility:?}"),
-            }
-        });
-    });
-}
-
-#[test]
-fn shared_third_party_viewer_syncs_from_viewer_harness_updated_when_harness_unchanged() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-        let _agent_harness = FeatureFlag::AgentHarness.override_enabled(true);
-
-        let terminal = add_window_with_cloud_mode_terminal(&mut app);
-
-        terminal.update(&mut app, |view, ctx| {
-            let harness_block_id = {
-                let mut model = view.model.lock();
-                model.set_shared_session_source(SharedSessionSource::ambient_agent(None));
-                model.set_shared_session_status(SharedSessionStatus::ActiveViewer {
-                    role: Default::default(),
-                });
-                model.simulate_block("claude", "running");
-                model
-                    .block_list()
-                    .blocks()
-                    .iter()
-                    .find(|block| block.command_to_string() == "claude")
-                    .expect("harness block should exist")
-                    .id()
-                    .clone()
-            };
-
-            view.ambient_agent_view_model()
-                .expect("cloud mode terminal should have ambient model")
-                .update(ctx, |model, ctx| {
-                    model.set_harness(Harness::Claude, ctx);
-                    model.set_harness(Harness::Claude, ctx);
-                });
-            assert!(!view.agent_view_controller().as_ref(ctx).is_active());
-
-            view.handle_ambient_agent_event(
-                &AmbientAgentViewModelEvent::ViewerHarnessResolved,
-                ctx,
-            );
-
-            let controller = view.agent_view_controller().as_ref(ctx);
-            let AgentViewState::Active { origin, .. } = controller.agent_view_state() else {
-                panic!("expected active agent view");
-            };
-            let conversation_id = controller
-                .agent_view_state()
-                .active_conversation_id()
-                .expect("active agent view should select a conversation");
-            assert_eq!(*origin, AgentViewEntryOrigin::ThirdPartyCloudAgent);
-
-            let model = view.model.lock();
-            let block = model
-                .block_list()
-                .block_with_id(&harness_block_id)
-                .expect("harness block should still exist");
-            assert!(!block.should_hide_block(model.block_list().transcript_scope()));
-            match block.agent_view_visibility() {
-                AgentViewVisibility::Terminal {
-                    conversation_ids,
-                    pending_conversation_ids,
-                } => {
-                    assert!(pending_conversation_ids.is_empty());
-                    assert!(conversation_ids.contains(&conversation_id));
-                }
-                visibility => panic!("expected terminal block visibility, got {visibility:?}"),
-            }
-        });
-    });
-}
-#[test]
-fn shared_third_party_viewer_syncs_from_cli_agent_state_without_ambient_model() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-        let _agent_harness = FeatureFlag::AgentHarness.override_enabled(true);
-
-        let terminal = add_window_with_terminal(&mut app, None);
-
-        let harness_block_id = terminal.update(&mut app, |view, _| {
-            assert!(view.ambient_agent_view_model().is_none());
-            let mut model = view.model.lock();
-            model.set_shared_session_source(SharedSessionSource::ambient_agent(None));
-            model.set_shared_session_status(SharedSessionStatus::ActiveViewer {
-                role: Default::default(),
-            });
-            model.simulate_block("claude", "running");
-            model
-                .block_list()
-                .blocks()
-                .iter()
-                .find(|block| block.command_to_string() == "claude")
-                .expect("harness block should exist")
-                .id()
-                .clone()
-        });
-
-        app.update(|ctx| {
-            let guard = RemoteUpdateGuard::new();
-            let active_update = guard.start_remote_update();
-            apply_cli_agent_state_update(
-                &terminal.downgrade(),
-                &CLIAgentSessionState::Active {
-                    cli_agent: CLIAgent::Claude.to_serialized_name(),
-                    is_rich_input_open: false,
-                },
-                &active_update,
-                ctx,
-            );
-        });
-
-        terminal.read(&app, |view, ctx| {
-            let controller = view.agent_view_controller().as_ref(ctx);
-            let AgentViewState::Active { origin, .. } = controller.agent_view_state() else {
-                panic!("expected active agent view");
-            };
-            let conversation_id = controller
-                .agent_view_state()
-                .active_conversation_id()
-                .expect("active agent view should select a conversation");
-            assert_eq!(*origin, AgentViewEntryOrigin::ThirdPartyCloudAgent);
-
-            let model = view.model.lock();
-            let block = model
-                .block_list()
-                .block_with_id(&harness_block_id)
-                .expect("harness block should still exist");
-            assert!(!block.should_hide_block(model.block_list().transcript_scope()));
-            match block.agent_view_visibility() {
-                AgentViewVisibility::Terminal {
-                    conversation_ids,
-                    pending_conversation_ids,
-                } => {
-                    assert!(pending_conversation_ids.is_empty());
-                    assert!(conversation_ids.contains(&conversation_id));
-                }
-                visibility => panic!("expected terminal block visibility, got {visibility:?}"),
-            }
-        });
-    });
-}
-
-#[test]
-fn cloud_mode_followup_input_uses_explicit_submit_event_even_when_view_pending() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-        let _agent_mode = FeatureFlag::AgentMode.override_enabled(true);
-        let _cloud_mode = FeatureFlag::CloudMode.override_enabled(true);
-        let _handoff = FeatureFlag::HandoffCloudCloud.override_enabled(true);
-        let _setup_v2 = FeatureFlag::CloudModeSetupV2.override_enabled(true);
-
-        let terminal = add_window_with_cloud_mode_terminal(&mut app);
-        let task_id = AmbientAgentTaskId::from_str("123e4567-e89b-12d3-a456-426614174000")
-            .expect("valid task id");
-
-        // Seed a resumable, owned Oz task so `resolve_ai_query_routing` — the single source of
-        // truth for follow-up submission — classifies this pane as a `NewCloudVm` follow-up target.
-        AgentConversationsModel::handle(&app).update(&mut app, |model, _| {
-            model.insert_task_for_test(owned_resumable_oz_task(task_id));
-        });
-
-        let ambient_agent_view_model = terminal.update(&mut app, |view, ctx| {
-            view.model
-                .lock()
-                .set_shared_session_status(SharedSessionStatus::ViewPending);
-            view.pending_cloud_followup_task_id = Some(task_id);
-
-            // A cloud follow-up is only submitted from within an agent view, which is what makes
-            // the input AI-capable and gives the routing its active-conversation context.
-            view.agent_view_controller().update(ctx, |controller, ctx| {
-                controller
-                    .try_enter_agent_view(
-                        None,
-                        AgentViewEntryOrigin::Input {
-                            was_prompt_autodetected: false,
-                        },
-                        ctx,
-                    )
-                    .expect("agent view entry should succeed");
-            });
-
-            let ambient_agent_view_model = view
-                .ambient_agent_view_model()
-                .expect("cloud mode terminal should have ambient model")
-                .clone();
-            ambient_agent_view_model.update(ctx, |model, ctx| {
-                model.enter_viewing_existing_session(task_id, ctx);
-            });
-
-            view.input().update(ctx, |input, ctx| {
-                input.ai_input_model().update(ctx, |ai_input, ctx| {
-                    ai_input.set_input_config(
-                        InputConfig {
-                            input_type: InputType::AI,
-                            is_locked: true,
-                        },
-                        false,
-                        None,
-                        ctx,
-                    );
-                });
-                input.replace_buffer_content("follow up", ctx);
-                input.input_enter(ctx);
-            });
-            ambient_agent_view_model
-        });
-
-        terminal.read(&app, |_view, ctx| {
-            assert_eq!(
-                ambient_agent_view_model
-                    .as_ref(ctx)
-                    .pending_followup_prompt(),
-                Some("follow up")
             );
         });
     });
@@ -3360,325 +2863,6 @@ fn cloud_mode_dispatched_agent_inserts_queued_user_query() {
             view.handle_ambient_agent_event(&AmbientAgentViewModelEvent::DispatchedAgent, ctx);
 
             assert!(has_pending_user_query_block(view));
-        });
-    });
-}
-
-#[test]
-fn cloud_mode_failed_keeps_queued_query_above_tombstone_and_hides_input() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-        let _cloud_mode = FeatureFlag::CloudMode.override_enabled(true);
-        let _handoff = FeatureFlag::HandoffCloudCloud.override_enabled(true);
-        let _setup_v2 = FeatureFlag::CloudModeSetupV2.override_enabled(true);
-
-        let terminal = add_window_with_cloud_mode_terminal(&mut app);
-
-        terminal.update(&mut app, |view, ctx| {
-            view.model
-                .lock()
-                .set_shared_session_status(SharedSessionStatus::ViewPending);
-            view.insert_cloud_mode_queued_user_query_block("queued prompt".to_string(), ctx);
-            assert!(has_pending_user_query_block(view));
-            let pending_query_view_id = view
-                .pending_user_query_view_id
-                .expect("queued query should have a view id");
-
-            view.handle_ambient_agent_event(
-                &AmbientAgentViewModelEvent::Failed {
-                    error_message: "setup failed".to_string(),
-                },
-                ctx,
-            );
-
-            assert!(has_pending_user_query_block(view));
-            assert!(view.conversation_ended_tombstone_view_id.is_some());
-            assert_eq!(view.rich_content_views.len(), 2);
-            {
-                let model = view.model.lock();
-                assert!(!view.is_input_box_visible(&model, ctx));
-                let tombstone_view_id = view
-                    .conversation_ended_tombstone_view_id
-                    .expect("failed cloud mode should insert a tombstone");
-                let rich_content_view_ids = model
-                    .block_list()
-                    .block_heights()
-                    .items()
-                    .iter()
-                    .filter_map(|item| {
-                        match item {
-                            crate::terminal::model::blocks::BlockHeightItem::RichContent(item) => {
-                                Some(item.view_id)
-                            }
-                            crate::terminal::model::blocks::BlockHeightItem::Block(_)
-                            | crate::terminal::model::blocks::BlockHeightItem::Gap(_)
-                            | crate::terminal::model::blocks::BlockHeightItem::RestoredBlockSeparator {
-                                ..
-                            }
-                            | crate::terminal::model::blocks::BlockHeightItem::InlineBanner { .. }
-                            | crate::terminal::model::blocks::BlockHeightItem::SubshellSeparator {
-                                ..
-                            } => None,
-                        }
-                    })
-                    .collect::<Vec<_>>();
-                let pending_query_position = rich_content_view_ids
-                    .iter()
-                    .position(|view_id| *view_id == pending_query_view_id)
-                    .expect("queued query should be in the block list");
-                let tombstone_position = rich_content_view_ids
-                    .iter()
-                    .position(|view_id| *view_id == tombstone_view_id)
-                    .expect("tombstone should be in the block list");
-                assert!(pending_query_position < tombstone_position);
-            }
-
-            view.handle_ambient_agent_event(
-                &AmbientAgentViewModelEvent::Failed {
-                    error_message: "setup failed again".to_string(),
-                },
-                ctx,
-            );
-            assert_eq!(view.rich_content_views.len(), 2);
-        });
-
-        let window_id = app.read(|ctx| terminal.window_id(ctx));
-        let tombstones = app
-            .views_of_type::<ConversationEndedTombstoneView>(window_id)
-            .expect("window should have tombstone views");
-        let tombstone = tombstones
-            .last()
-            .expect("failed cloud mode should insert a tombstone");
-        tombstone.read(&app, |tombstone, _| {
-            assert_eq!(
-                tombstone.title_for_test(),
-                Some("Cloud agent failed to start")
-            );
-            assert_eq!(
-                tombstone.error_message_for_test(),
-                Some("setup failed again")
-            );
-            assert_eq!(tombstone.credits_for_test(), None);
-            assert!(!tombstone.has_continue_in_cloud_button_for_test());
-            assert!(!tombstone.has_continue_locally_button_for_test());
-        });
-    });
-}
-
-#[test]
-fn cmd_enter_from_terminal_without_selected_block_enters_agent_view() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        app.update(|ctx| {
-            crate::terminal::init(ctx);
-            crate::editor::init(ctx);
-        });
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-
-        let (window_id, terminal) = add_window_with_id_and_terminal(&mut app, None);
-
-        terminal.update(&mut app, |view, ctx| {
-            assert!(
-                view.ai_context_model
-                    .as_ref(ctx)
-                    .pending_context_block_ids()
-                    .is_empty()
-            );
-            view.focus_terminal(ctx);
-        });
-
-        let keystroke = if cfg!(target_os = "macos") {
-            "cmd-enter"
-        } else {
-            "ctrl-shift-enter"
-        };
-        let handled = app
-            .dispatch_keystroke(
-                window_id,
-                &[terminal.id()],
-                &warpui::keymap::Keystroke::parse(keystroke).expect("valid keystroke"),
-                false,
-            )
-            .expect("dispatch should succeed");
-        assert!(
-            handled,
-            "{keystroke} should be handled from terminal context"
-        );
-
-        terminal.read(&app, |view, ctx| {
-            assert!(
-                view.agent_view_controller()
-                    .as_ref(ctx)
-                    .agent_view_state()
-                    .is_fullscreen()
-            );
-            assert!(
-                view.ai_context_model
-                    .as_ref(ctx)
-                    .pending_context_block_ids()
-                    .is_empty()
-            );
-        });
-    });
-}
-
-#[test]
-fn cmd_enter_from_terminal_with_selected_block_enters_agent_view_with_context() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        app.update(|ctx| {
-            crate::terminal::init(ctx);
-            crate::editor::init(ctx);
-        });
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-
-        let (window_id, terminal) = add_window_with_id_and_terminal(&mut app, None);
-
-        let selected_block_id = terminal.update(&mut app, |view, ctx| {
-            let (selected_block_index, selected_block_id) = {
-                let mut model = view.model.lock();
-                model.simulate_block("echo selected", "selected");
-                let block = model
-                    .block_list()
-                    .blocks()
-                    .iter()
-                    .find(|block| block.command_to_string() == "echo selected")
-                    .expect("simulated block should exist");
-                (block.index(), block.id().clone())
-            };
-
-            view.integration_test_change_block_selection_to_single(selected_block_index, ctx);
-            assert!(
-                view.ai_context_model
-                    .as_ref(ctx)
-                    .pending_context_block_ids()
-                    .contains(&selected_block_id)
-            );
-            view.focus_terminal(ctx);
-            selected_block_id
-        });
-
-        let keystroke = if cfg!(target_os = "macos") {
-            "cmd-enter"
-        } else {
-            "ctrl-shift-enter"
-        };
-        let handled = app
-            .dispatch_keystroke(
-                window_id,
-                &[terminal.id()],
-                &warpui::keymap::Keystroke::parse(keystroke).expect("valid keystroke"),
-                false,
-            )
-            .expect("dispatch should succeed");
-        assert!(
-            handled,
-            "{keystroke} should be handled from terminal context"
-        );
-
-        terminal.read(&app, |view, ctx| {
-            let conversation_id = view
-                .agent_view_controller()
-                .as_ref(ctx)
-                .agent_view_state().active_conversation_id()
-                .expect("agent view should be active");
-
-            let model = view.model.lock();
-            let block = model
-                .block_list()
-                .block_with_id(&selected_block_id)
-                .expect("selected block should still exist");
-            assert!(
-                !block.should_hide_block(model.block_list().transcript_scope()),
-                "selected block should remain visible in the new agent conversation"
-            );
-            match block.agent_view_visibility() {
-                AgentViewVisibility::Terminal {
-                    pending_conversation_ids,
-                    ..
-                } => {
-                    assert!(
-                        pending_conversation_ids.contains(&conversation_id),
-                        "selected block should be attached as pending context for the new conversation"
-                    );
-                }
-                visibility => panic!("expected terminal block visibility, got {visibility:?}"),
-            }
-        });
-    });
-}
-
-#[test]
-fn cmd_enter_from_active_non_empty_agent_view_requires_confirmation() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        app.update(|ctx| {
-            crate::terminal::init(ctx);
-            crate::editor::init(ctx);
-        });
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-
-        let (window_id, terminal) = add_window_with_id_and_terminal(&mut app, None);
-
-        let original_conversation_id = terminal.update(&mut app, |view, ctx| {
-            let (conversation_id, _, _, _) =
-                append_exchange_and_handle_event(view, agent_jump_user_query("first"), ctx);
-            view.enter_agent_view_for_conversation(
-                None,
-                AgentViewEntryOrigin::ConversationSelector,
-                conversation_id,
-                ctx,
-            );
-            view.focus_terminal(ctx);
-            conversation_id
-        });
-
-        let keystroke = if cfg!(target_os = "macos") {
-            "cmd-enter"
-        } else {
-            "ctrl-shift-enter"
-        };
-        let keystroke = warpui::keymap::Keystroke::parse(keystroke).expect("valid keystroke");
-
-        let handled = app
-            .dispatch_keystroke(window_id, &[terminal.id()], &keystroke, false)
-            .expect("dispatch should succeed");
-        assert!(
-            handled,
-            "new conversation keybinding should be handled from terminal context"
-        );
-
-        terminal.read(&app, |view, ctx| {
-            assert_eq!(
-                view.agent_view_controller()
-                    .as_ref(ctx)
-                    .agent_view_state()
-                    .active_conversation_id(),
-                Some(original_conversation_id),
-                "first keybinding press should keep the current conversation active"
-            );
-        });
-
-        let handled = app
-            .dispatch_keystroke(window_id, &[terminal.id()], &keystroke, false)
-            .expect("dispatch should succeed");
-        assert!(
-            handled,
-            "new conversation keybinding should be handled from terminal context"
-        );
-
-        terminal.read(&app, |view, ctx| {
-            let new_conversation_id = view
-                .agent_view_controller()
-                .as_ref(ctx)
-                .agent_view_state()
-                .active_conversation_id()
-                .expect("agent view should be active");
-            assert_ne!(
-                new_conversation_id, original_conversation_id,
-                "second keybinding press should start a new conversation"
-            );
         });
     });
 }
@@ -4428,7 +3612,7 @@ fn test_alt_screen_select_with_sgr_mouse() {
 
         let semantic_selection = SemanticSelection::mock(true, "");
 
-        let size_info = terminal.update(&mut app, |view, ctx| {
+        let size_info = terminal.update(&mut app, |view, _| {
             {
                 // Enter alt screen and enable SGR Mouse
                 let mut model = view.model.lock();
@@ -4437,8 +3621,8 @@ fn test_alt_screen_select_with_sgr_mouse() {
                 });
                 model.set_mode(ansi::Mode::SgrMouse);
                 assert!(model.is_alt_screen_active());
-                assert!(!should_intercept_mouse(&model, false, ctx));
-                assert!(should_intercept_mouse(&model, true, ctx));
+                assert!(!should_intercept_mouse(&model, false));
+                assert!(should_intercept_mouse(&model, true));
 
                 // Write a bunch of characters into the alt screen.
                 // ABCDEFG
@@ -6178,388 +5362,6 @@ fn test_control_master_banner_suppressed_does_not_reopen() {
 }
 
 #[test]
-fn test_bash_vim_banner_already_shown() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // The banner has already been shown and dismissed.
-        VimBannerSettings::handle(&app).update(&mut app, |banner_settings, ctx| {
-            let _ = banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::Dismissed, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are off.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(false, ctx);
-        });
-
-        // Bootstrap a bash session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "bash".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "bash".to_owned(),
-                shell_options: Some(HashSet::from(["vi_mode".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // Since the user already dismissed the banner, it should not
-            // be shown again.
-            terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_none()
-            }),
-            "Banner should not have opened"
-        );
-    })
-}
-
-#[test]
-fn test_bash_vim_banner_on() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure the banner has never been shown.
-        VimBannerSettings::handle(&app).update(&mut app, |banner_settings, ctx| {
-            let _ = banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::NotDismissed, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are off.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(false, ctx);
-        });
-
-        // Bootstrap a bash session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "bash".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "bash".to_owned(),
-                shell_options: Some(HashSet::from(["vi_mode".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should display.
-            200 => terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_some()
-            }),
-            "Banner did not open in time"
-        );
-    })
-}
-
-#[test]
-fn test_bash_vim_banner_off() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure the banner has never been shown.
-        VimBannerSettings::handle(&app).update(&mut app, |banner_settings, ctx| {
-            let _ = banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::NotDismissed, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are on.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(true, ctx);
-        });
-
-        // Bootstrap a bash session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "bash".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "bash".to_owned(),
-                shell_options: Some(HashSet::from(["vi_mode".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should NOT display
-            // because the user already has vim keybindings turned on.
-            terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_none()
-            }),
-            "Banner should not have opened"
-        );
-    })
-}
-
-#[test]
-fn test_zsh_vim_banner_on() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure the banner has never been shown.
-        VimBannerSettings::handle(&app).update(&mut app, |banner_settings, ctx| {
-            let _ = banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::NotDismissed, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are off.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(false, ctx);
-        });
-
-        // Bootstrap a zsh session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "zsh".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "zsh".to_owned(),
-                shell_plugins: Some(HashSet::from(["vi".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should display.
-            200 => terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_some()
-            }),
-            "Banner did not open in time"
-        );
-    })
-}
-
-#[test]
-fn test_zsh_vim_banner_off() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure the banner has never been shown.
-        VimBannerSettings::handle(&app).update(&mut app, |banner_settings, ctx| {
-            let _ = banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::NotDismissed, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are on.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(true, ctx);
-        });
-
-        // Bootstrap a zsh session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "zsh".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "zsh".to_owned(),
-                shell_plugins: Some(HashSet::from(["vi".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should NOT display
-            // because the user already has vim keybindings turned on.
-            terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_none()
-            }),
-            "Banner should not have opened"
-        );
-    })
-}
-
-#[test]
-fn test_fish_vim_banner_on() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are off.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(false, ctx);
-        });
-
-        // Bootstrap a fish session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "fish".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "fish".to_owned(),
-                shell_options: Some(HashSet::from(["vi_mode".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should display.
-            200 => terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_some()
-            }),
-            "Banner did not open in time"
-        );
-    })
-}
-
-#[test]
-fn test_fish_vim_banner_off() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are on.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(true, ctx);
-        });
-
-        // Bootstrap a fish session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "fish".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "fish".to_owned(),
-                shell_options: Some(HashSet::from(["vi_mode".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should NOT display
-            // because the user already has vim keybindings turned on.
-            terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_none()
-            }),
-            "Banner should not have opened"
-        );
-    })
-}
-
-#[test]
 fn test_prompt_context_menu_items_for_ps1() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
@@ -6735,7 +5537,7 @@ fn test_prompt_context_menu_items_for_agent_toolbelt_flag() {
 fn agent_footer_updates_chip_groups_when_side_assignment_changes() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
         terminal.update(&mut app, |view, ctx| {
@@ -6929,7 +5731,7 @@ fn test_scroll_position_doesnt_change_when_block_finished() {
 fn inline_agent_view_exits_when_tagged_in_long_running_command_is_tagged_out() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
 
@@ -6991,7 +5793,7 @@ fn inline_agent_view_exits_when_tagged_in_long_running_command_is_tagged_out() {
 fn ctrl_c_after_stop_takeover_cancels_conversation() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
         let pty_writes: Rc<RefCell<Vec<Vec<u8>>>> = Rc::new(RefCell::new(Vec::new()));
@@ -7051,7 +5853,7 @@ fn ctrl_c_after_stop_takeover_cancels_conversation() {
 fn ctrl_c_after_transfer_takeover_does_not_cancel_conversation() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
         let pty_writes: Rc<RefCell<Vec<Vec<u8>>>> = Rc::new(RefCell::new(Vec::new()));
@@ -7114,7 +5916,7 @@ fn ctrl_c_after_transfer_takeover_does_not_cancel_conversation() {
 fn completed_user_controlled_lrc_resumes_when_not_suppressed() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
         terminal.update(&mut app, |view, ctx| {
@@ -7173,7 +5975,7 @@ fn completed_user_controlled_lrc_resumes_when_not_suppressed() {
 fn completed_user_controlled_lrc_skips_resume_when_suppressed() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
         terminal.update(&mut app, |view, ctx| {
@@ -7221,7 +6023,7 @@ fn completed_user_controlled_lrc_skips_resume_when_suppressed() {
 fn inline_agent_view_persists_across_transfer_takeover_for_monitored_long_running_command() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
 
@@ -7346,7 +6148,7 @@ fn exiting_agent_view_removes_empty_conversations() {
 fn ctrl_c_exit_agent_view_requires_confirmation() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
 
@@ -7394,7 +6196,7 @@ fn ctrl_c_exit_agent_view_requires_confirmation() {
 fn ctrl_c_buffer_clear_then_exit_requires_three_presses_in_agent_view() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
 
@@ -7452,7 +6254,7 @@ fn ctrl_c_buffer_clear_then_exit_requires_three_presses_in_agent_view() {
 fn terminal_action_ctrl_c_exit_agent_view_requires_confirmation() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
 
@@ -7709,33 +6511,6 @@ fn ctrl_g_toggles_cli_agent_rich_input_from_terminal_context() {
                 "rich input should be closed after second Ctrl-G"
             );
         });
-    })
-}
-
-#[test]
-fn cli_agent_rich_input_hint_text_mentions_active_cli_agent() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-        let _cli_rich = FeatureFlag::CLIAgentRichInput.override_enabled(true);
-
-        for (agent, expected_hint_text) in [
-            (CLIAgent::Claude, "Enter prompt for Claude Code..."),
-            (CLIAgent::Gemini, "Enter prompt for Gemini..."),
-            (CLIAgent::Codex, "Enter prompt for Codex..."),
-            (CLIAgent::Unknown, "Tell the agent what to build..."),
-        ] {
-            let terminal = open_cli_agent_rich_input_for_agent(&mut app, agent);
-            terminal.read(&app, |view, ctx| {
-                let placeholder_text = view
-                    .input
-                    .as_ref(ctx)
-                    .editor()
-                    .as_ref(ctx)
-                    .placeholder_text("");
-                assert_eq!(placeholder_text, Some(expected_hint_text));
-            });
-        }
     })
 }
 
@@ -9012,7 +7787,7 @@ fn linear_deeplink_populates_input_as_draft_when_not_in_agent_view() {
 
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
 
@@ -9058,7 +7833,7 @@ fn linear_deeplink_does_not_auto_submit_when_already_in_agent_view() {
 
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
 
@@ -9139,7 +7914,7 @@ fn linear_deeplink_via_default_entrypoint_does_not_auto_submit_in_fullscreen() {
 
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
 
@@ -9454,7 +8229,7 @@ fn cmd_k_does_not_clear_buffer_when_agent_is_driving_command() {
 fn cmd_k_in_agent_view_clears_active_block_not_full_buffer_when_agent_driving_command() {
     App::test((), |mut app| async move {
         initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
+        let _agent_view = FeatureFlag::AgentView.override_enabled(true);
 
         let terminal = add_window_with_terminal(&mut app, None);
 
@@ -9514,94 +8289,6 @@ fn cmd_k_in_agent_view_clears_active_block_not_full_buffer_when_agent_driving_co
                 view.model.lock().block_list().blocks().len(),
                 block_count_before,
                 "cmd-k must not remove blocks while agent is driving a command"
-            );
-        });
-    })
-}
-
-#[test]
-fn cmd_k_in_agent_view_cancels_in_progress_conversation_and_starts_new_one() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        FeatureFlag::AgentView.set_enabled(true);
-
-        let terminal = add_window_with_terminal(&mut app, None);
-
-        let old_conversation_id = terminal.update(&mut app, |view, ctx| {
-            view.agent_view_controller().update(ctx, |controller, ctx| {
-                controller
-                    .try_enter_agent_view(
-                        None,
-                        AgentViewEntryOrigin::Input {
-                            was_prompt_autodetected: false,
-                        },
-                        ctx,
-                    )
-                    .expect("should enter agent view")
-            })
-        });
-
-        // New conversations always start InProgress.
-        terminal.read(&app, |_, ctx| {
-            assert_eq!(
-                BlocklistAIHistoryModel::as_ref(ctx)
-                    .conversation(&old_conversation_id)
-                    .map(|c| c.status().clone()),
-                Some(ConversationStatus::InProgress)
-            );
-        });
-
-        // Attach a mock in-flight response stream so cancel_conversation_progress
-        // can actually cancel it and flip the status to Cancelled.
-        let stream_id = ResponseStreamId::new_for_test();
-        terminal.update(&mut app, |view, ctx| {
-            // Associate the stream_id with the conversation in the history model so
-            // is_processing_response_stream returns true when the controller looks it up.
-            BlocklistAIHistoryModel::handle(ctx).update(ctx, |history, ctx| {
-                let exchange = exchange_with_inputs(vec![]);
-                history
-                    .conversation_mut(&old_conversation_id)
-                    .expect("conversation should exist")
-                    .append_reassigned_exchange(&stream_id, exchange, view.view_id, ctx)
-                    .expect("exchange should append");
-            });
-            let stream = ctx.add_model(|_| ResponseStream::new_for_test(stream_id.clone()));
-            view.ai_controller.update(ctx, |controller, ctx| {
-                controller.register_mock_stream_for_test(
-                    stream_id.clone(),
-                    old_conversation_id,
-                    stream,
-                    ctx,
-                );
-            });
-        });
-
-        // Cmd+K with no long-running command: cancels the old in-progress conversation
-        // (stream is cancelled → AfterStreamFinished → Cancelled status) and starts a new one.
-        terminal.update(&mut app, |view, ctx| {
-            view.clear_buffer_for_testing(ctx);
-        });
-
-        terminal.read(&app, |view, ctx| {
-            // A new conversation must now be active.
-            let new_conversation_id = view
-                .agent_view_controller()
-                .as_ref(ctx)
-                .agent_view_state()
-                .active_conversation_id()
-                .expect("agent view should still be active after cmd-k");
-            assert_ne!(
-                new_conversation_id, old_conversation_id,
-                "cmd-k must start a new conversation when an in-progress one is active"
-            );
-
-            // The old conversation must be Cancelled — the stream was actually cancelled.
-            assert_eq!(
-                BlocklistAIHistoryModel::as_ref(ctx)
-                    .conversation(&old_conversation_id)
-                    .map(|c| c.status().clone()),
-                Some(ConversationStatus::Cancelled),
-                "the old in-progress conversation must be Cancelled after cmd-k"
             );
         });
     })

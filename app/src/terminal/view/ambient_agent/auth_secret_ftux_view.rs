@@ -24,8 +24,8 @@ use crate::ai::auth_secret_types::{
 use crate::ai::harness_availability::{HarnessAvailabilityEvent, HarnessAvailabilityModel};
 use crate::ai::harness_display;
 use crate::editor::{
-    EditorView, Event as EditorEvent, PropagateAndNoOpEscapeKey, PropagateAndNoOpNavigationKeys,
-    SingleLineEditorOptions, TextOptions,
+    EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
+    TextOptions,
 };
 use crate::menu::{Event as MenuEvent, Menu, MenuItem, MenuItemFields};
 use crate::terminal::view::ambient_agent::auth_secret_ftux_dropdown::{
@@ -1035,7 +1035,7 @@ fn make_single_line_editor(
                 clear_selections_on_blur: true,
                 propagate_and_no_op_vertical_navigation_keys:
                     PropagateAndNoOpNavigationKeys::Always,
-                propagate_and_no_op_escape_key: PropagateAndNoOpEscapeKey::PropagateFirst,
+
                 is_password,
                 ..Default::default()
             },

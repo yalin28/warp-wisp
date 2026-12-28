@@ -68,7 +68,7 @@ use crate::features::FeatureFlag;
 use crate::localization::text_owned;
 use crate::pane_group::SplitPaneState;
 use crate::settings::{DebugSettings, EnforceMinimumContrast, PrivacySettings, TerminalSpacing};
-use crate::terminal::alt_screen::{should_intercept_mouse, should_intercept_scroll};
+use crate::terminal::alt_screen::should_intercept_mouse;
 use crate::terminal::block_list_viewport::AutoscrollBehavior;
 use crate::terminal::blockgrid_renderer::BlockGridParams;
 use crate::terminal::input::inline_menu::InlineMenuPositioner;
@@ -702,8 +702,6 @@ pub struct BlockListElement {
     child_max_z_index: Option<ZIndex>,
     selection_ranges: Option<Vec1<SelectionRange>>,
 
-    use_ligature_rendering: bool,
-
     /// When true, suppresses cursor rendering for CLI agents when rich input is open. For agents that draw their own cursor (SHOW_CURSOR off),
     /// the cursor cell is skipped. For agents that let Warp draw the cursor
     /// (SHOW_CURSOR on), the `draw_cursor` call and cursor contrast colouring
@@ -942,7 +940,6 @@ impl BlockListElement {
             child_max_z_index: None,
             selection_ranges,
             hovered_secret: terminal_view_render_context.hovered_secret,
-            use_ligature_rendering: false,
             hide_cursor_cell: false,
             active_filter_editor_block_index: None,
             filtered_blocks: None,
@@ -960,11 +957,6 @@ impl BlockListElement {
             cli_subagent_views,
             inline_menu_positioner,
         }
-    }
-
-    pub fn with_ligature_rendering(mut self) -> Self {
-        self.use_ligature_rendering = true;
-        self
     }
 
     pub fn with_hide_cursor_cell(mut self) -> Self {
@@ -1245,7 +1237,6 @@ impl BlockListElement {
         delta: Vector2F,
         precise: bool,
         ctx: &mut EventContext,
-        app: &AppContext,
     ) -> bool {
         if self.disable_scroll {
             return false;
@@ -1276,7 +1267,7 @@ impl BlockListElement {
                     .block_at(block_index)
                     .is_some_and(|block| block.is_active_and_long_running());
 
-                if on_long_running_block && !should_intercept_scroll(&model, app) {
+                if on_long_running_block && !should_intercept_mouse(&model, false) {
                     // Send scroll event to PTY as mouse wheel action.
                     // Convert Lines to i32 by rounding to nearest non-zero integer.
                     let delta = round_nonzero(delta_lines.as_f64());
@@ -1349,7 +1340,7 @@ impl BlockListElement {
                 .and_then(|index| model.block_list().block_at(index))
                 .is_some_and(|block| block.is_active_and_long_running());
             let mouse_owned_by_running_app =
-                on_long_running_block && !should_intercept_mouse(&model, shift, app);
+                on_long_running_block && !should_intercept_mouse(&model, shift);
             (block_index, mouse_owned_by_running_app)
         };
 
@@ -1529,7 +1520,7 @@ impl BlockListElement {
                             }
 
                             if on_long_running_block
-                                && !should_intercept_mouse(&model, modifiers.shift, app)
+                                && !should_intercept_mouse(&model, modifiers.shift)
                             {
                                 let within_block = viewport.block_list_point_to_grid_point(point);
 
@@ -1658,7 +1649,6 @@ impl BlockListElement {
         position: Vector2F,
         modifiers: &ModifiersState,
         ctx: &mut EventContext,
-        app: &AppContext,
     ) -> bool {
         if self.is_terminal_selecting {
             ctx.dispatch_typed_action(TerminalAction::BlockTextSelect(BlockTextSelectAction::End));
@@ -1678,8 +1668,8 @@ impl BlockListElement {
                         .block_at(within_block.block_index)
                         .is_some_and(|block| block.is_active_and_long_running());
 
-                    let alt_mouse_action = on_long_running_block
-                        && !should_intercept_mouse(&model, modifiers.shift, app);
+                    let alt_mouse_action =
+                        on_long_running_block && !should_intercept_mouse(&model, modifiers.shift);
 
                     if alt_mouse_action {
                         let grid_point = point_from_first_visible_row(&viewport, within_block);
@@ -1884,7 +1874,6 @@ impl BlockListElement {
         is_selecting_blocks: bool,
         modifiers: &ModifiersState,
         ctx: &mut EventContext,
-        app: &AppContext,
     ) -> bool {
         if self.is_terminal_selecting && self.bounds.is_some() {
             let bounds = self.bounds.unwrap();
@@ -1951,9 +1940,7 @@ impl BlockListElement {
                         .block_at(within_block.block_index)
                         .is_some_and(|block| block.is_active_and_long_running());
 
-                    if on_long_running_block
-                        && !should_intercept_mouse(&model, modifiers.shift, app)
-                    {
+                    if on_long_running_block && !should_intercept_mouse(&model, modifiers.shift) {
                         let grid_point = point_from_first_visible_row(&viewport, within_block);
                         let mouse_state = MouseState::new(
                             MouseButton::LeftDrag,
@@ -3650,7 +3637,6 @@ impl Element for BlockListElement {
             obfuscate_secrets,
             size_info: self.size_info,
             cell_size,
-            use_ligature_rendering: self.use_ligature_rendering,
             hide_cursor_cell: self.hide_cursor_cell,
         };
         let block_grid_params = BlockGridParams {
@@ -4495,7 +4481,7 @@ impl Element for BlockListElement {
                 precise,
                 modifiers: ModifiersState { ctrl: false, .. },
                 ..
-            } if !handled => self.scroll_internal(*position, *delta, *precise, ctx, app),
+            } if !handled => self.scroll_internal(*position, *delta, *precise, ctx),
             Event::LeftMouseDown {
                 position,
                 click_count,
@@ -4530,7 +4516,7 @@ impl Element for BlockListElement {
             Event::LeftMouseUp {
                 position,
                 modifiers,
-            } => self.mouse_up(*position, modifiers, ctx, app),
+            } => self.mouse_up(*position, modifiers, ctx),
             Event::LeftMouseDragged {
                 position,
                 modifiers,
@@ -4542,7 +4528,7 @@ impl Element for BlockListElement {
                 } else {
                     modifiers.cmd || modifiers.shift
                 };
-                self.mouse_dragged(*position, is_selecting_blocks, modifiers, ctx, app)
+                self.mouse_dragged(*position, is_selecting_blocks, modifiers, ctx)
             }
             Event::MouseMoved { position, .. } => self.mouse_moved(*position, app, ctx),
             Event::TypedCharacters { chars } => self.typed_characters(chars, ctx),

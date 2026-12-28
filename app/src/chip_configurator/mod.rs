@@ -72,13 +72,6 @@ impl ConfigurableItem {
         }
     }
 
-    pub fn is_removable(&self) -> bool {
-        match self {
-            Self::ContextChip(_) => true,
-            Self::Control(r) => r.removable,
-        }
-    }
-
     pub fn draggable_state(&self) -> DraggableState {
         match self {
             Self::ContextChip(r) => r.draggable_state(),
@@ -106,11 +99,7 @@ impl ConfigurableItem {
         match self {
             Self::ContextChip(r) => r.render_used(drag_state, on_remove_action, appearance),
             Self::Control(r) => {
-                let remove_button = if r.removable {
-                    Some(r.render_remove_button(on_remove_action, appearance))
-                } else {
-                    None
-                };
+                let remove_button = Some(r.render_remove_button(on_remove_action, appearance));
                 r.render_internal(drag_state, remove_button, appearance)
             }
         }
@@ -127,7 +116,6 @@ pub struct ControlItemRenderer {
     /// An opaque string identifier for round-tripping items through the configurator.
     /// Used by the header toolbar editor to recover the `HeaderToolbarItemKind`.
     identifier: Option<String>,
-    removable: bool,
     draggable_state: DraggableState,
     tooltip_state_handle: MouseStateHandle,
     remove_button_state_handle: MouseStateHandle,
@@ -140,7 +128,6 @@ impl ControlItemRenderer {
             custom_label: None,
             custom_icon: None,
             identifier: None,
-            removable: true,
             draggable_state: Default::default(),
             tooltip_state_handle: Default::default(),
             remove_button_state_handle: Default::default(),
@@ -153,7 +140,6 @@ impl ControlItemRenderer {
             custom_label: Some(label),
             custom_icon: Some(icon),
             identifier: None,
-            removable: true,
             draggable_state: Default::default(),
             tooltip_state_handle: Default::default(),
             remove_button_state_handle: Default::default(),
@@ -167,11 +153,6 @@ impl ControlItemRenderer {
 
     pub(crate) fn identifier(&self) -> Option<&str> {
         self.identifier.as_deref()
-    }
-
-    pub fn non_removable(mut self) -> Self {
-        self.removable = false;
-        self
     }
 
     fn render_remove_button<A: Action + Clone>(
@@ -466,9 +447,6 @@ impl ChipConfigurator {
                 true
             }
             ChipConfiguratorAction::RemoveFromUsed { location } => {
-                if !self.is_chip_at_location_removable(*location) {
-                    return false;
-                }
                 let unused_len = self.unused_chips.len();
                 self.remove_and_insert_chip_at_location(
                     *location,
@@ -477,15 +455,6 @@ impl ChipConfigurator {
                 true
             }
         }
-    }
-
-    fn is_chip_at_location_removable(&self, location: ChipLocation) -> bool {
-        let chips = self.chips_for_location(location);
-        let index = location.index();
-        if index >= chips.len() {
-            return true;
-        }
-        chips[index].is_removable()
     }
 
     fn chips_for_location(&self, location: ChipLocation) -> &Vec<ConfigurableItem> {
@@ -737,13 +706,6 @@ impl ChipConfigurator {
         };
 
         if let Some(new_location) = new_location {
-            // Don't allow non-removable items to be dragged to the unused zone.
-            if matches!(new_location, ChipLocation::Unused { .. })
-                && !self.is_chip_at_location_removable(location)
-            {
-                return;
-            }
-
             // Suppress cross-zone moves when the dragged center is still inside
             // the current zone's drop target. This prevents oscillation when
             // adding a chip to a zone causes a row wrap: the chip's layout

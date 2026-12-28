@@ -15,11 +15,11 @@ pub(crate) mod openwarp_launch_modal;
 pub(crate) mod orchestration_launch_modal;
 pub(crate) mod right_panel;
 mod startup_directory;
+mod tab_bar;
 mod tab_grouping;
 #[cfg(test)]
 #[path = "view_tests.rs"]
 pub(crate) mod tests;
-mod vertical_tabs;
 #[cfg(target_family = "wasm")]
 mod wasm_view;
 
@@ -87,12 +87,12 @@ use warpui::clipboard::ClipboardContent;
 use warpui::elements::Percentage;
 use warpui::elements::{
     Align, Border, CacheOption, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container,
-    CornerRadius, CrossAxisAlignment, Dismiss, DispatchEventResult, DragAxis, Draggable,
-    DraggableState, DropTarget, Element, Empty, EventHandler, Expanded, Fill as ElementFill, Flex,
-    Highlight, Hoverable, Image, MainAxisAlignment, MainAxisSize, MouseInBehavior,
-    MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds,
-    PositionedElementAnchor, PositionedElementOffsetBounds, Radius, Rect, SavePosition, Shrinkable,
-    SizeConstraintCondition, SizeConstraintSwitch, Stack, Text,
+    CornerRadius, CrossAxisAlignment, DispatchEventResult, DragAxis, Draggable, DraggableState,
+    DropTarget, Element, Empty, EventHandler, Expanded, Fill as ElementFill, Flex, Highlight,
+    Hoverable, Image, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
+    ParentAnchor, ParentElement, ParentOffsetBounds, PositionedElementAnchor,
+    PositionedElementOffsetBounds, Radius, Rect, SavePosition, Shrinkable, SizeConstraintCondition,
+    SizeConstraintSwitch, Stack, Text,
 };
 use warpui::event::KeyState;
 use warpui::fonts::{Properties, Weight};
@@ -115,18 +115,14 @@ use warpui::{
     UpdateModel, UpdateView, View, ViewAsRef, ViewContext, ViewHandle, WeakViewHandle, WindowId,
 };
 
-use self::vertical_tabs::telemetry::{VerticalTabsDisplayOption, VerticalTabsTelemetryEvent};
-use self::vertical_tabs::{
-    SummaryPaneKind, SummaryPaneKindIcons, VERTICAL_TABS_SETTINGS_BUTTON_POSITION_ID,
-    VerticalTabsPanelState, htab_group_position_id, pane_summary_kind, render_detail_sidecar,
-    render_settings_popup, render_summary_pane_kind_icons, show_before_indicator,
-    vtab_group_position_id,
+use self::tab_bar::{
+    SummaryPaneKind, SummaryPaneKindIcons, htab_group_position_id, pane_summary_kind,
+    render_summary_pane_kind_icons, show_before_indicator,
 };
 #[cfg(all(not(target_family = "wasm"), any(test, feature = "session_transport")))]
 use super::action::AutoCloudHandoffTrigger;
 use super::action::{
-    InitContent, NewSessionMenuAnchor, RestoreConversationLayout, TabContextMenuAnchor,
-    VerticalTabsPaneContextMenuTarget, WorkspaceAction,
+    InitContent, NewSessionMenuAnchor, RestoreConversationLayout, WorkspaceAction,
 };
 #[cfg(any(test, feature = "session_transport"))]
 #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
@@ -146,8 +142,7 @@ use super::rewind_confirmation_dialog::{
     RewindConfirmationDialog, RewindConfirmationEvent, RewindDialogSource,
 };
 use super::tab_settings::{
-    HeaderToolbarChipSelection, NewTabPlacement, TabSettings, TabSettingsChangedEvent,
-    VerticalTabsDisplayGranularity, WorkspaceDecorationVisibility,
+    NewTabPlacement, TabSettings, TabSettingsChangedEvent, WorkspaceDecorationVisibility,
 };
 use super::util::{
     PaneViewLocator, TabMovement, TerminalSessionFallbackBehavior, WelcomeTipsViewState,
@@ -294,11 +289,11 @@ use crate::server::telemetry::{
 use crate::session_management::{SessionNavigationData, SessionSource, TabNavigationData};
 use crate::settings::cloud_preferences::CloudPreferencesSettings;
 use crate::settings::{
-    AISettings, AISettingsChangedEvent, AccessibilitySettings, AliasExpansionSettings,
-    AppEditorSettings, BlockVisibilitySettings, CodeSettings, CodeSettingsChangedEvent,
-    CtrlTabBehavior, CursorBlink, DebugSettings, FontSettings, GPUSettings, InputModeSettings,
-    InputSettings, MonospaceFontSize, PaneSettings, PrivacySettings, SelectionSettings,
-    SshSettings, ThemeSettings, active_theme_kind, respect_system_theme,
+    AISettings, AISettingsChangedEvent, AccessibilitySettings, AppEditorSettings,
+    BlockVisibilitySettings, CodeSettings, CodeSettingsChangedEvent, CtrlTabBehavior, CursorBlink,
+    DebugSettings, FontSettings, GPUSettings, InputModeSettings, InputSettings, MonospaceFontSize,
+    PrivacySettings, SelectionSettings, SshSettings, ThemeSettings, active_theme_kind,
+    respect_system_theme,
 };
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};
 use crate::settings_view::pane_manager::SettingsPaneManager;
@@ -307,10 +302,9 @@ use crate::settings_view::{SettingsSection, SettingsView, SettingsViewEvent, fla
 use crate::shell_indicator::ShellIndicatorType;
 use crate::tab::{
     COMPACT_TAB_WIDTH_THRESHOLD, ColorPickerTarget, MOVE_TO_GROUP_LABEL, NewSessionMenuItem,
-    PaneNameMenuTarget, SelectedTabColor, TAB_BAR_BORDER_HEIGHT, TAB_INDICATOR_HEIGHT,
-    TAB_PIN_INDICATOR_ICON_SIZE, TAB_PIN_VANISH_THRESHOLD, TabBarState, TabComponent, TabData,
-    TabShortcutModifierState, TabTelemetryAction, color_picker_menu_items, next_tab_color,
-    tab_position_id, uses_vertical_tabs,
+    SelectedTabColor, TAB_BAR_BORDER_HEIGHT, TAB_INDICATOR_HEIGHT, TAB_PIN_INDICATOR_ICON_SIZE,
+    TAB_PIN_VANISH_THRESHOLD, TabBarState, TabComponent, TabData, TabShortcutModifierState,
+    TabTelemetryAction, color_picker_menu_items, next_tab_color, tab_position_id,
 };
 use crate::tab_configs::action_sidecar::SidecarItemKind;
 use crate::tab_configs::remove_confirmation_dialog::{
@@ -325,7 +319,6 @@ use crate::tab_configs::telemetry::{NewWorktreeConfigOpenSource, WorktreeBranchN
 use crate::tab_configs::{
     NewWorktreeModal, NewWorktreeModalEvent, TabConfigParamsModal, TabConfigParamsModalEvent,
 };
-use crate::terminal::alt_screen_reporting::AltScreenReporting;
 use crate::terminal::available_shells::AvailableShell;
 #[cfg(target_os = "windows")]
 use crate::terminal::available_shells::AvailableShells;
@@ -341,7 +334,6 @@ use crate::terminal::general_settings::GeneralSettings;
 use crate::terminal::input::slash_commands::fork_button_action;
 use crate::terminal::input::{Input, MenuPositioning};
 use crate::terminal::keys_settings::KeysSettings;
-use crate::terminal::ligature_settings::should_use_ligature_rendering;
 #[cfg(feature = "local_tty")]
 use crate::terminal::local_tty::docker_sandbox::resolve_sbx_path_from_user_shell;
 use crate::terminal::model::blockgrid::BlockGrid;
@@ -415,7 +407,7 @@ use crate::view_components::action_button::ActionButton;
 use crate::view_components::{AgentToastStack, DismissibleToast, DismissibleToastStack, ToastLink};
 #[cfg(target_family = "wasm")]
 use crate::wasm_nux_dialog::WasmNUXDialog;
-use crate::window_settings::{WindowSettings, WindowSettingsChangedEvent, ZoomLevel};
+use crate::window_settings::{WindowSettings, WindowSettingsChangedEvent};
 use crate::workflows::manager::{WorkflowManager, WorkflowOpenSource};
 use crate::workflows::workflow::Workflow;
 use crate::workflows::{
@@ -434,7 +426,6 @@ use crate::workspace::header_toolbar_item::HeaderToolbarItemKind;
 use crate::workspace::one_time_modal_model::OneTimeModalModel;
 use crate::workspace::sync_inputs::SyncedInputState;
 use crate::workspace::tab_group::{TabGroup, TabGroupId};
-use crate::workspace::tab_settings::TabCloseButtonPosition;
 use crate::workspace::toast_stack::{
     ToastStack, ToastStack as WorkspaceToastStack, ToastStackEvent as WorkspaceToastStackEvent,
 };
@@ -510,8 +501,6 @@ pub const PANEL_HEADER_HEIGHT: f32 = 34.;
 const TAB_BAR_HOVER_HEIGHT: f32 = 12.;
 const TAB_BAR_PADDING_LEFT: f32 = 4.;
 const TAB_BAR_PADDING_RIGHT: f32 = 8.;
-const TITLE_BAR_SEARCH_BAR_MAX_WIDTH: f32 = 320.;
-const TITLE_BAR_SEARCH_BAR_SLOT_PADDING: f32 = 8.;
 
 // The total height taken up by the tab bar, including its bottom border.
 pub fn total_tab_bar_height() -> f32 {
@@ -527,12 +516,6 @@ const THEME_CHOOSER_RATIO: f32 = 3.5;
 /// Save position for the tab bar.
 pub(crate) const TAB_BAR_POSITION_ID: &str = "workspace_view:tab_bar";
 
-/// Save position for the vertical tabs panel.
-/// HOA onboarding callouts anchor relative to this position, so whichever code
-/// path renders the vertical tabs panel must wrap it in a `SavePosition` with
-/// this id.
-pub(crate) const VERTICAL_TABS_PANEL_POSITION_ID: &str = "workspace_view:vertical_tabs_panel";
-
 /// The main content area in a workspace. This is directly below the tab bar.
 const TAB_CONTENT_POSITION_ID: &str = "workspace_view:tab_content";
 
@@ -544,7 +527,6 @@ const NEW_SESSION_MENU_WIDTH: f32 = 268.;
 const NEW_SESSION_MENU_WINDOW_MARGIN: f32 = 8.;
 const NEW_SESSION_MENU_FALLBACK_MAX_HEIGHT: f32 = 480.;
 const NEW_SESSION_MENU_MIN_HEIGHT: f32 = 120.;
-const NEW_SESSION_MENU_VERTICAL_BUTTON_OFFSET_Y: f32 = 4.;
 const NEW_SESSION_MENU_BORDER_WIDTH: f32 = 1.;
 const NEW_SESSION_MENU_CHROME_HEIGHT: f32 =
     MENU_VERTICAL_PADDING * 2. + NEW_SESSION_MENU_BORDER_WIDTH * 2.;
@@ -570,8 +552,6 @@ pub(crate) const JUMP_TO_LATEST_TOAST_BINDING_NAME: &str = "workspace:jump_to_la
 pub(crate) const TOGGLE_PROJECT_EXPLORER_BINDING_NAME: &str = "workspace:toggle_project_explorer";
 pub(crate) const TOGGLE_WARP_DRIVE_BINDING_NAME: &str = "workspace:toggle_warp_drive";
 pub(crate) const TOGGLE_RIGHT_PANEL_BINDING_NAME: &str = "workspace:toggle_right_panel";
-pub(crate) const TOGGLE_VERTICAL_TABS_PANEL_BINDING_NAME: &str =
-    "workspace:toggle_vertical_tabs_panel";
 pub(crate) const OPEN_GLOBAL_SEARCH_BINDING_NAME: &str = "workspace:open_global_search";
 pub(crate) const TOGGLE_CONVERSATION_LIST_VIEW_BINDING_NAME: &str =
     "workspace:toggle_conversation_list_view";
@@ -854,7 +834,6 @@ pub struct TransferredTab {
     pub color: Option<AnsiColorIdentifier>,
     pub custom_title: Option<String>,
     pub left_panel_open: bool,
-    pub vertical_tabs_panel_open: bool,
     pub right_panel_open: bool,
     pub is_right_panel_maximized: bool,
     pub draggable_state: DraggableState,
@@ -901,7 +880,6 @@ pub struct Workspace {
     tab_rename_editor: ViewHandle<EditorView>,
     pane_rename_editor: ViewHandle<EditorView>,
     tab_group_rename_editor: ViewHandle<EditorView>,
-    vertical_tabs_search_input: ViewHandle<EditorView>,
     tips_completed: ModelHandle<TipsCompleted>,
     user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
     server_api: Arc<ServerApi>,
@@ -910,11 +888,11 @@ pub struct Workspace {
     #[cfg(feature = "integration_tests")]
     pub last_external_editor_request: Option<PathBuf>,
     tab_right_click_menu: ViewHandle<Menu<WorkspaceAction>>,
-    show_tab_right_click_menu: Option<(usize, TabContextMenuAnchor)>,
+    show_tab_right_click_menu: Option<(usize, Vector2F)>,
     /// Open tab group more-options menu; reuses the `tab_right_click_menu` view.
-    show_tab_group_right_click_menu: Option<(TabGroupId, TabContextMenuAnchor)>,
+    show_tab_group_right_click_menu: Option<(TabGroupId, Vector2F)>,
     /// Open multi-tab selection menu (right-click on any tab in a multi-tab selection).
-    show_tab_selection_right_click_menu: Option<(usize, TabContextMenuAnchor)>,
+    show_tab_selection_right_click_menu: Option<(usize, Vector2F)>,
     // TODO(CORE-2300): this used to be add_tab_dropdown_menu.
     // Because we are rolling out the change behind a feature flag,
     // keep this comment here until the feature flag is removed.
@@ -1001,8 +979,6 @@ pub struct Workspace {
 
     file_upload_sessions: FileUploadSessions,
     left_panel_open: bool,
-    vertical_tabs_panel_open: bool,
-    vertical_tabs_panel: VerticalTabsPanelState,
     left_panel_view: ViewHandle<LeftPanelView>,
     left_panel_views: Vec<ToolPanelView>,
     right_panel_view: Option<ViewHandle<RightPanelView>>,
@@ -1054,19 +1030,6 @@ impl Workspace {
 
     pub(crate) fn set_suppress_detach_panes_on_window_close(&mut self, value: bool) {
         self.suppress_detach_panes_on_window_close = value;
-    }
-    fn tab_rename_editor_font_size(ctx: &AppContext, appearance: &Appearance) -> f32 {
-        if FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs {
-            match *TabSettings::as_ref(ctx)
-                .vertical_tabs_display_granularity
-                .value()
-            {
-                VerticalTabsDisplayGranularity::Panes => 10.,
-                VerticalTabsDisplayGranularity::Tabs => 12.,
-            }
-        } else {
-            appearance.ui_font_size()
-        }
     }
 
     /// Clears the worktree sidecar state and hides the sidecar.
@@ -1212,53 +1175,12 @@ impl Workspace {
         editor
     }
 
-    fn vertical_tabs_search_input(ctx: &mut ViewContext<Self>) -> ViewHandle<EditorView> {
-        let editor = ctx.add_typed_action_view(|ctx| {
-            let appearance = Appearance::as_ref(ctx);
-            let options = SingleLineEditorOptions {
-                text: TextOptions::ui_text(Some(12.), appearance),
-                ..Default::default()
-            };
-            EditorView::single_line(options, ctx)
-        });
-        editor.update(ctx, |editor, ctx| {
-            editor.set_placeholder_text(crate::localization::text_owned("Search tabs..."), ctx);
-        });
-        ctx.subscribe_to_model(&GeneralSettings::handle(ctx), |me, _, event, ctx| {
-            if matches!(
-                event,
-                crate::terminal::general_settings::GeneralSettingsChangedEvent::Language { .. }
-            ) {
-                me.vertical_tabs_search_input.update(ctx, |editor, ctx| {
-                    editor.set_placeholder_text(
-                        crate::localization::text_owned("Search tabs..."),
-                        ctx,
-                    );
-                });
-            }
-        });
-        ctx.subscribe_to_view(&editor, |me, editor_view, event, ctx| match event {
-            EditorEvent::Edited(_) => {
-                me.vertical_tabs_panel.search_query = editor_view.as_ref(ctx).buffer_text(ctx);
-                ctx.notify();
-            }
-            EditorEvent::Escape => {
-                me.vertical_tabs_panel.search_query.clear();
-                me.focus_active_tab(ctx);
-            }
-            _ => {}
-        });
-        editor
-    }
     fn tab_rename_editor(ctx: &mut ViewContext<Self>) -> ViewHandle<EditorView> {
         let editor = {
             ctx.add_typed_action_view(|ctx| {
                 let appearance = Appearance::as_ref(ctx);
                 let options = SingleLineEditorOptions {
-                    text: TextOptions::ui_text(
-                        Some(Self::tab_rename_editor_font_size(ctx, appearance)),
-                        appearance,
-                    ),
+                    text: TextOptions::ui_text(Some(appearance.ui_font_size()), appearance),
                     ..Default::default()
                 };
                 EditorView::single_line(options, ctx)
@@ -1648,8 +1570,7 @@ impl Workspace {
     fn build_menus(ctx: &mut ViewContext<Self>) -> WorkspaceMenuHandles {
         // `prevent_interaction_with_other_elements` so that a click outside
         // the menu only dismisses it instead of also firing handlers on
-        // whatever element is behind the click (e.g. the vertical tabs
-        // panel's right-click handler that opens the new-session dropdown).
+        // whatever element is behind the click.
         // `with_safe_triangle` lets the move-to-group sidecar suppress hover
         // on intermediate items as the cursor moves toward it.
         let tab_right_click_menu =
@@ -2591,7 +2512,6 @@ impl Workspace {
             tab_rename_editor: Self::tab_rename_editor(ctx),
             pane_rename_editor: Self::pane_rename_editor(ctx),
             tab_group_rename_editor: Self::tab_group_rename_editor(ctx),
-            vertical_tabs_search_input: Self::vertical_tabs_search_input(ctx),
             tips_completed,
             user_default_shell_unsupported_banner_model_handle,
             server_api,
@@ -2649,8 +2569,6 @@ impl Workspace {
             shared_objects_creation_denied_modal,
             file_upload_sessions: Default::default(),
             left_panel_open: false,
-            vertical_tabs_panel_open: false,
-            vertical_tabs_panel: Default::default(),
             left_panel_view,
             left_panel_views,
             right_panel_view,
@@ -2748,10 +2666,6 @@ impl Workspace {
         ) {
             ctx.notify();
         }
-
-        if self.agent_conversation_event_affects_vertical_tabs(event, ctx) {
-            ctx.notify();
-        }
     }
 
     fn workspace_contains_terminal_view(
@@ -2763,27 +2677,6 @@ impl Workspace {
             tab.pane_group
                 .as_ref(ctx)
                 .contains_terminal_view(terminal_view_id, ctx)
-        })
-    }
-
-    fn agent_conversation_event_affects_vertical_tabs(
-        &self,
-        event: &BlocklistAIHistoryEvent,
-        ctx: &AppContext,
-    ) -> bool {
-        matches!(
-            event,
-            BlocklistAIHistoryEvent::StartedNewConversation { .. }
-                | BlocklistAIHistoryEvent::AppendedExchange { .. }
-                | BlocklistAIHistoryEvent::UpdatedStreamingExchange { .. }
-                | BlocklistAIHistoryEvent::SetActiveConversation { .. }
-                | BlocklistAIHistoryEvent::ClearedActiveConversation { .. }
-                | BlocklistAIHistoryEvent::ClearedConversationsForTerminalSurface { .. }
-                | BlocklistAIHistoryEvent::SplitConversation { .. }
-                | BlocklistAIHistoryEvent::RestoredConversations { .. }
-                | BlocklistAIHistoryEvent::UpdatedConversationMetadata { .. }
-        ) && event.terminal_surface_id().is_some_and(|terminal_view_id| {
-            self.workspace_contains_terminal_view(terminal_view_id, ctx)
         })
     }
 
@@ -2839,41 +2732,8 @@ impl Workspace {
                 ctx.notify();
             }
             TabSettingsChangedEvent::ShowIndicatorsButton { .. }
-            | TabSettingsChangedEvent::NewTabPlacement { .. }
-            | TabSettingsChangedEvent::TabCloseButtonPosition { .. }
-            | TabSettingsChangedEvent::PreserveActiveTabColor { .. } => {
+            | TabSettingsChangedEvent::NewTabPlacement { .. } => {
                 self.sync_window_button_visibility(ctx);
-                ctx.notify();
-            }
-            TabSettingsChangedEvent::UseVerticalTabs { .. } => {
-                let vertical_tabs_enabled = *TabSettings::as_ref(ctx).use_vertical_tabs;
-                self.vertical_tabs_panel_open = vertical_tabs_enabled;
-
-                if vertical_tabs_enabled {
-                    Self::ensure_tabs_panel_in_config(ctx);
-                }
-
-                let appearance = Appearance::as_ref(ctx);
-                let font_family = appearance.ui_font_family();
-                let font_size = Self::tab_rename_editor_font_size(ctx, appearance);
-                self.tab_rename_editor.update(ctx, |editor, ctx| {
-                    editor.set_font_family(font_family, ctx);
-                    editor.set_font_size(font_size, ctx);
-                });
-                if !vertical_tabs_enabled {
-                    self.close_vertical_tabs_settings_popup();
-                }
-                self.sync_panel_positions_from_config(ctx);
-                self.sync_window_button_visibility(ctx);
-                ctx.notify();
-            }
-            TabSettingsChangedEvent::ShowVerticalTabPanelInRestoredWindows { .. } => {
-                if FeatureFlag::VerticalTabs.is_enabled()
-                    && *TabSettings::as_ref(ctx).use_vertical_tabs
-                    && *TabSettings::as_ref(ctx).show_vertical_tab_panel_in_restored_windows
-                {
-                    self.vertical_tabs_panel_open = true;
-                }
                 ctx.notify();
             }
             TabSettingsChangedEvent::ShowCodeReviewButton { .. } => {
@@ -2895,32 +2755,6 @@ impl Workspace {
                         Self::sync_codebase_tab_color(tab, ctx);
                     }
                 }
-                ctx.notify();
-            }
-            TabSettingsChangedEvent::VerticalTabsViewMode { .. }
-            | TabSettingsChangedEvent::VerticalTabsTabItemMode { .. }
-            | TabSettingsChangedEvent::VerticalTabsPrimaryInfo { .. }
-            | TabSettingsChangedEvent::VerticalTabsCompactSubtitle { .. }
-            | TabSettingsChangedEvent::UseLatestUserPromptAsConversationTitleInTabNames {
-                ..
-            }
-            | TabSettingsChangedEvent::VerticalTabsShowPrLink { .. }
-            | TabSettingsChangedEvent::VerticalTabsShowDiffStats { .. }
-            | TabSettingsChangedEvent::HideTitleBarSearchBarInVerticalTabs { .. } => {
-                ctx.notify();
-            }
-            TabSettingsChangedEvent::VerticalTabsShowDetailsOnHover { .. } => {
-                if !*TabSettings::as_ref(ctx).vertical_tabs_show_details_on_hover {
-                    self.vertical_tabs_panel.clear_detail_sidecar();
-                }
-                ctx.notify();
-            }
-            TabSettingsChangedEvent::VerticalTabsDisplayGranularity { .. } => {
-                let appearance = Appearance::as_ref(ctx);
-                let font_size = Self::tab_rename_editor_font_size(ctx, appearance);
-                self.tab_rename_editor.update(ctx, |editor, ctx| {
-                    editor.set_font_size(font_size, ctx);
-                });
                 ctx.notify();
             }
             TabSettingsChangedEvent::HeaderToolbarChipSelection { .. } => {
@@ -2972,8 +2806,6 @@ impl Workspace {
         workspace_setting: NewWorkspaceSource,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.vertical_tabs_panel_open =
-            Self::initial_vertical_tabs_panel_open(&workspace_setting, ctx);
         match workspace_setting {
             NewWorkspaceSource::Empty {
                 previous_active_window,
@@ -3180,54 +3012,6 @@ impl Workspace {
         self.left_panel_view.update(ctx, |left_panel, ctx| {
             left_panel.set_active_pane_group(active_pane_group, &working_directories_model, ctx);
         });
-    }
-
-    fn initial_vertical_tabs_panel_open(
-        workspace_setting: &NewWorkspaceSource,
-        ctx: &AppContext,
-    ) -> bool {
-        let should_default_open =
-            FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs;
-
-        match workspace_setting {
-            NewWorkspaceSource::Restored {
-                window_snapshot, ..
-            } => {
-                if !should_default_open {
-                    // Stale "panel open" snapshot would leave a click-eating dismiss underlay (#9505).
-                    false
-                } else if *TabSettings::as_ref(ctx).show_vertical_tab_panel_in_restored_windows {
-                    true
-                } else {
-                    window_snapshot.vertical_tabs_panel_open
-                }
-            }
-            NewWorkspaceSource::TransferredTab {
-                vertical_tabs_panel_open,
-                ..
-            } => should_default_open && *vertical_tabs_panel_open,
-            NewWorkspaceSource::Empty { .. }
-            | NewWorkspaceSource::FromTemplate { .. }
-            | NewWorkspaceSource::Session { .. }
-            | NewWorkspaceSource::AgentSession { .. }
-            | NewWorkspaceSource::AmbientAgent
-            | NewWorkspaceSource::TeamSwitched { .. }
-            | NewWorkspaceSource::NotebookFromFilePath { .. } => should_default_open,
-            #[cfg(not(target_family = "wasm"))]
-            NewWorkspaceSource::SharedSessionAsViewer { .. }
-            | NewWorkspaceSource::FromCloudConversationId { .. }
-            | NewWorkspaceSource::NotebookById { .. }
-            | NewWorkspaceSource::WorkflowById { .. } => should_default_open,
-            #[cfg(target_family = "wasm")]
-            NewWorkspaceSource::SharedSessionAsViewer { .. }
-            | NewWorkspaceSource::FromCloudConversationId { .. }
-            | NewWorkspaceSource::NotebookById { .. }
-            | NewWorkspaceSource::WorkflowById { .. } => {
-                // Web opens these as single-purpose views without exposed multi-tab UI, so keep
-                // the tabs panel closed even though native windows still expose workspace chrome.
-                false
-            }
-        }
     }
 
     fn restore_left_panel_for_tab(
@@ -3719,63 +3503,35 @@ impl Workspace {
         let has_left_panel = self.has_left_region(ctx);
         let has_right_panel = self.has_right_region(ctx);
 
-        let target_region = self.compute_target_focus_region(
-            current_region,
-            direction,
-            has_left_panel,
-            has_right_panel,
-            ctx,
-        );
-
-        self.set_pane_dimming_for_region(target_region, ctx);
-
-        ctx.notify();
-    }
-
-    fn compute_target_focus_region(
-        &mut self,
-        region: FocusRegion,
-        direction: PanePanelDirection,
-        has_left_panel: bool,
-        has_right_panel: bool,
-        ctx: &mut ViewContext<Self>,
-    ) -> FocusRegion {
-        match (region, direction) {
+        match (current_region, direction) {
             // NEXT: Left panel to first pane
             (FocusRegion::LeftPanel, PanePanelDirection::Next) => {
                 // Always attempt to focus the first pane in the group and ensure the pane group
                 // regains application focus.
                 self.focus_first_visible_pane_in_group(ctx);
                 self.focus_active_tab(ctx);
-                FocusRegion::PaneGroup
             }
             // NEXT: Right panel to left panel if open, else first pane
             (FocusRegion::RightPanel, PanePanelDirection::Next) => {
                 if has_left_panel {
                     self.focus_left_region_entry(ctx);
-                    FocusRegion::LeftPanel
                 } else {
                     self.focus_first_visible_pane_in_group(ctx);
-                    FocusRegion::PaneGroup
                 }
             }
             // NEXT: Pane group to next pane, or at end to right panel, left panel, first pane
             // Included Other here for cases like the command palette action "Activate next Pane"
             (FocusRegion::PaneGroup, PanePanelDirection::Next)
             | (FocusRegion::Other, PanePanelDirection::Next) => {
-                let moved = self.focus_next_pane_in_group(ctx);
-                if moved {
-                    FocusRegion::PaneGroup
-                } else if has_right_panel {
-                    self.focus_right_region_entry(ctx);
-                    FocusRegion::RightPanel
-                } else if has_left_panel {
-                    self.focus_left_region_entry(ctx);
-                    FocusRegion::LeftPanel
-                } else {
-                    // No panels, wrap within panes.
-                    self.focus_first_visible_pane_in_group(ctx);
-                    FocusRegion::PaneGroup
+                if !self.focus_next_pane_in_group(ctx) {
+                    if has_right_panel {
+                        self.focus_right_region_entry(ctx);
+                    } else if has_left_panel {
+                        self.focus_left_region_entry(ctx);
+                    } else {
+                        // No panels, wrap within panes.
+                        self.focus_first_visible_pane_in_group(ctx);
+                    }
                 }
             }
 
@@ -3785,52 +3541,32 @@ impl Workspace {
                 // regains application focus.
                 self.focus_last_visible_pane_in_group(ctx);
                 self.focus_active_tab(ctx);
-                FocusRegion::PaneGroup
             }
             // PREV: Left panel to right panel if open, else last pane
             (FocusRegion::LeftPanel, PanePanelDirection::Prev) => {
                 if has_right_panel {
                     self.focus_right_region_entry(ctx);
-                    FocusRegion::RightPanel
                 } else {
                     self.focus_last_visible_pane_in_group(ctx);
-                    FocusRegion::PaneGroup
                 }
             }
             // PREV: Pane group to prev pane, or at beginning to left panel to right panel to last pane
             // Included Other here for cases like the command palette action "Activate next Pane"
             (FocusRegion::PaneGroup, PanePanelDirection::Prev)
             | (FocusRegion::Other, PanePanelDirection::Prev) => {
-                let did_move = self.focus_prev_pane_in_group(ctx);
-                if did_move {
-                    FocusRegion::PaneGroup
-                } else if has_left_panel {
-                    self.focus_left_region_entry(ctx);
-                    FocusRegion::LeftPanel
-                } else if has_right_panel {
-                    self.focus_right_region_entry(ctx);
-                    FocusRegion::RightPanel
-                } else {
-                    // No panels, wrap within panes.
-                    self.focus_last_visible_pane_in_group(ctx);
-                    FocusRegion::PaneGroup
+                if !self.focus_prev_pane_in_group(ctx) {
+                    if has_left_panel {
+                        self.focus_left_region_entry(ctx);
+                    } else if has_right_panel {
+                        self.focus_right_region_entry(ctx);
+                    } else {
+                        // No panels, wrap within panes.
+                        self.focus_last_visible_pane_in_group(ctx);
+                    }
                 }
             }
         }
-    }
-
-    fn update_pane_dimming_for_current_focus_region(&mut self, ctx: &mut ViewContext<Self>) {
-        let current_region = self.current_focus_region(ctx);
-        self.set_pane_dimming_for_region(current_region, ctx);
-    }
-
-    fn set_pane_dimming_for_region(&mut self, region: FocusRegion, ctx: &mut ViewContext<Self>) {
-        let dim_even_if_focused =
-            matches!(region, FocusRegion::LeftPanel | FocusRegion::RightPanel);
-        let handle = self.active_tab_pane_group().clone();
-        handle.update(ctx, |pane_group, ctx| {
-            pane_group.set_dim_even_if_focused_for_all_panes(dim_even_if_focused, ctx);
-        });
+        ctx.notify();
     }
 
     /// Shifts focus to the panel on the left.
@@ -3848,8 +3584,6 @@ impl Workspace {
             self.focus_active_tab(ctx);
         }
 
-        self.update_pane_dimming_for_current_focus_region(ctx);
-
         ctx.notify();
     }
 
@@ -3865,8 +3599,6 @@ impl Workspace {
         {
             self.focus_active_tab(ctx);
         }
-
-        self.update_pane_dimming_for_current_focus_region(ctx);
 
         ctx.notify();
     }
@@ -4139,12 +3871,6 @@ impl Workspace {
             self.tab_mru_order.retain(|id| *id != pane_group_id);
             self.tab_mru_order.insert(0, pane_group_id);
         }
-        if self.vertical_tabs_panel_open
-            && FeatureFlag::VerticalTabs.is_enabled()
-            && *TabSettings::as_ref(ctx).use_vertical_tabs
-        {
-            self.vertical_tabs_panel.scroll_to_tab(index);
-        }
 
         if self.left_panel_visibility_across_tabs_enabled(ctx) {
             self.reconcile_left_panel_open_for_active_tab(ctx);
@@ -4201,7 +3927,7 @@ impl Workspace {
 
         // Clear the tab name editor to handle the case when another tab is already being renamed
         self.clear_tab_name_editor(ctx);
-        let font_size = Self::tab_rename_editor_font_size(ctx, Appearance::as_ref(ctx));
+        let font_size = Appearance::as_ref(ctx).ui_font_size();
 
         self.tab_rename_editor.update(ctx, move |editor, ctx| {
             editor.set_font_size(font_size, ctx);
@@ -4424,7 +4150,7 @@ impl Workspace {
                 return;
             };
             pane.pane_configuration().update(ctx, |configuration, ctx| {
-                configuration.set_custom_vertical_tabs_title(title, ctx);
+                configuration.set_custom_pane_title(title, ctx);
             });
             ctx.emit(pane_group::Event::AppStateChanged);
         });
@@ -4441,7 +4167,7 @@ impl Workspace {
                 return;
             };
             pane.pane_configuration().update(ctx, |configuration, ctx| {
-                configuration.clear_custom_vertical_tabs_title(ctx);
+                configuration.clear_custom_pane_title(ctx);
             });
             ctx.emit(pane_group::Event::AppStateChanged);
         });
@@ -4468,7 +4194,7 @@ impl Workspace {
                 let configuration = pane.pane_configuration();
                 let configuration = configuration.as_ref(ctx);
                 configuration
-                    .custom_vertical_tabs_title()
+                    .custom_pane_title()
                     .map(str::to_owned)
                     .unwrap_or_else(|| {
                         let title = configuration.title().trim();
@@ -4696,33 +4422,6 @@ impl Workspace {
                 ctx.notify();
             }
         }
-    }
-
-    fn ensure_tabs_panel_in_config(ctx: &mut ViewContext<Self>) {
-        let config = TabSettings::as_ref(ctx)
-            .header_toolbar_chip_selection
-            .clone();
-        let left = config.left_items();
-        let right = config.right_items();
-        let already_present = left.contains(&HeaderToolbarItemKind::TabsPanel)
-            || right.contains(&HeaderToolbarItemKind::TabsPanel);
-        if already_present {
-            return;
-        }
-
-        let mut new_left = left;
-        new_left.insert(0, HeaderToolbarItemKind::TabsPanel);
-        let selection = HeaderToolbarChipSelection::Custom {
-            left: new_left,
-            right,
-        };
-        TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-            report_if_error!(
-                settings
-                    .header_toolbar_chip_selection
-                    .set_value(selection, ctx)
-            );
-        });
     }
 
     fn sync_panel_positions_from_config(&mut self, ctx: &mut ViewContext<Self>) {
@@ -5016,8 +4715,7 @@ impl Workspace {
         });
     }
 
-    /// Builds the unified new-session menu items
-    /// tab bar chevron and the vertical tab bar `+` button.
+    /// Builds the new-session menu for the tab bar chevron.
     ///
     /// Order: Agent → Terminal (sidecar) → Cloud Agent → [tab configs] → separator → New worktree config (sidecar) → New tab config → separator → Reopen closed session.
     fn unified_new_session_menu_items(
@@ -5206,37 +4904,12 @@ impl Workspace {
         let Some(window) = ctx.windows().platform_window(ctx.window_id()) else {
             return NEW_SESSION_MENU_FALLBACK_MAX_HEIGHT;
         };
-        let anchor_y = self.new_session_menu_height_anchor_y(anchor, ctx);
+        let anchor_y = anchor.position().y();
         let available_height = window.size().y()
             - anchor_y
             - NEW_SESSION_MENU_WINDOW_MARGIN
             - NEW_SESSION_MENU_CHROME_HEIGHT;
         available_height.max(NEW_SESSION_MENU_MIN_HEIGHT)
-    }
-
-    fn new_session_menu_height_anchor_y(
-        &self,
-        anchor: NewSessionMenuAnchor,
-        ctx: &ViewContext<Self>,
-    ) -> f32 {
-        let use_vertical_tabs =
-            FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs;
-        match anchor {
-            NewSessionMenuAnchor::AddTabButton(position)
-                if use_vertical_tabs && self.vertical_tabs_panel_open =>
-            {
-                ctx.element_position_by_id_at_last_frame(
-                    self.window_id,
-                    vertical_tabs::VERTICAL_TABS_ADD_TAB_POSITION_ID,
-                )
-                .map(|position| {
-                    position.lower_left().y() + NEW_SESSION_MENU_VERTICAL_BUTTON_OFFSET_Y
-                })
-                .unwrap_or_else(|| position.y().max(total_tab_bar_height()))
-            }
-            NewSessionMenuAnchor::AddTabButton(position)
-            | NewSessionMenuAnchor::Pointer(position) => position.y(),
-        }
     }
 
     pub fn open_new_session_dropdown_menu(
@@ -5248,23 +4921,8 @@ impl Workspace {
     }
 
     fn toggle_tab_configs_menu(&mut self, ctx: &mut ViewContext<Self>) {
-        let use_vertical_tabs =
-            FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs;
         if self.show_new_session_dropdown_menu.is_some() {
             self.close_new_session_dropdown_menu(ctx);
-            return;
-        }
-
-        if use_vertical_tabs {
-            if !self.vertical_tabs_panel_open {
-                self.vertical_tabs_panel_open = true;
-                self.sync_window_button_visibility(ctx);
-            }
-            self.open_tab_configs_menu(
-                NewSessionMenuAnchor::AddTabButton(Vector2F::zero()),
-                TabConfigsMenuOpenSource::KeyboardShortcut,
-                ctx,
-            );
             return;
         }
 
@@ -6098,7 +5756,7 @@ impl Workspace {
     pub fn toggle_tab_right_click_menu(
         &mut self,
         tab_index: usize,
-        anchor: TabContextMenuAnchor,
+        anchor: Vector2F,
         ctx: &mut ViewContext<Self>,
     ) {
         if self.show_tab_right_click_menu.is_some() {
@@ -6135,7 +5793,7 @@ impl Workspace {
     pub fn toggle_tab_group_right_click_menu(
         &mut self,
         group_id: TabGroupId,
-        anchor: TabContextMenuAnchor,
+        anchor: Vector2F,
         ctx: &mut ViewContext<Self>,
     ) {
         if self.show_tab_group_right_click_menu.is_some() {
@@ -6148,72 +5806,13 @@ impl Workspace {
         }
 
         let terminal_colors = Appearance::as_ref(ctx).theme().terminal_colors().normal;
-        let menu_items =
-            self.tab_group_menu_items(group_id, uses_vertical_tabs(ctx), terminal_colors);
+        let menu_items = self.tab_group_menu_items(group_id, terminal_colors);
         ctx.update_view(&self.tab_right_click_menu, |context_menu, view_ctx| {
             context_menu.set_items(menu_items, view_ctx);
         });
         self.show_tab_right_click_menu = None;
         self.hide_move_to_group_sidecar(ctx);
         self.show_tab_group_right_click_menu = Some((group_id, anchor));
-        ctx.focus(&self.tab_right_click_menu);
-        ctx.notify();
-    }
-
-    pub fn toggle_vertical_tabs_pane_context_menu(
-        &mut self,
-        tab_index: usize,
-        target: VerticalTabsPaneContextMenuTarget,
-        position: Vector2F,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if self.show_tab_right_click_menu.is_some() {
-            self.show_tab_right_click_menu = None;
-            ctx.notify();
-            return;
-        }
-
-        let Some(tab) = self.tabs.get(tab_index) else {
-            log::warn!("Tried to open pane context menu for a missing tab");
-            return;
-        };
-        let pane = target.locator();
-        if tab.pane_group.id() != pane.pane_group_id {
-            log::warn!("Tried to open pane context menu for a pane in another tab");
-            return;
-        }
-
-        let pane_name_target = match target {
-            VerticalTabsPaneContextMenuTarget::ClickedPane(locator) => PaneNameMenuTarget {
-                locator,
-                rename_label: "Rename pane",
-                reset_label: "Reset pane name",
-            },
-            VerticalTabsPaneContextMenuTarget::ActivePane(locator) => PaneNameMenuTarget {
-                locator,
-                rename_label: "Rename active pane",
-                reset_label: "Reset active pane name",
-            },
-        };
-        let can_move_left = self.can_move_tab(tab_index, TabMovement::Left);
-        let can_move_right = self.can_move_tab(tab_index, TabMovement::Right);
-        let is_only_member_of_group = self.tab_is_only_member_of_its_group(tab_index);
-        let tab = &self.tabs[tab_index];
-        let menu_items = tab.menu_items_with_pane_name_target(
-            tab_index,
-            self.tabs.len(),
-            &self.tab_groups,
-            is_only_member_of_group,
-            can_move_left,
-            can_move_right,
-            Some(pane_name_target),
-            ctx,
-        );
-
-        ctx.update_view(&self.tab_right_click_menu, |context_menu, view_ctx| {
-            context_menu.set_items(menu_items, view_ctx);
-        });
-        self.show_tab_right_click_menu = Some((tab_index, TabContextMenuAnchor::Pointer(position)));
         ctx.focus(&self.tab_right_click_menu);
         ctx.notify();
     }
@@ -6455,7 +6054,7 @@ impl Workspace {
 
         let panes_layout = PanesLayout::Snapshot(Box::new(PaneNodeSnapshot::Leaf(LeafSnapshot {
             is_focused: true,
-            custom_vertical_tabs_title: None,
+            custom_pane_title: None,
             contents: LeafContents::Settings(SettingsPaneSnapshot::Local {
                 current_page: page.unwrap_or_default(),
                 search_query: search_query.map(|s| s.to_owned()),
@@ -6754,20 +6353,6 @@ impl Workspace {
         });
 
         ctx.notify();
-    }
-
-    fn toggle_vertical_tabs_panel(&mut self, ctx: &mut ViewContext<Self>) {
-        self.vertical_tabs_panel_open = !self.vertical_tabs_panel_open;
-        if !self.vertical_tabs_panel_open {
-            self.close_vertical_tabs_settings_popup();
-            self.vertical_tabs_panel.clear_detail_sidecar();
-        }
-        self.sync_window_button_visibility(ctx);
-        ctx.notify();
-    }
-
-    fn close_vertical_tabs_settings_popup(&mut self) {
-        self.vertical_tabs_panel.show_settings_popup = false;
     }
 
     fn toggle_left_panel(&mut self, ctx: &mut ViewContext<Self>) {
@@ -7154,7 +6739,6 @@ impl Workspace {
     fn tab_group_menu_items(
         &self,
         group_id: TabGroupId,
-        is_vertical: bool,
         terminal_colors: AnsiColors,
     ) -> Vec<MenuItem<WorkspaceAction>> {
         let Some((first, last)) = group_member_index_range(&self.tabs, group_id) else {
@@ -7172,11 +6756,7 @@ impl Workspace {
         let move_section = {
             let mut items = vec![];
             if can_move_up {
-                let label = if is_vertical {
-                    "Move group up"
-                } else {
-                    "Move group left"
-                };
+                let label = "Move group left";
                 items.push(
                     MenuItemFields::new(label)
                         .with_on_select_action(WorkspaceAction::MoveTabGroupUp(group_id))
@@ -7184,11 +6764,7 @@ impl Workspace {
                 );
             }
             if can_move_down {
-                let label = if is_vertical {
-                    "Move group down"
-                } else {
-                    "Move group right"
-                };
+                let label = "Move group right";
                 items.push(
                     MenuItemFields::new(label)
                         .with_on_select_action(WorkspaceAction::MoveTabGroupDown(group_id))
@@ -7212,11 +6788,7 @@ impl Workspace {
                 );
             }
             if has_tabs_above {
-                let label = if is_vertical {
-                    "Close tabs above"
-                } else {
-                    "Close tabs to the left"
-                };
+                let label = "Close tabs to the left";
                 items.push(
                     MenuItemFields::new(label)
                         .with_on_select_action(WorkspaceAction::CloseTabsAboveGroup(group_id))
@@ -7224,11 +6796,7 @@ impl Workspace {
                 );
             }
             if has_tabs_below {
-                let label = if is_vertical {
-                    "Close tabs below"
-                } else {
-                    "Close tabs to the right"
-                };
+                let label = "Close tabs to the right";
                 items.push(
                     MenuItemFields::new(label)
                         .with_on_select_action(WorkspaceAction::CloseTabsBelowGroup(group_id))
@@ -8823,7 +8391,6 @@ impl Workspace {
             universal_search_width,
             voltron_width,
             left_panel_open: self.left_panel_open,
-            vertical_tabs_panel_open: self.vertical_tabs_panel_open,
             left_panel_width,
             right_panel_width,
             tab_groups,
@@ -8956,48 +8523,19 @@ impl Workspace {
     }
 
     pub fn activate_prev_tab(&mut self, ctx: &mut ViewContext<Self>) {
-        let index = if self.vertical_tabs_panel.search_query.is_empty() {
-            if self.active_tab_index > 0 {
-                self.active_tab_index - 1
-            } else {
-                self.tabs.len() - 1
-            }
+        let index = if self.active_tab_index > 0 {
+            self.active_tab_index - 1
         } else {
-            let matching = self.vertical_tabs_panel.matching_tab_indices(
-                &self.tabs,
-                self.active_tab_index,
-                ctx,
-            );
-            matching
-                .iter()
-                .rev()
-                .find(|&&i| i < self.active_tab_index)
-                .or_else(|| matching.last())
-                .copied()
-                .unwrap_or(self.active_tab_index)
+            self.tabs.len() - 1
         };
         self.activate_tab(index, ctx);
     }
 
     pub fn activate_next_tab(&mut self, ctx: &mut ViewContext<Self>) {
-        let index = if self.vertical_tabs_panel.search_query.is_empty() {
-            if self.active_tab_index + 1 < self.tabs.len() {
-                self.active_tab_index + 1
-            } else {
-                0
-            }
+        let index = if self.active_tab_index + 1 < self.tabs.len() {
+            self.active_tab_index + 1
         } else {
-            let matching = self.vertical_tabs_panel.matching_tab_indices(
-                &self.tabs,
-                self.active_tab_index,
-                ctx,
-            );
-            matching
-                .iter()
-                .find(|&&i| i > self.active_tab_index)
-                .or_else(|| matching.first())
-                .copied()
-                .unwrap_or(self.active_tab_index)
+            0
         };
         self.activate_tab(index, ctx);
     }
@@ -9067,8 +8605,6 @@ impl Workspace {
         };
 
         // Clear a detail sidecar anchored to this tab before the tab disappears.
-        self.vertical_tabs_panel
-            .clear_detail_sidecar_if_for_pane_group(pane_group.id());
 
         // If this is the last tab, close the window instead of actually removing
         // the tab.
@@ -9130,11 +8666,7 @@ impl Workspace {
 
         match index.cmp(&self.active_tab_index) {
             Ordering::Equal => {
-                // Activate the tab that was immediately after the closed one — to the
-                // right for horizontal tabs, below for vertical tabs. After removal that
-                // tab occupies the same index. If the closed tab was the last one, fall
-                // back to the new last tab (the previous neighbor). This matches the
-                // browser / macOS convention for both layouts.
+                // The tab to the right slides into the closed tab’s index. At the end, use its left neighbor.
                 let active_index = index.min(self.tabs.len() - 1);
                 self.activate_tab_internal(active_index, ctx);
             }
@@ -9681,7 +9213,6 @@ impl Workspace {
 
         // Capture the active tab's colors before creating the new tab.
         let active_tab = self.tabs.get(self.active_tab_index);
-        let active_tab_selected_color = active_tab.map(|tab| tab.selected_color);
         let active_tab_default_color = active_tab.and_then(|tab| tab.default_directory_color);
 
         let is_new_terminal = matches!(panes_layout, PanesLayout::SingleTerminal(_));
@@ -9731,12 +9262,6 @@ impl Workspace {
         }
 
         if !is_restoration {
-            if *TabSettings::as_ref(ctx).preserve_active_tab_color.value()
-                && let Some(SelectedTabColor::Color(color)) = active_tab_selected_color
-            {
-                self.tabs[self.active_tab_index].selected_color = SelectedTabColor::Color(color);
-            }
-
             // preserve the current tab's default directory color when the new tab inherits the working directory
             // (otherwise the new tab's color flashes from no-color to default color during bootstrapping).
             if FeatureFlag::DirectoryTabColors.is_enabled() && is_new_terminal {
@@ -9814,7 +9339,7 @@ impl Workspace {
     ) {
         let panes_layout = PanesLayout::Snapshot(Box::new(PaneNodeSnapshot::Leaf(LeafSnapshot {
             is_focused: true,
-            custom_vertical_tabs_title: None,
+            custom_pane_title: None,
             contents: LeafContents::Workflow(WorkflowPaneSnapshot::CloudWorkflow {
                 workflow_id: Some(workflow_id),
                 settings: settings.clone(),
@@ -10947,12 +10472,8 @@ impl Workspace {
             || self.traffic_light_mouse_states.are_traffic_lights_hovered();
 
         // Check if any of the menus/popups rendered relative to the tab bar are open.
-        let is_vertical_tabs_active = FeatureFlag::VerticalTabs.is_enabled()
-            && *TabSettings::as_ref(app).use_vertical_tabs
-            && self.vertical_tabs_panel_open;
-        let is_tab_menu_open = !is_vertical_tabs_active
-            && (self.show_tab_right_click_menu.is_some()
-                || self.show_new_session_dropdown_menu.is_some())
+        let is_tab_menu_open = (self.show_tab_right_click_menu.is_some()
+            || self.show_new_session_dropdown_menu.is_some())
             || self.is_user_menu_open
             || self.tab_bar_pinned_by_popup;
 
@@ -11009,8 +10530,7 @@ impl Workspace {
 
     /// Updates the titlebar height to match the scaled tab bar height.
     pub fn update_titlebar_height(&self, ctx: &mut ViewContext<Self>) {
-        let zoom_factor = WindowSettings::as_ref(ctx).zoom_level.as_zoom_factor();
-        let scaled_tab_bar_height = (total_tab_bar_height() * zoom_factor) as f64;
+        let scaled_tab_bar_height = total_tab_bar_height() as f64;
 
         if let Some(platform_window) = ctx.windows().platform_window(ctx.window_id()) {
             platform_window
@@ -12505,9 +12025,6 @@ impl Workspace {
             pane_group::Event::PaneFocused => {
                 self.current_workspace_state.close_all_modals();
 
-                // Re-evaluate which region is focused and update pane dimming accordingly.
-                self.update_pane_dimming_for_current_focus_region(ctx);
-
                 let focused_terminal_view_id = {
                     let pane_group = self.active_tab_pane_group().as_ref(ctx);
                     pane_group
@@ -12612,10 +12129,7 @@ impl Workspace {
                             };
 
                             if let Some(pane) = pane {
-                                // `index`/`group` are already resolved by
-                                // `refine_hovered_tab_index` (group inheritance +
-                                // pinned clamping for vertical tabs), so use them
-                                // as-is. Grouping off => never inherit a group.
+                                // The hover target already accounts for group membership.
                                 let inherited_group = if FeatureFlag::GroupedTabs.is_enabled() {
                                     group
                                 } else {
@@ -12627,21 +12141,6 @@ impl Workspace {
                                     inherited_group,
                                     ctx,
                                 );
-
-                                // If the setting is enabled, preserve the color of the original pane's
-                                // tab for the newly created tab.
-                                if *TabSettings::as_ref(ctx).preserve_active_tab_color.value()
-                                    && let Some(source_tab) = self
-                                        .tabs
-                                        .iter()
-                                        .find(|t| t.pane_group.id() == pane_group.id())
-                                {
-                                    let selected = source_tab.selected_color;
-                                    let default = source_tab.default_directory_color;
-                                    self.tabs[self.active_tab_index].selected_color = selected;
-                                    self.tabs[self.active_tab_index].default_directory_color =
-                                        default;
-                                }
                             }
                         }
                         TabBarHoverIndex::OverTab(_) => {
@@ -13695,21 +13194,12 @@ impl Workspace {
         event: &WindowSettingsChangedEvent,
         ctx: &mut ViewContext<Self>,
     ) {
-        match event {
-            WindowSettingsChangedEvent::BackgroundOpacity { .. } => {
-                ctx.notify();
-            }
-            WindowSettingsChangedEvent::LeftPanelVisibilityAcrossTabs { .. } => {
-                if self.left_panel_visibility_across_tabs_enabled(ctx) {
-                    self.left_panel_open = self
-                        .active_tab_pane_group()
-                        .read(ctx, |pane_group, _| pane_group.left_panel_open);
-                }
-            }
-            WindowSettingsChangedEvent::ZoomLevel { .. } => {
-                self.update_titlebar_height(ctx);
-            }
-            _ => {}
+        if let WindowSettingsChangedEvent::LeftPanelVisibilityAcrossTabs { .. } = event
+            && self.left_panel_visibility_across_tabs_enabled(ctx)
+        {
+            self.left_panel_open = self
+                .active_tab_pane_group()
+                .read(ctx, |pane_group, _| pane_group.left_panel_open);
         }
     }
 
@@ -14218,48 +13708,6 @@ impl Workspace {
         self.set_terminal_font_size(MonospaceFontSize::default_value(), ctx);
     }
 
-    fn increase_zoom(&mut self, ctx: &mut ViewContext<Self>) {
-        self.adjust_zoom(true /* increase */, ctx);
-    }
-
-    fn decrease_zoom(&mut self, ctx: &mut ViewContext<Self>) {
-        self.adjust_zoom(false /* increase */, ctx);
-    }
-
-    fn reset_zoom(&mut self, ctx: &mut ViewContext<Self>) {
-        WindowSettings::handle(ctx).update(ctx, |window_settings, ctx| {
-            report_if_error!(
-                window_settings
-                    .zoom_level
-                    .set_value(ZoomLevel::default_value(), ctx)
-            );
-        });
-    }
-
-    fn adjust_zoom(&mut self, increase: bool, ctx: &mut ViewContext<Self>) {
-        let current_zoom = *WindowSettings::as_ref(ctx).zoom_level.value();
-        let Some(current_index) = crate::window_settings::ZoomLevel::VALUES
-            .iter()
-            .position(|zoom| *zoom == current_zoom)
-        else {
-            return;
-        };
-
-        let next_index = if increase {
-            (current_index + 1).min(crate::window_settings::ZoomLevel::VALUES.len() - 1)
-        } else {
-            current_index.saturating_sub(1)
-        };
-
-        WindowSettings::handle(ctx).update(ctx, |window_settings, ctx| {
-            report_if_error!(
-                window_settings
-                    .zoom_level
-                    .set_value(crate::window_settings::ZoomLevel::VALUES[next_index], ctx)
-            );
-        });
-    }
-
     fn adjust_terminal_font_size(&mut self, font_size_delta: f32, ctx: &mut ViewContext<Self>) {
         let appearance = Appearance::as_ref(ctx);
         let new_font_size = (appearance.monospace_font_size() + font_size_delta)
@@ -14274,51 +13722,6 @@ impl Workspace {
                     .monospace_font_size
                     .set_value(new_font_size, ctx)
             );
-        });
-    }
-
-    fn toggle_mouse_reporting(&mut self, ctx: &mut ViewContext<Self>) {
-        let prev_mouse_reporting_enabled =
-            AltScreenReporting::handle(ctx).update(ctx, |reporting, ctx| {
-                let prev_mouse_reporting_enabled = *reporting.mouse_reporting_enabled.value();
-                reporting
-                    .mouse_reporting_enabled
-                    .set_value(!prev_mouse_reporting_enabled, ctx)
-                    .expect("MouseReportingEnabled failed to serialize");
-                prev_mouse_reporting_enabled
-            });
-
-        let message = crate::localization::toggle_message(
-            if prev_mouse_reporting_enabled {
-                "You disabled mouse reporting."
-            } else {
-                "You enabled mouse reporting."
-            },
-            keybinding_name_to_keystroke("workspace:toggle_mouse_reporting", ctx)
-                .map(|key| key.displayed()),
-        );
-
-        self.toast_stack.update(ctx, |view, ctx| {
-            let new_toast = DismissibleToast::default(message);
-            view.add_ephemeral_toast(new_toast, ctx);
-        });
-    }
-
-    fn toggle_scroll_reporting(&mut self, ctx: &mut ViewContext<Self>) {
-        AltScreenReporting::handle(ctx).update(ctx, |reporting, ctx| {
-            reporting
-                .scroll_reporting_enabled
-                .toggle_and_save_value(ctx)
-                .expect("ScrollReportingEnabled failed to serialize");
-        });
-    }
-
-    fn toggle_focus_reporting(&mut self, ctx: &mut ViewContext<Self>) {
-        AltScreenReporting::handle(ctx).update(ctx, |reporting, ctx| {
-            reporting
-                .focus_reporting_enabled
-                .toggle_and_save_value(ctx)
-                .expect("FocusReportingEnabled failed to serialize");
         });
     }
 
@@ -14900,11 +14303,6 @@ impl Workspace {
         ctx: &AppContext,
     ) -> Box<dyn Element> {
         let tab = &self.tabs[tab_index];
-        let close_button_position = if FeatureFlag::TabCloseButtonOnLeft.is_enabled() {
-            TabSettings::as_ref(ctx).close_button_position
-        } else {
-            TabCloseButtonPosition::default()
-        };
 
         let is_drag_target = self
             .hovered_tab_index
@@ -14931,7 +14329,6 @@ impl Workspace {
             tab_bar_state,
             tab,
             self.tab_rename_editor.clone(),
-            close_button_position,
             is_drag_target,
             ctx,
         )
@@ -15017,11 +14414,6 @@ impl Workspace {
                 )
                 .finish(),
             );
-            let close_button_position = if FeatureFlag::TabCloseButtonOnLeft.is_enabled() {
-                TabSettings::as_ref(ctx).close_button_position
-            } else {
-                TabCloseButtonPosition::default()
-            };
             // When a group has only one member, suppress that member's per-tab
             // `Draggable` so the parent group's `Draggable` picks up the drag
             // instead, dragging the whole group rather than orphaning it.
@@ -15041,7 +14433,6 @@ impl Workspace {
                     tab_bar_state,
                     tab,
                     self.tab_rename_editor.clone(),
-                    close_button_position,
                     is_drag_target,
                     ctx,
                 )
@@ -15126,7 +14517,7 @@ impl Workspace {
         // (A drop over the trailing spacer resolves toward the group's front via
         // `first`; in practice the last member's smaller target wins there, so
         // it's a harmless fallback.)
-        let container = if vertical_tabs::any_workspace_pane_being_dragged(self, ctx) {
+        let container = if tab_bar::any_workspace_pane_being_dragged(self, ctx) {
             let tab_bar_location = if is_collapsed {
                 TabBarLocation::AfterTabIndex(first_index)
             } else {
@@ -15299,7 +14690,7 @@ impl Workspace {
             .finish()
         } else {
             let name: Box<dyn Element> = if is_being_renamed {
-                ConstrainedBox::new(vertical_tabs::render_inline_tab_rename_editor(
+                ConstrainedBox::new(tab_bar::render_inline_tab_rename_editor(
                     &self.tab_group_rename_editor,
                     appearance,
                     ctx,
@@ -15388,7 +14779,7 @@ impl Workspace {
         header = header.on_right_click(move |ctx, _, position| {
             ctx.dispatch_typed_action(WorkspaceAction::ToggleTabGroupRightClickMenu {
                 group_id,
-                anchor: TabContextMenuAnchor::Pointer(position),
+                anchor: position,
             });
         });
         header.finish()
@@ -15434,56 +14825,43 @@ impl Workspace {
 
     /// Renders the tab at `tab_index` using the same render code path the live
     /// tab bar uses, so the floating chip during a cross-window tab drag
-    /// matches the source tab exactly. Dispatches to the vertical tab group
-    /// renderer when the source layout was vertical, and to `TabComponent`
-    /// (via `render_tab_in_tab_bar`) when it was horizontal. Constructed with
+    /// matches the source tab exactly. Constructed with
     /// neutral `TabBarState` so the snapshot doesn't carry over local-drag or
     /// rename state.
     pub(crate) fn render_tab_for_drag_ghost(
         &self,
         tab_index: usize,
-        was_vertical: bool,
         ctx: &AppContext,
     ) -> Box<dyn Element> {
         if tab_index >= self.tabs.len() {
             return Empty::new().finish();
         }
-        if was_vertical {
-            vertical_tabs::render_tab_group_for_drag_ghost(self, tab_index, ctx)
-        } else {
-            let tab = &self.tabs[tab_index];
-            let close_button_position = if FeatureFlag::TabCloseButtonOnLeft.is_enabled() {
-                TabSettings::as_ref(ctx).close_button_position
-            } else {
-                TabCloseButtonPosition::default()
-            };
-            let tab_bar_state = TabBarState {
-                tab_count: self.tabs.len(),
-                active_tab_index: Some(tab_index),
-                is_any_tab_renaming: false,
-                is_menu_open: false,
-                is_any_tab_dragging: false,
-                hover_fixed_width: None,
-            };
-            // `.for_drag_ghost()` makes the resulting element skip the
-            // outer `SavePosition`, `Draggable`, and `DropTarget` wrappers
-            // so the chip overlay doesn't pollute the target window's
-            // position cache (see `TabComponent::for_drag_ghost`).
-            let effective_color = tab.color();
-            TabComponent::new(
-                tab_index,
-                tab_bar_state,
-                tab,
-                self.tab_rename_editor.clone(),
-                close_button_position,
-                false,
-                ctx,
-            )
-            .with_effective_color(effective_color)
-            .for_drag_ghost()
-            .build()
-            .finish()
-        }
+        let tab = &self.tabs[tab_index];
+        let tab_bar_state = TabBarState {
+            tab_count: self.tabs.len(),
+            active_tab_index: Some(tab_index),
+            is_any_tab_renaming: false,
+            is_menu_open: false,
+            is_any_tab_dragging: false,
+            hover_fixed_width: None,
+        };
+        // `.for_drag_ghost()` makes the resulting element skip the
+        // outer `SavePosition`, `Draggable`, and `DropTarget` wrappers
+        // so the chip overlay doesn't pollute the target window's
+        // position cache (see `TabComponent::for_drag_ghost`).
+        let effective_color = tab.color();
+        TabComponent::new(
+            tab_index,
+            tab_bar_state,
+            tab,
+            self.tab_rename_editor.clone(),
+            false,
+            ctx,
+        )
+        .with_effective_color(effective_color)
+        .for_drag_ghost()
+        .build()
+        .finish()
     }
 
     fn render_left_toggle_button(
@@ -15491,28 +14869,16 @@ impl Workspace {
         appearance: &Appearance,
         ctx: &AppContext,
     ) -> Box<dyn Element> {
-        let vertical_tabs_active =
-            FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs;
-
-        let (is_active, tooltip_text, action, keybinding_name, save_position_id) =
-            if vertical_tabs_active {
-                (
-                    self.vertical_tabs_panel_open,
-                    "Tabs panel",
-                    WorkspaceAction::ToggleVerticalTabsPanel,
-                    "workspace:toggle_vertical_tabs_panel",
-                    "workspace:toggle_vertical_tabs_panel",
-                )
-            } else {
-                let tooltip = self.left_panel_tooltip(ctx);
-                (
-                    self.active_tab_pane_group().as_ref(ctx).left_panel_open,
-                    tooltip,
-                    WorkspaceAction::ToggleLeftPanel,
-                    "workspace:toggle_left_panel",
-                    "workspace:toggle_left_panel",
-                )
-            };
+        let (is_active, tooltip_text, action, keybinding_name, save_position_id) = {
+            let tooltip = self.left_panel_tooltip(ctx);
+            (
+                self.active_tab_pane_group().as_ref(ctx).left_panel_open,
+                tooltip,
+                WorkspaceAction::ToggleLeftPanel,
+                "workspace:toggle_left_panel",
+                "workspace:toggle_left_panel",
+            )
+        };
 
         SavePosition::new(
             Container::new(
@@ -15525,41 +14891,6 @@ impl Workspace {
                         crate::localization::text_owned(tooltip_text),
                         keybinding_name_to_display_string(keybinding_name, ctx),
                         is_active,
-                        !vertical_tabs_active
-                            && Self::tools_panel_unavailable(
-                                self.active_tab_pane_group().as_ref(ctx),
-                            ),
-                    )
-                    .finish(),
-                )
-                .finish(),
-            )
-            .finish(),
-            save_position_id,
-        )
-        .finish()
-    }
-
-    fn render_tools_panel_button(
-        &self,
-        appearance: &Appearance,
-        ctx: &AppContext,
-    ) -> Box<dyn Element> {
-        let is_active = self.active_tab_pane_group().as_ref(ctx).left_panel_open;
-
-        let tooltip_text = self.left_panel_tooltip(ctx);
-
-        SavePosition::new(
-            Container::new(
-                Align::new(
-                    self.render_tab_bar_icon_button(
-                        appearance,
-                        icons::Icon::Tool2,
-                        &self.mouse_states.tools_panel_icon,
-                        WorkspaceAction::ToggleLeftPanel,
-                        crate::localization::text_owned(tooltip_text),
-                        keybinding_name_to_display_string("workspace:toggle_left_panel", ctx),
-                        is_active,
                         Self::tools_panel_unavailable(self.active_tab_pane_group().as_ref(ctx)),
                     )
                     .finish(),
@@ -15567,7 +14898,7 @@ impl Workspace {
                 .finish(),
             )
             .finish(),
-            "workspace:toggle_left_panel",
+            save_position_id,
         )
         .finish()
     }
@@ -15808,64 +15139,6 @@ impl Workspace {
         Shrinkable::new(1.0, inner).finish()
     }
 
-    fn render_title_bar_search_bar(&self, appearance: &Appearance) -> Box<dyn Element> {
-        let theme = appearance.theme();
-        let text_color = theme.sub_text_color(theme.background());
-
-        Hoverable::new(self.mouse_states.command_palette.clone(), |mouse_state| {
-            let row = Flex::row()
-                .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_spacing(10.)
-                .with_child(
-                    ConstrainedBox::new(icons::Icon::Search.to_warpui_icon(text_color).finish())
-                        .with_width(16.)
-                        .with_height(16.)
-                        .finish(),
-                )
-                .with_child(
-                    Shrinkable::new(
-                        1.,
-                        Text::new_inline(
-                            "Search sessions, agents, files...".to_owned(),
-                            appearance.ui_font_family(),
-                            14.,
-                        )
-                        .with_color(text_color.into())
-                        .with_clip(ClipConfig::ellipsis())
-                        .finish(),
-                    )
-                    .finish(),
-                )
-                .finish();
-
-            ConstrainedBox::new(
-                Container::new(row)
-                    .with_background(if mouse_state.is_hovered() {
-                        internal_colors::fg_overlay_2(theme)
-                    } else {
-                        internal_colors::fg_overlay_1(theme)
-                    })
-                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
-                    .with_padding_left(16.)
-                    .with_padding_right(16.)
-                    .with_padding_top(4.)
-                    .with_padding_bottom(4.)
-                    .finish(),
-            )
-            .with_width(TITLE_BAR_SEARCH_BAR_MAX_WIDTH)
-            .finish()
-        })
-        .with_cursor(Cursor::PointingHand)
-        .on_click(|ctx, _, _| {
-            ctx.dispatch_typed_action(WorkspaceAction::OpenPalette {
-                mode: PaletteMode::Command,
-                source: PaletteSource::TitleBarSearchBar,
-                query: None,
-            });
-        })
-        .finish()
-    }
-
     fn render_tab_bar_contents(
         &self,
         hover_fixed_width: Option<f32>,
@@ -15940,11 +15213,7 @@ impl Workspace {
                 .finish();
         }
 
-        // Check if vertical tabs mode is active
-        let vertical_tabs_active =
-            FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs;
-
-        // Render config-driven left-side toolbar buttons (both horizontal and vertical tabs)
+        // Render config-driven toolbar buttons.
         let knowledge_center_closed = true;
         let config = TabSettings::as_ref(ctx)
             .header_toolbar_chip_selection
@@ -15958,7 +15227,7 @@ impl Workspace {
             let left_toolbar_button_count = left_toolbar_buttons.len();
             for (index, button) in left_toolbar_buttons.into_iter().enumerate() {
                 let is_last_left_toolbar_button = index + 1 == left_toolbar_button_count;
-                if !vertical_tabs_active && is_last_left_toolbar_button {
+                if is_last_left_toolbar_button {
                     tab_bar.add_child(Container::new(button).with_margin_right(8.).finish());
                 } else {
                     tab_bar.add_child(button);
@@ -15966,179 +15235,114 @@ impl Workspace {
             }
         }
 
-        if vertical_tabs_active {
-            let mut right_controls = Flex::row()
-                .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_main_axis_size(MainAxisSize::Min);
+        // Copy from our saved tab_bar_state to ensure all tabs get rendered with the same state
+        let active_tab_index = Some(self.active_tab_index);
 
-            self.add_configurable_right_side_tab_bar_controls(
-                &mut right_controls,
-                &config,
-                appearance,
-                ctx,
-            );
+        let drag_model = CrossWindowTabDrag::as_ref(ctx);
+        let is_any_group_dragging = self
+            .tab_groups
+            .values()
+            .any(|g| g.draggable_state.is_dragging());
+        let tab_bar_state = TabBarState {
+            tab_count: self.tabs.len(),
+            active_tab_index,
+            is_any_tab_renaming: self.current_workspace_state.is_tab_being_renamed(),
+            is_menu_open: self.show_tab_right_click_menu.is_some()
+                || self.show_tab_selection_right_click_menu.is_some()
+                || self.show_tab_group_right_click_menu.is_some(),
+            is_any_tab_dragging: self.current_workspace_state.is_tab_being_dragged
+                || drag_model.is_active()
+                || is_any_group_dragging,
+            hover_fixed_width,
+        };
+        // The detached-placeholder slot in this (source) window is
+        // collapsed to zero width only while the dragged tab is actually
+        // away (floating in the preview, or ghosted / handed off to
+        // another window). While the cursor is back over this window's own
+        // tab bar the placeholder is reordered in place like an in-window
+        // drag and must stay full width, otherwise the drop zone vanishes
+        // and the slot oscillates ("fuzzy shake"). See
+        // `CrossWindowTabDrag::collapsed_source_placeholder_index`.
+        let transferred_tab_index = drag_model.collapsed_source_placeholder_index(self.window_id);
+        // Ghost state for cross-window drag hovering over this tab bar.
+        let ghost = drag_model.ghost_state_for_window(self.window_id);
 
-            let left_padding = self.compute_tab_bar_left_padding(ctx);
+        // Collapse tabs into render slots: each ungrouped tab is a
+        // `Single`, and each contiguous run of same-group tabs is one
+        // `Group`.
+        let slots = self.tab_bar_slots();
 
-            // The title bar search bar can be hidden via a user setting; when hidden,
-            // an empty flexible slot keeps the right-side controls aligned to the right.
-            let hide_search_bar = crate::warp_wisp::is_active()
-                || *TabSettings::as_ref(ctx).hide_title_bar_search_bar_in_vertical_tabs;
-            let search_bar_slot = if hide_search_bar {
-                Expanded::new(1., Empty::new().finish()).finish()
-            } else {
-                Shrinkable::new(
-                    1.,
-                    Clipped::new(
-                        Container::new(
-                            Align::new(self.render_title_bar_search_bar(appearance)).finish(),
-                        )
-                        .with_padding_left(TITLE_BAR_SEARCH_BAR_SLOT_PADDING)
-                        .with_padding_right(TITLE_BAR_SEARCH_BAR_SLOT_PADDING)
-                        .finish(),
-                    )
-                    .finish(),
-                )
-                .finish()
+        // Render each slot in the tab bar, either an individual tab or tab group.
+        for slot in &slots {
+            let start_index = match slot {
+                TabBarSlot::Single { index } => *index,
+                TabBarSlot::Group { first_index, .. } => *first_index,
             };
-
-            let tab_bar = Flex::row()
-                .with_main_axis_size(MainAxisSize::Max)
-                .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_child(tab_bar.finish())
-                .with_child(search_bar_slot)
-                .with_child(right_controls.finish())
-                .finish();
-
-            return EventHandler::new(
-                Container::new(tab_bar)
-                    .with_padding_left(left_padding)
-                    .with_padding_right(TAB_BAR_PADDING_RIGHT)
-                    .finish(),
-            )
-            .on_right_mouse_down(|ctx, _, position, _| {
-                ctx.dispatch_typed_action(WorkspaceAction::ShowHeaderToolbarContextMenu {
-                    position,
-                });
-                DispatchEventResult::StopPropagation
-            })
-            .finish();
-        } else {
-            // Copy from our saved tab_bar_state to ensure all tabs get rendered with the same state
-            let active_tab_index = Some(self.active_tab_index);
-
-            let drag_model = CrossWindowTabDrag::as_ref(ctx);
-            let is_any_group_dragging = self
-                .tab_groups
-                .values()
-                .any(|g| g.draggable_state.is_dragging());
-            let tab_bar_state = TabBarState {
-                tab_count: self.tabs.len(),
-                active_tab_index,
-                is_any_tab_renaming: self.current_workspace_state.is_tab_being_renamed(),
-                is_menu_open: self.show_tab_right_click_menu.is_some()
-                    || self.show_tab_selection_right_click_menu.is_some()
-                    || self.show_tab_group_right_click_menu.is_some(),
-                is_any_tab_dragging: self.current_workspace_state.is_tab_being_dragged
-                    || drag_model.is_active()
-                    || is_any_group_dragging,
-                hover_fixed_width,
-            };
-            // The detached-placeholder slot in this (source) window is
-            // collapsed to zero width only while the dragged tab is actually
-            // away (floating in the preview, or ghosted / handed off to
-            // another window). While the cursor is back over this window's own
-            // tab bar the placeholder is reordered in place like an in-window
-            // drag and must stay full width, otherwise the drop zone vanishes
-            // and the slot oscillates ("fuzzy shake"). See
-            // `CrossWindowTabDrag::collapsed_source_placeholder_index`.
-            let transferred_tab_index =
-                drag_model.collapsed_source_placeholder_index(self.window_id);
-            // Ghost state for cross-window drag hovering over this tab bar.
-            let ghost = drag_model.ghost_state_for_window(self.window_id);
-
-            // Collapse tabs into render slots: each ungrouped tab is a
-            // `Single`, and each contiguous run of same-group tabs is one
-            // `Group`.
-            let slots = self.tab_bar_slots();
-
-            // Render each slot in the tab bar, either an individual tab or tab group.
-            for slot in &slots {
-                let start_index = match slot {
-                    TabBarSlot::Single { index } => *index,
-                    TabBarSlot::Group { first_index, .. } => *first_index,
-                };
-                // Insert ghost slot before this slot's first tab if the drag
-                // would land here.
-                if ghost
-                    .as_ref()
-                    .is_some_and(|g| g.insertion_index == start_index)
-                {
-                    tab_bar.add_child(self.render_ghost_tab_slot(appearance, ctx));
-                }
-
-                match slot {
-                    TabBarSlot::Group {
-                        group_id,
-                        first_index,
-                        run_len,
-                    } => {
-                        // Ungrouped insertion just before the group; a drop into
-                        // the group highlights the group itself instead.
-                        if show_before_indicator(self.hovered_tab_index, *first_index, None) {
-                            tab_bar.add_child(self.render_tab_hover_indicator(appearance));
-                        }
-                        // Filtered above; the group must exist in `tab_groups`.
-                        let group = self.tab_groups[group_id].clone();
-                        tab_bar.add_child(self.render_horizontal_tab_group(
-                            &group,
-                            *first_index,
-                            *run_len,
-                            tab_bar_state,
-                            *first_index == 0,
-                            appearance,
-                            ctx,
-                        ));
-                    }
-                    TabBarSlot::Single { index } => {
-                        let i = *index;
-                        let is_transferred = transferred_tab_index == Some(i);
-                        // Single tabs are ungrouped, so their before-indicator
-                        // only matches an ungrouped insertion.
-                        if !is_transferred && show_before_indicator(self.hovered_tab_index, i, None)
-                        {
-                            tab_bar.add_child(self.render_tab_hover_indicator(appearance));
-                        }
-                        if is_transferred {
-                            tab_bar.add_child(
-                                ConstrainedBox::new(self.render_tab_in_tab_bar(
-                                    i,
-                                    tab_bar_state,
-                                    ctx,
-                                ))
-                                .with_width(0.)
-                                .finish(),
-                            );
-                        } else {
-                            tab_bar.add_child(self.render_tab_in_tab_bar(i, tab_bar_state, ctx));
-                        }
-                    }
-                }
-            }
-
-            // Fencepost: ghost slot or hover indicator after all tabs.
+            // Insert ghost slot before this slot's first tab if the drag
+            // would land here.
             if ghost
                 .as_ref()
-                .is_some_and(|g| g.insertion_index == self.tabs.len())
+                .is_some_and(|g| g.insertion_index == start_index)
             {
                 tab_bar.add_child(self.render_ghost_tab_slot(appearance, ctx));
-            } else if show_before_indicator(self.hovered_tab_index, self.tabs.len(), None) {
-                tab_bar.add_child(self.render_tab_hover_indicator(appearance));
             }
 
-            if ContextFlag::CreateNewSession.is_enabled() {
-                tab_bar.add_child(self.render_new_session_button(ctx));
+            match slot {
+                TabBarSlot::Group {
+                    group_id,
+                    first_index,
+                    run_len,
+                } => {
+                    // Ungrouped insertion just before the group; a drop into
+                    // the group highlights the group itself instead.
+                    if show_before_indicator(self.hovered_tab_index, *first_index, None) {
+                        tab_bar.add_child(self.render_tab_hover_indicator(appearance));
+                    }
+                    // Filtered above; the group must exist in `tab_groups`.
+                    let group = self.tab_groups[group_id].clone();
+                    tab_bar.add_child(self.render_horizontal_tab_group(
+                        &group,
+                        *first_index,
+                        *run_len,
+                        tab_bar_state,
+                        *first_index == 0,
+                        appearance,
+                        ctx,
+                    ));
+                }
+                TabBarSlot::Single { index } => {
+                    let i = *index;
+                    let is_transferred = transferred_tab_index == Some(i);
+                    // Single tabs are ungrouped, so their before-indicator
+                    // only matches an ungrouped insertion.
+                    if !is_transferred && show_before_indicator(self.hovered_tab_index, i, None) {
+                        tab_bar.add_child(self.render_tab_hover_indicator(appearance));
+                    }
+                    if is_transferred {
+                        tab_bar.add_child(
+                            ConstrainedBox::new(self.render_tab_in_tab_bar(i, tab_bar_state, ctx))
+                                .with_width(0.)
+                                .finish(),
+                        );
+                    } else {
+                        tab_bar.add_child(self.render_tab_in_tab_bar(i, tab_bar_state, ctx));
+                    }
+                }
             }
+        }
+
+        // Fencepost: ghost slot or hover indicator after all tabs.
+        if ghost
+            .as_ref()
+            .is_some_and(|g| g.insertion_index == self.tabs.len())
+        {
+            tab_bar.add_child(self.render_ghost_tab_slot(appearance, ctx));
+        } else if show_before_indicator(self.hovered_tab_index, self.tabs.len(), None) {
+            tab_bar.add_child(self.render_tab_hover_indicator(appearance));
+        }
+
+        if ContextFlag::CreateNewSession.is_enabled() {
+            tab_bar.add_child(self.render_new_session_button(ctx));
         }
 
         // Trailing spacer fills only the leftover width. When groups are collapsed
@@ -16175,19 +15379,12 @@ impl Workspace {
         if !item.is_available(ctx) {
             return None;
         }
-        let vertical_tabs_active =
-            FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs;
         let inner = match item {
-            HeaderToolbarItemKind::TabsPanel => self.render_left_toggle_button(appearance, ctx),
             HeaderToolbarItemKind::ToolsPanel => {
                 if self.left_panel_views.is_empty() {
                     return None;
                 }
-                if vertical_tabs_active {
-                    self.render_tools_panel_button(appearance, ctx)
-                } else {
-                    self.render_left_toggle_button(appearance, ctx)
-                }
+                self.render_left_toggle_button(appearance, ctx)
             }
             #[cfg(not(feature = "warp_wisp"))]
             HeaderToolbarItemKind::CodeReview => self.render_right_panel_button(appearance, ctx),
@@ -16275,21 +15472,19 @@ impl Workspace {
             );
         }
 
-        let zoom_factor = WindowSettings::as_ref(ctx).zoom_level.as_zoom_factor();
         let traffic_light_data = traffic_light_data(ctx, self.window_id);
         if let Some(traffic_light_data) = traffic_light_data.as_ref()
             && should_reserve_traffic_light_space_in_tab_bar(traffic_light_data.side)
         {
             target.add_child(
                 ConstrainedBox::new(Empty::new().finish())
-                    .with_width(traffic_light_data.width(zoom_factor))
+                    .with_width(traffic_light_data.width(1.))
                     .finish(),
             );
         }
     }
 
     fn compute_tab_bar_left_padding(&self, ctx: &AppContext) -> f32 {
-        let zoom_factor = WindowSettings::as_ref(ctx).zoom_level.as_zoom_factor();
         let traffic_light_data = traffic_light_data(ctx, self.window_id);
         let is_window_fullscreen = ctx
             .windows()
@@ -16303,7 +15498,7 @@ impl Workspace {
             traffic_light_data
                 .as_ref()
                 .filter(|data| data.side == TrafficLightSide::Left)
-                .map(|data| data.width(zoom_factor))
+                .map(|data| data.width(1.))
                 .unwrap_or(0.)
                 + 16.
         }
@@ -16813,8 +16008,6 @@ impl Workspace {
             None => active_content,
         };
 
-        let vertical_tabs_active =
-            FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(app).use_vertical_tabs;
         let pane_group = self.active_tab_pane_group().as_ref(app);
         let is_right_open = pane_group.right_panel_open;
         let is_right_maximized = is_right_open && pane_group.is_right_panel_maximized;
@@ -16823,61 +16016,50 @@ impl Workspace {
 
         // In horizontal tabs mode, config-driven panels render inside this row
         // alongside the terminal area.
-        // In vertical tabs mode, panels are rendered in render_panels instead.
-        if !vertical_tabs_active {
-            let config = TabSettings::as_ref(app)
-                .header_toolbar_chip_selection
-                .clone();
-            let mut prev_panel_added = false;
-            for item in config.left_items() {
-                Self::add_panel_with_separator(
-                    &mut main_content,
-                    &mut prev_panel_added,
-                    self.render_config_panel(&item, pane_group, &config, app),
-                    app,
-                );
-            }
+        let config = TabSettings::as_ref(app)
+            .header_toolbar_chip_selection
+            .clone();
+        let mut prev_panel_added = false;
+        for item in config.left_items() {
+            Self::add_panel_with_separator(
+                &mut main_content,
+                &mut prev_panel_added,
+                self.render_config_panel(&item, pane_group),
+                app,
+            );
+        }
 
-            if !is_right_maximized {
-                if prev_panel_added {
-                    main_content.add_child(Self::render_panel_separator(app));
-                }
-                main_content =
-                    main_content.with_child(Shrinkable::new(1.0, terminal_content).finish());
-                prev_panel_added = true;
+        if !is_right_maximized {
+            if prev_panel_added {
+                main_content.add_child(Self::render_panel_separator(app));
             }
-
-            for item in config.right_items() {
-                Self::add_panel_with_separator(
-                    &mut main_content,
-                    &mut prev_panel_added,
-                    self.render_config_panel(&item, pane_group, &config, app),
-                    app,
-                );
-            }
-
-            if is_right_maximized {
-                Self::add_panel_with_separator(
-                    &mut main_content,
-                    &mut prev_panel_added,
-                    self.render_config_panel_maximized(),
-                    app,
-                );
-            } else if !config.contains_item(&HeaderToolbarItemKind::CodeReview) {
-                Self::add_panel_with_separator(
-                    &mut main_content,
-                    &mut prev_panel_added,
-                    self.render_config_panel(
-                        &HeaderToolbarItemKind::CodeReview,
-                        pane_group,
-                        &config,
-                        app,
-                    ),
-                    app,
-                );
-            }
-        } else if !is_right_maximized {
             main_content = main_content.with_child(Shrinkable::new(1.0, terminal_content).finish());
+            prev_panel_added = true;
+        }
+
+        for item in config.right_items() {
+            Self::add_panel_with_separator(
+                &mut main_content,
+                &mut prev_panel_added,
+                self.render_config_panel(&item, pane_group),
+                app,
+            );
+        }
+
+        if is_right_maximized {
+            Self::add_panel_with_separator(
+                &mut main_content,
+                &mut prev_panel_added,
+                self.render_config_panel_maximized(),
+                app,
+            );
+        } else if !config.contains_item(&HeaderToolbarItemKind::CodeReview) {
+            Self::add_panel_with_separator(
+                &mut main_content,
+                &mut prev_panel_added,
+                self.render_config_panel(&HeaderToolbarItemKind::CodeReview, pane_group),
+                app,
+            );
         }
 
         let clickable_element = EventHandler::new(main_content.finish())
@@ -17207,12 +16389,9 @@ impl Workspace {
         let mut contents = contents;
 
         let traffic_light_data = traffic_light_data(app, self.window_id);
-        let vertical_tabs_active =
-            FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(app).use_vertical_tabs;
         // Add a spacer for the traffic light buttons on Windows/Linux.
         if traffic_light_data.is_some_and(|data| data.side == TrafficLightSide::Right)
             && *side == PanelPosition::Right
-            && !vertical_tabs_active
         {
             col.add_child(
                 ConstrainedBox::new(Empty::new().finish())
@@ -17273,141 +16452,32 @@ impl Workspace {
         }
     }
 
-    fn render_panels(
-        &self,
-        app: &AppContext,
-        terminal_view: Box<dyn Element>,
-        hide_vertical_tabs: bool,
-    ) -> Box<dyn Element> {
+    fn render_panels(&self, app: &AppContext, terminal_view: Box<dyn Element>) -> Box<dyn Element> {
         let mut panels_view = Flex::row();
-        let mut prev_panel_added = false;
-
-        // Config-driven vertical-tabs-era panels (left side).
-        // Hidden for simplified WASM views (notebooks, shared sessions, etc.)
-        // where these panels are unnecessary.
-        let vertical_tabs_active = !hide_vertical_tabs
-            && FeatureFlag::VerticalTabs.is_enabled()
-            && *TabSettings::as_ref(app).use_vertical_tabs;
-
-        // In vertical tabs mode, config-driven panels are rendered here.
-        // In horizontal tabs mode, they're rendered inside render_banner_and_active_tab.
-        if vertical_tabs_active {
-            let config = TabSettings::as_ref(app)
-                .header_toolbar_chip_selection
-                .clone();
-            let pane_group = self.active_tab_pane_group().as_ref(app);
-
-            for item in config.left_items() {
-                Self::add_panel_with_separator(
-                    &mut panels_view,
-                    &mut prev_panel_added,
-                    self.render_config_panel(&item, pane_group, &config, app),
-                    app,
-                );
-            }
-        }
-
-        // Theme chooser (workspace-level, not configurable).
-        // Uses wrap_in_panel_surface which adds margin for its own visual separation,
-        // so we add a separator before it only if a config panel is to its left, then
-        // reset the flag so no separator is added between the theme chooser and the terminal.
         if self.current_workspace_state.is_theme_chooser_open {
-            if prev_panel_added {
-                panels_view.add_child(Self::render_panel_separator(app));
-            }
             panels_view.add_child(self.render_panel(
                 app,
                 self.render_theme_chooser(),
                 &PanelPosition::Left,
             ));
-            prev_panel_added = false;
         }
 
-        if prev_panel_added {
-            panels_view.add_child(Self::render_panel_separator(app));
-        }
         // The outer workspace container in `render` already paints the terminal
         // background fill, so don't paint it again here (see APP-4328).
         panels_view = panels_view.with_child(Shrinkable::new(1.0, terminal_view).finish());
-        prev_panel_added = true;
-
-        if vertical_tabs_active {
-            let config = TabSettings::as_ref(app)
-                .header_toolbar_chip_selection
-                .clone();
-            let pane_group = self.active_tab_pane_group().as_ref(app);
-
-            for item in config.right_items() {
-                Self::add_panel_with_separator(
-                    &mut panels_view,
-                    &mut prev_panel_added,
-                    self.render_config_panel(&item, pane_group, &config, app),
-                    app,
-                );
-            }
-
-            if pane_group.right_panel_open && pane_group.is_right_panel_maximized {
-                Self::add_panel_with_separator(
-                    &mut panels_view,
-                    &mut prev_panel_added,
-                    self.render_config_panel_maximized(),
-                    app,
-                );
-            } else if !config.contains_item(&HeaderToolbarItemKind::CodeReview) {
-                Self::add_panel_with_separator(
-                    &mut panels_view,
-                    &mut prev_panel_added,
-                    self.render_config_panel(
-                        &HeaderToolbarItemKind::CodeReview,
-                        pane_group,
-                        &config,
-                        app,
-                    ),
-                    app,
-                );
-            }
-        }
 
         panels_view.finish()
     }
 
-    fn tabs_panel_side(config: &HeaderToolbarChipSelection) -> PanelPosition {
-        if config
-            .left_items()
-            .contains(&HeaderToolbarItemKind::TabsPanel)
-        {
-            PanelPosition::Left
-        } else {
-            PanelPosition::Right
-        }
-    }
-
-    /// Renders a configurable panel for the given toolbar item, if it is open.
-    /// Returns `None` if the panel should not be rendered (item not supported,
-    /// panel not open, or item is not a panel type).
     fn render_config_panel(
         &self,
         item: &HeaderToolbarItemKind,
         pane_group: &PaneGroup,
-        config: &HeaderToolbarChipSelection,
-        app: &AppContext,
     ) -> Option<Box<dyn Element>> {
-        if !item.is_supported(app) || !item.is_panel() {
+        if !item.is_supported() {
             return None;
         }
         match item {
-            HeaderToolbarItemKind::TabsPanel => {
-                if !self.vertical_tabs_panel_open {
-                    return None;
-                }
-                Some(
-                    SavePosition::new(
-                        self.render_vertical_tabs_panel(Self::tabs_panel_side(config), app),
-                        VERTICAL_TABS_PANEL_POSITION_ID,
-                    )
-                    .finish(),
-                )
-            }
             HeaderToolbarItemKind::ToolsPanel => {
                 if !pane_group.left_panel_open || warpui::platform::is_mobile_device() {
                     return None;
@@ -17483,22 +16553,18 @@ impl Workspace {
         let wisp = crate::warp_wisp::is_active();
         let editor_settings = AppEditorSettings::as_ref(app);
         let semantic_selection_settings = SemanticSelection::as_ref(app);
-        let selection_settings = SelectionSettings::as_ref(app);
         let session_settings = SessionSettings::as_ref(app);
         let safe_mode_settings: &SafeModeSettings = SafeModeSettings::as_ref(app);
         let block_list_settings = BlockListSettings::as_ref(app);
         let tab_settings = TabSettings::as_ref(app);
-        let alias_expansion_settings = AliasExpansionSettings::as_ref(app);
         let code_settings = CodeSettings::as_ref(app);
         let input_settings = InputSettings::as_ref(app);
         let font_settings = FontSettings::as_ref(app);
-        let reporting_setings = AltScreenReporting::as_ref(app);
         let general_settings = GeneralSettings::as_ref(app);
         let theme_settings = ThemeSettings::as_ref(app);
         let warpify_settings = WarpifySettings::as_ref(app);
         let terminal_settings = TerminalSettings::as_ref(app);
         let window_settings = WindowSettings::as_ref(app);
-        let pane_settings = PaneSettings::as_ref(app);
         let keys_settings = KeysSettings::as_ref(app);
         let ssh_settings = SshSettings::as_ref(app);
 
@@ -17558,17 +16624,6 @@ impl Workspace {
             context
                 .set
                 .insert(flags::EXTRA_META_KEYS_RIGHT_CONTEXT_FLAG);
-        }
-
-        if *reporting_setings.scroll_reporting_enabled.value() {
-            context.set.insert(flags::SCROLL_REPORTING_CONTEXT_FLAG);
-        }
-        if *reporting_setings.mouse_reporting_enabled.value() {
-            context.set.insert(flags::MOUSE_REPORTING_CONTEXT_FLAG);
-        }
-
-        if *reporting_setings.focus_reporting_enabled.value() {
-            context.set.insert(flags::FOCUS_REPORTING_CONTEXT_FLAG);
         }
 
         if *KeysSettings::as_ref(app).quake_mode_enabled {
@@ -17674,19 +16729,6 @@ impl Workspace {
             context.set.insert(flags::CURSOR_BLINK_CONTEXT_FLAG);
         }
 
-        if *editor_settings.vim_mode.value() {
-            context.set.insert(flags::VIM_MODE_CONTEXT_FLAG);
-            if *editor_settings.vim_unnamed_system_clipboard.value() {
-                context.set.insert(flags::VIM_UNNAMED_SYSTEM_CLIPBOARD);
-            }
-            if *editor_settings.vim_status_bar.value() {
-                context.set.insert(flags::VIM_SHOW_STATUS_BAR);
-            }
-        }
-
-        if *pane_settings.should_dim_inactive_panes {
-            context.set.insert(flags::DIM_INACTIVE_PANES_FLAG);
-        }
         if *window_settings.open_windows_at_custom_size {
             context.set.insert(flags::OPEN_WINDOWS_AT_CUSTOM_SIZE_FLAG);
         }
@@ -17713,10 +16755,6 @@ impl Workspace {
                 .insert(flags::MATCH_NOTEBOOK_FONT_SIZE_TO_TERMINAL_FONT_SIZE_FLAG);
         }
 
-        if *pane_settings.focus_panes_on_hover {
-            context.set.insert(flags::FOCUS_PANES_ON_HOVER_CONTEXT_FLAG);
-        }
-
         if *general_settings.show_warning_before_quitting.value() {
             context.set.insert(flags::QUIT_WARNING_MODAL);
         }
@@ -17738,29 +16776,6 @@ impl Workspace {
         {
             context.set.insert(flags::AUTO_OPEN_CODE_REVIEW_PANE_FLAG);
         }
-        if *tab_settings.use_vertical_tabs.value() {
-            context.set.insert(flags::USE_VERTICAL_TABS_FLAG);
-        }
-        if *tab_settings.preserve_active_tab_color.value() {
-            context.set.insert(flags::PRESERVE_ACTIVE_TAB_COLOR_FLAG);
-        }
-        if *tab_settings
-            .show_vertical_tab_panel_in_restored_windows
-            .value()
-        {
-            context
-                .set
-                .insert(flags::SHOW_VERTICAL_TAB_PANEL_IN_RESTORED_WINDOWS_FLAG);
-        }
-        if !wisp
-            && *tab_settings
-                .use_latest_user_prompt_as_conversation_title_in_tab_names
-                .value()
-        {
-            context
-                .set
-                .insert(flags::USE_LATEST_USER_PROMPT_AS_CONVERSATION_TITLE_IN_TAB_NAMES_FLAG);
-        }
         if self.is_feature_intro_visible_on_active_tab(app) {
             context.set.insert(flags::FEATURE_INTRO_MODAL_OPEN);
         }
@@ -17773,14 +16788,6 @@ impl Workspace {
             context
                 .set
                 .insert(flags::HIDE_WORKSPACE_DECORATIONS_CONTEXT_FLAG);
-        }
-
-        if *alias_expansion_settings.alias_expansion_enabled.value() {
-            context.set.insert(flags::ALIAS_EXPANSION_FLAG);
-        }
-
-        if *selection_settings.middle_click_paste_enabled.value() {
-            context.set.insert(flags::MIDDLE_CLICK_PASTE_FLAG);
         }
 
         if *code_settings.code_as_default_editor.value() {
@@ -17810,11 +16817,6 @@ impl Workspace {
             context
                 .set
                 .insert(flags::AUTOSUGGESTION_KEYBINDING_HINT_FLAG);
-        }
-        if *editor_settings.show_autosuggestion_ignore_button.value() {
-            context
-                .set
-                .insert(flags::SHOW_AUTOSUGGESTION_IGNORE_BUTTON_FLAG);
         }
 
         #[cfg(target_os = "linux")]
@@ -18029,10 +17031,6 @@ impl Workspace {
                 context.set.insert(flags::IN_BAND_COMMAND_BLOCKS_FLAG);
             }
         }
-
-        if should_use_ligature_rendering(app) {
-            context.set.insert(flags::LIGATURE_RENDERING_CONTEXT_FLAG);
-        }
     }
 
     /// Send SyncEvent to all synced pane groups.
@@ -18052,8 +17050,6 @@ impl Workspace {
                 });
             }
         }
-
-        self.update_pane_dimming_for_current_focus_region(ctx);
     }
 
     /// Sends SyncEvent to all synced terminal views.
@@ -18388,15 +17384,7 @@ impl TypedActionView for Workspace {
             RenamePane(locator) => self.rename_pane(*locator, ctx),
             ResetPaneName(locator) => self.clear_pane_name(*locator, ctx),
             RenameActiveTab => {
-                // In Panes view the tab in a group has no visible top-level name (only pane
-                // rows are shown). Do not allow a tab rename.
-                let tab_name_hidden = self
-                    .tabs
-                    .get(self.active_tab_index)
-                    .is_some_and(|tab| tab.tab_name_hidden_in_grouped_pane_view(ctx));
-                if !tab_name_hidden {
-                    self.rename_tab(self.active_tab_index, ctx);
-                }
+                self.rename_tab(self.active_tab_index, ctx);
             }
             RenameActivePane => {
                 let pane_group = self.active_tab_pane_group().clone();
@@ -18452,11 +17440,6 @@ impl TypedActionView for Workspace {
             ToggleTabSelectionRightClickMenu { tab_index, anchor } => {
                 self.toggle_tab_selection_right_click_menu(*tab_index, *anchor, ctx)
             }
-            ToggleVerticalTabsPaneContextMenu {
-                tab_index,
-                target,
-                position,
-            } => self.toggle_vertical_tabs_pane_context_menu(*tab_index, *target, *position, ctx),
             ToggleBlockSnackbar => self.toggle_block_snackbar(ctx),
             ToggleWelcomeTips => self.toggle_welcome_tips_visiblity(ctx),
             CloseTab(index) => self.close_tab(*index, false, true, ctx),
@@ -18818,9 +17801,6 @@ impl TypedActionView for Workspace {
             IncreaseFontSize => self.increase_font_size(ctx),
             DecreaseFontSize => self.decrease_font_size(ctx),
             ResetFontSize => self.reset_font_size(ctx),
-            IncreaseZoom => self.increase_zoom(ctx),
-            DecreaseZoom => self.decrease_zoom(ctx),
-            ResetZoom => self.reset_zoom(ctx),
             OpenPalette {
                 mode,
                 source,
@@ -18967,9 +17947,6 @@ impl TypedActionView for Workspace {
             }
             CreatePersonalFolder => {}
             CreateTeamFolder => {}
-            ToggleMouseReporting => self.toggle_mouse_reporting(ctx),
-            ToggleScrollReporting => self.toggle_scroll_reporting(ctx),
-            ToggleFocusReporting => self.toggle_focus_reporting(ctx),
             StartTabDrag => {
                 // Drag supersedes any multi-selection; clear it to avoid stale highlights.
                 self.clear_tab_multi_selection(ctx);
@@ -19078,144 +18055,7 @@ impl TypedActionView for Workspace {
             }
             #[cfg(not(feature = "local_fs"))]
             OpenCodeReviewPanel(_) => {}
-            ToggleVerticalTabsPanel => {
-                self.toggle_vertical_tabs_panel(ctx);
-            }
-            OpenVerticalTabsPanel => {
-                if !self.vertical_tabs_panel_open {
-                    self.toggle_vertical_tabs_panel(ctx);
-                }
-            }
             ToggleNotificationMailbox { .. } => {}
-            ToggleVerticalTabsSettingsPopup => {
-                if FeatureFlag::VerticalTabs.is_enabled()
-                    && *TabSettings::as_ref(ctx).use_vertical_tabs
-                    && self.vertical_tabs_panel_open
-                {
-                    self.vertical_tabs_panel.show_settings_popup =
-                        !self.vertical_tabs_panel.show_settings_popup;
-                    ctx.notify();
-                }
-            }
-            SetVerticalTabsDisplayGranularity(granularity) => {
-                let granularity = *granularity;
-                TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    let _ = settings
-                        .vertical_tabs_display_granularity
-                        .set_value(granularity, ctx);
-                });
-                send_telemetry_from_ctx!(
-                    VerticalTabsTelemetryEvent::DisplayOptionChanged(
-                        VerticalTabsDisplayOption::DisplayGranularity(granularity),
-                    ),
-                    ctx
-                );
-                ctx.notify();
-            }
-            SetVerticalTabsTabItemMode(mode) => {
-                let mode = *mode;
-                TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    let _ = settings.vertical_tabs_tab_item_mode.set_value(mode, ctx);
-                });
-                send_telemetry_from_ctx!(
-                    VerticalTabsTelemetryEvent::DisplayOptionChanged(
-                        VerticalTabsDisplayOption::TabItemMode(mode),
-                    ),
-                    ctx
-                );
-                ctx.notify();
-            }
-            SetVerticalTabsViewMode(mode) => {
-                let mode = *mode;
-                TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    let _ = settings.vertical_tabs_view_mode.set_value(mode, ctx);
-                });
-                send_telemetry_from_ctx!(
-                    VerticalTabsTelemetryEvent::DisplayOptionChanged(
-                        VerticalTabsDisplayOption::ViewMode(mode),
-                    ),
-                    ctx
-                );
-                ctx.notify();
-            }
-            SetVerticalTabsPrimaryInfo(primary_info) => {
-                let primary_info = *primary_info;
-                TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    let _ = settings
-                        .vertical_tabs_primary_info
-                        .set_value(primary_info, ctx);
-                });
-                send_telemetry_from_ctx!(
-                    VerticalTabsTelemetryEvent::DisplayOptionChanged(
-                        VerticalTabsDisplayOption::PrimaryInfo(primary_info),
-                    ),
-                    ctx
-                );
-                ctx.notify();
-            }
-            SetVerticalTabsCompactSubtitle(subtitle) => {
-                let subtitle = *subtitle;
-                TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    let _ = settings
-                        .vertical_tabs_compact_subtitle
-                        .set_value(subtitle, ctx);
-                });
-                send_telemetry_from_ctx!(
-                    VerticalTabsTelemetryEvent::DisplayOptionChanged(
-                        VerticalTabsDisplayOption::CompactSubtitle(subtitle),
-                    ),
-                    ctx
-                );
-                ctx.notify();
-            }
-            ToggleVerticalTabsShowPrLink => {
-                let new_value = TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    let new_value = !*settings.vertical_tabs_show_pr_link.value();
-                    let _ = settings
-                        .vertical_tabs_show_pr_link
-                        .set_value(new_value, ctx);
-                    new_value
-                });
-                send_telemetry_from_ctx!(
-                    VerticalTabsTelemetryEvent::DisplayOptionChanged(
-                        VerticalTabsDisplayOption::ShowPrLink(new_value),
-                    ),
-                    ctx
-                );
-                ctx.notify();
-            }
-            ToggleVerticalTabsShowDiffStats => {
-                let new_value = TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    let new_value = !*settings.vertical_tabs_show_diff_stats.value();
-                    let _ = settings
-                        .vertical_tabs_show_diff_stats
-                        .set_value(new_value, ctx);
-                    new_value
-                });
-                send_telemetry_from_ctx!(
-                    VerticalTabsTelemetryEvent::DisplayOptionChanged(
-                        VerticalTabsDisplayOption::ShowDiffStats(new_value),
-                    ),
-                    ctx
-                );
-                ctx.notify();
-            }
-            ToggleVerticalTabsShowDetailsOnHover => {
-                let new_value = TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    let new_value = !*settings.vertical_tabs_show_details_on_hover.value();
-                    let _ = settings
-                        .vertical_tabs_show_details_on_hover
-                        .set_value(new_value, ctx);
-                    new_value
-                });
-                send_telemetry_from_ctx!(
-                    VerticalTabsTelemetryEvent::DisplayOptionChanged(
-                        VerticalTabsDisplayOption::ShowDetailsOnHover(new_value),
-                    ),
-                    ctx
-                );
-                ctx.notify();
-            }
             ClosePanel => {
                 if self.left_panel_view.is_self_or_child_focused(ctx) {
                     self.close_left_panel(ctx);
@@ -20668,11 +19508,10 @@ impl View for Workspace {
                 outer_column.add_child(self.render_tab_bar(self.tab_fixed_width, appearance, app));
             }
             let content = self.render_banner_and_active_tab(app, appearance);
-            // Hide the vertical tab rail for simplified WASM views (notebooks, shared sessions, etc.)
-            let panels_row = self.render_panels(app, Shrinkable::new(1.0, content).finish(), true);
+            let panels_row = self.render_panels(app, Shrinkable::new(1.0, content).finish());
             outer_column.add_child(Shrinkable::new(1.0, panels_row).finish());
             Container::new(outer_column.finish())
-                .with_background(util::get_terminal_background_fill(self.window_id, app))
+                .with_background(util::get_terminal_background_fill(app))
                 .finish()
         } else {
             let mut outer_column = Flex::column();
@@ -20680,10 +19519,10 @@ impl View for Workspace {
                 outer_column.add_child(self.render_tab_bar(self.tab_fixed_width, appearance, app));
             }
             let content = self.render_banner_and_active_tab(app, appearance);
-            let panels_row = self.render_panels(app, Shrinkable::new(1.0, content).finish(), false);
+            let panels_row = self.render_panels(app, Shrinkable::new(1.0, content).finish());
             outer_column.add_child(Shrinkable::new(1.0, panels_row).finish());
             Container::new(outer_column.finish())
-                .with_background(util::get_terminal_background_fill(self.window_id, app))
+                .with_background(util::get_terminal_background_fill(app))
                 .finish()
         };
         let mut stack = Stack::new();
@@ -20740,58 +19579,6 @@ impl View for Workspace {
                 .finish(),
         );
 
-        if !use_simplified_wasm_tab_bar
-            && FeatureFlag::VerticalTabs.is_enabled()
-            && *TabSettings::as_ref(app).use_vertical_tabs
-            && self.vertical_tabs_panel_open
-            && self.vertical_tabs_panel.show_settings_popup
-        {
-            stack.add_positioned_overlay_child(
-                Dismiss::new(render_settings_popup(&self.vertical_tabs_panel, app))
-                    .prevent_interaction_with_other_elements()
-                    .on_dismiss(|ctx, _| {
-                        ctx.dispatch_typed_action(WorkspaceAction::ToggleVerticalTabsSettingsPopup);
-                    })
-                    .finish(),
-                OffsetPositioning::offset_from_save_position_element(
-                    VERTICAL_TABS_SETTINGS_BUTTON_POSITION_ID,
-                    vec2f(0., 4.),
-                    PositionedElementOffsetBounds::WindowByPosition,
-                    PositionedElementAnchor::BottomLeft,
-                    ChildAnchor::TopLeft,
-                ),
-            );
-        }
-
-        if FeatureFlag::VerticalTabs.is_enabled()
-            && *TabSettings::as_ref(app).use_vertical_tabs
-            && self.vertical_tabs_panel_open
-            && let Some(vertical_tabs::DetailSidecarOverlay {
-                anchor_position_id,
-                offset,
-                bounds,
-                parent_anchor,
-                child_anchor,
-                sidecar,
-            }) = render_detail_sidecar(
-                &self.vertical_tabs_panel,
-                self,
-                Self::tabs_panel_side(&TabSettings::as_ref(app).header_toolbar_chip_selection),
-                app,
-            )
-        {
-            stack.add_positioned_overlay_child(
-                sidecar,
-                OffsetPositioning::offset_from_save_position_element(
-                    &anchor_position_id,
-                    offset,
-                    bounds,
-                    parent_anchor,
-                    child_anchor,
-                ),
-            );
-        }
-
         if let Some(position) = self.show_header_toolbar_context_menu
             && let Some(menu) = &self.header_toolbar_context_menu
         {
@@ -20837,207 +19624,68 @@ impl View for Workspace {
         // Conditionally render tab bar menus. These must be added after the tab bar itself
         // (whether stacked inside panels or as an overlay) so that tab bar button save
         // positions are committed to the position cache before these menus read them.
-        if let Some((tab_idx, right_click_menu_anchor)) = self.show_tab_right_click_menu {
-            let is_vertical = FeatureFlag::VerticalTabs.is_enabled()
-                && *TabSettings::as_ref(app).use_vertical_tabs
-                && self.vertical_tabs_panel_open;
-            if tab_bar_mode.has_tab_bar() || is_vertical {
-                let positioning = if is_vertical {
-                    match right_click_menu_anchor {
-                        TabContextMenuAnchor::VerticalTabsKebab => {
-                            // Anchor depends on which side the tabs panel is configured on.
-                            let tabs_side = Self::tabs_panel_side(
-                                &TabSettings::as_ref(app).header_toolbar_chip_selection,
-                            );
-                            let (anchor, child_anchor) = if tabs_side == PanelPosition::Left {
-                                (PositionedElementAnchor::BottomLeft, ChildAnchor::TopLeft)
-                            } else {
-                                (PositionedElementAnchor::BottomRight, ChildAnchor::TopRight)
-                            };
-                            Some(OffsetPositioning::offset_from_save_position_element(
-                                vertical_tabs::vtab_action_buttons_position_id(tab_idx),
-                                vec2f(0., 4.),
-                                PositionedElementOffsetBounds::WindowByPosition,
-                                anchor,
-                                child_anchor,
-                            ))
-                        }
-                        TabContextMenuAnchor::Pointer(position) => {
-                            Some(OffsetPositioning::offset_from_parent(
-                                position,
-                                ParentOffsetBounds::WindowByPosition,
-                                ParentAnchor::TopLeft,
-                                ChildAnchor::TopLeft,
-                            ))
-                        }
-                    }
-                } else {
-                    match right_click_menu_anchor {
-                        TabContextMenuAnchor::Pointer(position) => {
-                            Some(OffsetPositioning::offset_from_parent(
-                                position,
-                                horizontal_menu_bounds,
-                                ParentAnchor::TopLeft,
-                                ChildAnchor::TopLeft,
-                            ))
-                        }
-                        // The kebab anchor only exists in the vertical tabs panel.
-                        TabContextMenuAnchor::VerticalTabsKebab => None,
-                    }
-                };
-                if let Some(positioning) = positioning {
-                    stack.add_positioned_overlay_child(
-                        ChildView::new(&self.tab_right_click_menu).finish(),
-                        positioning,
-                    );
-                }
-
-                self.add_move_to_group_sidecar_overlay(&mut stack, app);
-            }
+        if let Some((_, position)) = self.show_tab_right_click_menu
+            && tab_bar_mode.has_tab_bar()
+        {
+            stack.add_positioned_overlay_child(
+                ChildView::new(&self.tab_right_click_menu).finish(),
+                OffsetPositioning::offset_from_parent(
+                    position,
+                    horizontal_menu_bounds,
+                    ParentAnchor::TopLeft,
+                    ChildAnchor::TopLeft,
+                ),
+            );
+            self.add_move_to_group_sidecar_overlay(&mut stack, app);
         }
-
-        // Multi-tab selection menu (reuses the `tab_right_click_menu` view).
-        // Rendered for both the horizontal tab bar and the vertical tabs panel
-        // — the right-click handlers on both surfaces dispatch the same action.
-        if let Some((_tab_idx, anchor)) = self.show_tab_selection_right_click_menu {
-            let is_vertical = FeatureFlag::VerticalTabs.is_enabled()
-                && *TabSettings::as_ref(app).use_vertical_tabs
-                && self.vertical_tabs_panel_open;
-            if tab_bar_mode.has_tab_bar() || is_vertical {
-                let position = match anchor {
-                    TabContextMenuAnchor::Pointer(position) => position,
-                    // The selection menu is never opened via the kebab button.
-                    TabContextMenuAnchor::VerticalTabsKebab => Vector2F::zero(),
-                };
-                let bounds = if is_vertical {
-                    ParentOffsetBounds::WindowByPosition
-                } else {
-                    horizontal_menu_bounds
-                };
-                stack.add_positioned_overlay_child(
-                    ChildView::new(&self.tab_right_click_menu).finish(),
-                    OffsetPositioning::offset_from_parent(
-                        position,
-                        bounds,
-                        ParentAnchor::TopLeft,
-                        ChildAnchor::TopLeft,
-                    ),
-                );
-
-                self.add_move_to_group_sidecar_overlay(&mut stack, app);
-            }
+        if let Some((_, position)) = self.show_tab_selection_right_click_menu
+            && tab_bar_mode.has_tab_bar()
+        {
+            stack.add_positioned_overlay_child(
+                ChildView::new(&self.tab_right_click_menu).finish(),
+                OffsetPositioning::offset_from_parent(
+                    position,
+                    horizontal_menu_bounds,
+                    ParentAnchor::TopLeft,
+                    ChildAnchor::TopLeft,
+                ),
+            );
+            self.add_move_to_group_sidecar_overlay(&mut stack, app);
         }
 
         // Tab group more-options menu (reuses the `tab_right_click_menu` view).
-        if let Some((group_id, anchor)) = self.show_tab_group_right_click_menu {
-            let is_vertical = FeatureFlag::VerticalTabs.is_enabled()
-                && *TabSettings::as_ref(app).use_vertical_tabs
-                && self.vertical_tabs_panel_open;
-            let positioning = match (is_vertical, anchor) {
-                (true, TabContextMenuAnchor::VerticalTabsKebab) => {
-                    let tabs_side = Self::tabs_panel_side(
-                        &TabSettings::as_ref(app).header_toolbar_chip_selection,
-                    );
-                    let (anchor, child_anchor) = if tabs_side == PanelPosition::Left {
-                        (PositionedElementAnchor::BottomLeft, ChildAnchor::TopLeft)
-                    } else {
-                        (PositionedElementAnchor::BottomRight, ChildAnchor::TopRight)
-                    };
-                    Some(OffsetPositioning::offset_from_save_position_element(
-                        vertical_tabs::vtab_group_kebab_position_id(group_id),
-                        vec2f(0., 4.),
-                        PositionedElementOffsetBounds::WindowByPosition,
-                        anchor,
-                        child_anchor,
-                    ))
-                }
-                (true, TabContextMenuAnchor::Pointer(position)) => {
-                    Some(OffsetPositioning::offset_from_parent(
-                        position,
-                        ParentOffsetBounds::WindowByPosition,
-                        ParentAnchor::TopLeft,
-                        ChildAnchor::TopLeft,
-                    ))
-                }
-                // Horizontal tab bar: the group header's right-click opens the
-                // menu at the pointer (matching the per-tab menu's Pointer arm).
-                (false, TabContextMenuAnchor::Pointer(position)) => {
-                    tab_bar_mode.has_tab_bar().then(|| {
-                        OffsetPositioning::offset_from_parent(
-                            position,
-                            horizontal_menu_bounds,
-                            ParentAnchor::TopLeft,
-                            ChildAnchor::TopLeft,
-                        )
-                    })
-                }
-                // The kebab anchor only exists in the vertical tabs panel.
-                (false, TabContextMenuAnchor::VerticalTabsKebab) => None,
-            };
-            if let Some(positioning) = positioning {
-                stack.add_positioned_overlay_child(
-                    ChildView::new(&self.tab_right_click_menu).finish(),
-                    positioning,
-                );
-            }
+        if let Some((_, position)) = self.show_tab_group_right_click_menu
+            && tab_bar_mode.has_tab_bar()
+        {
+            stack.add_positioned_overlay_child(
+                ChildView::new(&self.tab_right_click_menu).finish(),
+                OffsetPositioning::offset_from_parent(
+                    position,
+                    horizontal_menu_bounds,
+                    ParentAnchor::TopLeft,
+                    ChildAnchor::TopLeft,
+                ),
+            );
         }
 
-        // Render the new session dropdown menu. This is outside the tab bar visibility
-        // gate because it can also be opened from the vertical tabs panel.
         if let Some(menu_anchor) = self.show_new_session_dropdown_menu {
-            let is_vertical = FeatureFlag::VerticalTabs.is_enabled()
-                && *TabSettings::as_ref(app).use_vertical_tabs
-                && self.vertical_tabs_panel_open;
-
-            match (is_vertical, menu_anchor) {
-                (true, NewSessionMenuAnchor::AddTabButton(_)) => {
-                    // Anchor the menu below the vertical-tabs + button. The anchor
-                    // side mirrors which side the tabs panel itself is on, so the
-                    // menu always expands inward and stays inside the window.
-                    let tabs_side = Self::tabs_panel_side(
-                        &TabSettings::as_ref(app).header_toolbar_chip_selection,
-                    );
-                    let (anchor, child_anchor) = match tabs_side {
-                        PanelPosition::Left => {
-                            (PositionedElementAnchor::BottomLeft, ChildAnchor::TopLeft)
-                        }
-                        PanelPosition::Right => {
-                            (PositionedElementAnchor::BottomRight, ChildAnchor::TopRight)
-                        }
-                    };
-                    stack.add_positioned_overlay_child(
-                        ChildView::new(&self.new_session_dropdown_menu).finish(),
-                        OffsetPositioning::offset_from_save_position_element(
-                            vertical_tabs::VERTICAL_TABS_ADD_TAB_POSITION_ID,
-                            vec2f(0., NEW_SESSION_MENU_VERTICAL_BUTTON_OFFSET_Y),
-                            PositionedElementOffsetBounds::WindowBySize,
-                            anchor,
-                            child_anchor,
-                        ),
-                    );
-                }
-                (true, NewSessionMenuAnchor::Pointer(_))
-                | (false, NewSessionMenuAnchor::AddTabButton(_))
-                | (false, NewSessionMenuAnchor::Pointer(_)) => {
-                    // TODO(CORE-2300): In the new version of the shell selector, this is not a
-                    // context menu but a dropdown. Since it is quite wide, we need to reposition
-                    // it so it does not render outside the bounds of the window.
-                    let bounds = if FeatureFlag::ShellSelector.is_enabled() {
-                        ParentOffsetBounds::WindowByPosition
-                    } else {
-                        ParentOffsetBounds::Unbounded
-                    };
-                    stack.add_positioned_overlay_child(
-                        ChildView::new(&self.new_session_dropdown_menu).finish(),
-                        OffsetPositioning::offset_from_parent(
-                            menu_anchor.position(),
-                            bounds,
-                            ParentAnchor::TopLeft,
-                            ChildAnchor::TopLeft,
-                        ),
-                    );
-                }
-            }
+            // TODO(CORE-2300): In the new version of the shell selector, this is not a
+            // context menu but a dropdown. Since it is quite wide, we need to reposition
+            // it so it does not render outside the bounds of the window.
+            let bounds = if FeatureFlag::ShellSelector.is_enabled() {
+                ParentOffsetBounds::WindowByPosition
+            } else {
+                ParentOffsetBounds::Unbounded
+            };
+            stack.add_positioned_overlay_child(
+                ChildView::new(&self.new_session_dropdown_menu).finish(),
+                OffsetPositioning::offset_from_parent(
+                    menu_anchor.position(),
+                    bounds,
+                    ParentAnchor::TopLeft,
+                    ChildAnchor::TopLeft,
+                ),
+            );
 
             // Sidecar menu for submenu parents (New worktree config).
             if self.show_new_session_sidecar {
@@ -21432,20 +20080,14 @@ impl View for Workspace {
 
         let mut stack = Stack::new();
         let theme = appearance.theme();
-        let window_settings = WindowSettings::as_ref(app);
-        let background_opacity = window_settings
-            .background_opacity
-            .effective_opacity(self.window_id, app);
 
         match theme.background_image() {
             Some(img) => {
-                let opacity_ratio = background_opacity as f32 / 100.;
                 stack.add_child(
                     Shrinkable::new(
                         1.,
                         Image::new(img.source(), CacheOption::Original)
                             .cover()
-                            .with_opacity(opacity_ratio)
                             .with_corner_radius(window_corner_radius)
                             .finish(),
                     )
@@ -21454,11 +20096,7 @@ impl View for Workspace {
                 stack.add_child(workspace.finish());
             }
             _ => {
-                stack.add_child(
-                    workspace
-                        .with_background(theme.surface_2().with_opacity(background_opacity))
-                        .finish(),
-                );
+                stack.add_child(workspace.with_background(theme.surface_2()).finish());
             }
         }
 
@@ -21512,42 +20150,9 @@ impl View for Workspace {
         }
 
         // Add workspace-wide UI event handling.
-        let stack = if FeatureFlag::VerticalTabs.is_enabled()
-            && *TabSettings::as_ref(app).use_vertical_tabs
-            && self.vertical_tabs_panel_open
-            // The vertical-tabs detail sidecar can become stale if the pointer moves through a
-            // covered region (for example, its scrollbar gutter) and the row/sidecar hoverables
-            // do not observe the expected hover-out transition. Install a workspace-root
-            // mouse-move observer only while a detail sidecar is active so we can clear that
-            // stale visibility without paying this cost during ordinary vertical-tabs usage.
-            && self.vertical_tabs_panel.has_active_detail_target()
-        {
-            // The workspace root uses this handle bundle to compare the live mouse position
-            // against the source row rect, sidecar rect, and safe triangle, then hide the
-            // sidecar when the pointer has genuinely left all valid keep-open regions.
-            let detail_hover_state = self.vertical_tabs_panel.detail_hover_state(self.window_id);
-            EventHandler::new(stack.finish())
-                .with_always_handle()
-                .on_mouse_in(
-                    move |ctx, app, position| {
-                        if detail_hover_state.reconcile_visibility_for_mouse_position(position, app)
-                        {
-                            ctx.notify();
-                        }
-                        DispatchEventResult::PropagateToParent
-                    },
-                    Some(MouseInBehavior {
-                        fire_on_synthetic_events: false,
-                        fire_when_covered: true,
-                    }),
-                )
-                .finish()
-        } else {
-            stack.finish()
-        };
 
         #[cfg_attr(not(any(windows, target_os = "linux")), allow(unused_mut))]
-        let mut event_handler = EventHandler::new(stack);
+        let mut event_handler = EventHandler::new(stack.finish());
 
         #[cfg(any(windows, target_os = "linux"))]
         {
@@ -21557,14 +20162,7 @@ impl View for Workspace {
                         return DispatchEventResult::PropagateToParent;
                     }
 
-                    // If the control key is being held, scrolling should scale the zoom level or font size
-                    if FeatureFlag::UIZoom.is_enabled() {
-                        if delta.y() > 0.0 {
-                            ctx.dispatch_typed_action(WorkspaceAction::IncreaseZoom);
-                        } else if delta.y() < 0.0 {
-                            ctx.dispatch_typed_action(WorkspaceAction::DecreaseZoom);
-                        }
-                    } else if delta.y() > 0.0 {
+                    if delta.y() > 0.0 {
                         ctx.dispatch_typed_action(WorkspaceAction::IncreaseFontSize);
                     } else if delta.y() < 0.0 {
                         ctx.dispatch_typed_action(WorkspaceAction::DecreaseFontSize);
@@ -21635,7 +20233,6 @@ impl Workspace {
         let left_panel_open = pane_group.read(ctx, |pg, _| pg.left_panel_open);
         let right_panel_open = pane_group.read(ctx, |pg, _| pg.right_panel_open);
         let is_right_panel_maximized = pane_group.read(ctx, |pg, _| pg.is_right_panel_maximized);
-        let vertical_tabs_panel_open = self.vertical_tabs_panel_open;
 
         Some(TransferredTab {
             pane_group,
@@ -21645,7 +20242,6 @@ impl Workspace {
             right_panel_open,
             is_right_panel_maximized,
             draggable_state,
-            vertical_tabs_panel_open,
         })
     }
 
@@ -21826,15 +20422,8 @@ impl Workspace {
             return self.tabs.len();
         };
 
-        // Pre-compute the bounding rect of the active tab presentation
-        // (vertical tabs panel or horizontal tab bar) so we can defensively
-        // reject `tab_position_<index>` cache entries that don't lie within
-        // it. This guards `tab_insertion_index_for_cursor` against any future
-        // overlay / chip / preview that accidentally shares a SavePosition
-        // key with a real tab — see the `for_drag_ghost` flag on
-        // `TabComponent` and `vertical_tabs::render_tab_group_internal` for
-        // the original offender (the cross-window drag ghost chip).
-        let tab_bar_rects = tab_bar_rects_for_window(window_id, ctx);
+        // Ignore cached tab positions from a drag preview outside this window's tab bar.
+        let tab_bar = ctx.element_position_by_id_at_last_frame(window_id, TAB_BAR_POSITION_ID);
 
         let cursor_in_window = cursor_position_on_screen - window_bounds.origin();
 
@@ -21858,7 +20447,7 @@ impl Workspace {
                         // the tab bar (e.g. the floating chip that follows the
                         // cursor anywhere in the window) gets rejected.
                         if tab_position.width() > MIN_VISIBLE_TAB_WIDTH
-                            && rect_is_within_tab_bar(tab_position, &tab_bar_rects)
+                            && tab_bar.is_none_or(|bar| bar.contains_point(tab_position.center()))
                         {
                             visible_tabs.push((index, tab_position));
                         }
@@ -21871,7 +20460,7 @@ impl Workspace {
                 } => {
                     if let Some(container_rect) = group_container_rect(window_id, group_id, ctx)
                         && container_rect.width() > MIN_VISIBLE_TAB_WIDTH
-                        && rect_is_within_tab_bar(container_rect, &tab_bar_rects)
+                        && tab_bar.is_none_or(|bar| bar.contains_point(container_rect.center()))
                     {
                         visible_tabs.push((first_index, container_rect));
                     }
@@ -21883,29 +20472,9 @@ impl Workspace {
             return self.tabs.len();
         }
 
-        // Detect orientation from the axis with the larger spread between the
-        // first and last row centers (vertical panels stack along Y). With
-        // only one row there is no spread to compare, so fall back to whether
-        // the vertical-tabs panel is open.
-        let is_vertical = if visible_tabs.len() >= 2 {
-            let first = visible_tabs[0].1.center();
-            let last = visible_tabs.last().expect("non-empty").1.center();
-            (last.y() - first.y()).abs() > (last.x() - first.x()).abs()
-        } else {
-            self.vertical_tabs_panel_open
-        };
-
-        if is_vertical {
-            for (index, tab_position) in &visible_tabs {
-                if cursor_in_window.y() < tab_position.center().y() {
-                    return *index;
-                }
-            }
-        } else {
-            for (index, tab_position) in &visible_tabs {
-                if cursor_in_window.x() < tab_position.center().x() {
-                    return *index;
-                }
+        for (index, tab_position) in &visible_tabs {
+            if cursor_in_window.x() < tab_position.center().x() {
+                return *index;
             }
         }
 
@@ -22158,30 +20727,15 @@ impl Workspace {
         if current_index >= self.tabs.len() {
             return;
         }
-        // Only detach when the drag leaves the active tab presentation on its
-        // perpendicular axis. `tab_bar_rects_for_window` returns just the rect
-        // for the layout that actually holds the tabs (the vertical panel in
-        // vertical-tabs mode, otherwise the horizontal bar), so a vertical
-        // reorder — which moves along Y inside the vertical panel — is tested
-        // on the panel's X axis and won't spuriously trip the detach.
-        let drag_center = position.center();
-        let rects = tab_bar_rects_for_window(ctx.window_id(), ctx);
-        let is_drag_outside_tab_bar = if rects.is_empty() {
-            // No rect laid out yet (first frame); fall back to the horizontal
-            // bar's hardcoded height.
-            let drag_y = position.min_y();
-            !(-DETACH_SENSITIVITY..=tab_bar_height() + DETACH_SENSITIVITY).contains(&drag_y)
+        let is_drag_outside_tab_bar = if let Some(rect) =
+            ctx.element_position_by_id_at_last_frame(ctx.window_id(), TAB_BAR_POSITION_ID)
+        {
+            let y = position.center().y();
+            y < rect.min_y() - DETACH_SENSITIVITY || y > rect.max_y() + DETACH_SENSITIVITY
         } else {
-            rects.into_iter().all(|rect| {
-                let is_vertical = rect.height() > rect.width();
-                if is_vertical {
-                    drag_center.x() < rect.min_x() - DETACH_SENSITIVITY
-                        || drag_center.x() > rect.max_x() + DETACH_SENSITIVITY
-                } else {
-                    drag_center.y() < rect.min_y() - DETACH_SENSITIVITY
-                        || drag_center.y() > rect.max_y() + DETACH_SENSITIVITY
-                }
-            })
+            // The first frame has no measured tab bar yet.
+            !(-DETACH_SENSITIVITY..=tab_bar_height() + DETACH_SENSITIVITY)
+                .contains(&position.min_y())
         };
 
         if CrossWindowTabDrag::as_ref(ctx).is_active() {
@@ -22204,13 +20758,7 @@ impl Workspace {
                     // the normal reorder path below: the placeholder is
                     // detached mid cross-window drag and shouldn't churn group
                     // membership.
-                    let use_vertical_tabs = FeatureFlag::VerticalTabs.is_enabled()
-                        && *TabSettings::as_ref(ctx).use_vertical_tabs;
-                    let new_index = if use_vertical_tabs {
-                        self.calculate_updated_tab_index_vertical(current_index, position, ctx)
-                    } else {
-                        self.calculate_updated_tab_index(current_index, position, ctx)
-                    };
+                    let new_index = self.calculate_updated_tab_index(current_index, position, ctx);
                     if new_index != current_index {
                         // Do not allow the placeholder to cross the pinned/unpinned
                         // boundary, matching the constraint enforced by the normal
@@ -22271,12 +20819,6 @@ impl Workspace {
                 position.center() - vec2f(position.min_x(), position.min_y());
             let source_window_id = ctx.window_id();
 
-            // Capture the source layout (vertical tabs panel vs horizontal
-            // tab bar) and the rendered tab's element size at drag-start.
-            // Both are frozen for the duration of the drag so the floating
-            // ghost chip mirrors what was on screen when the drag began,
-            // even if the user toggles their layout mid-drag.
-            let was_vertical_layout = uses_vertical_tabs(ctx);
             let source_element_size = ctx
                 .element_position_by_id(tab_position_id(current_index))
                 .map(|rect| rect.size())
@@ -22298,7 +20840,6 @@ impl Workspace {
                         initial_drag_center_offset,
                         window_size,
                         last_known_target_tab_origin_in_window,
-                        was_vertical_layout,
                         source_element_size,
                     );
                 });
@@ -22327,7 +20868,6 @@ impl Workspace {
                         window_size,
                         last_known_target_tab_origin_in_window,
                         preview_window_id,
-                        was_vertical_layout,
                         source_element_size,
                     );
                 });
@@ -22346,22 +20886,15 @@ impl Workspace {
             return;
         }
 
-        let use_vertical_tabs =
-            FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs;
         let groups_enabled = FeatureFlag::GroupedTabs.is_enabled();
 
         if groups_enabled {
             // Reassign membership when the dragged tab enters a different
             // expanded group. Collapsed groups are handled by the safety-net
             // hop below so we don't drop into it.
-            let midpoint_drag = if use_vertical_tabs {
-                (position.min_y() + position.max_y()) / 2.
-            } else {
-                (position.min_x() + position.max_x()) / 2.
-            };
+            let midpoint_drag = position.center().x();
             let source_group = self.tabs[current_index].group_id;
-            let hovered_group =
-                self.target_group_at_axis(midpoint_drag, source_group, use_vertical_tabs, ctx);
+            let hovered_group = self.target_group_at_axis(midpoint_drag, source_group, ctx);
             let expanded_target =
                 hovered_group.filter(|gid| !self.tab_groups.get(gid).is_some_and(|g| g.collapsed));
             // A pinned tab keeps its individual pin while dragging over a
@@ -22404,12 +20937,7 @@ impl Workspace {
                 // `DropTab` handler).
                 self.assign_tab_to_group(current_index, expanded_target, ctx);
 
-                // Hop into the target group's contiguous block so the group
-                // stays one rendered container. Vertical tab rendering only
-                // groups consecutive tabs, so leaving `current_index` outside
-                // the block would split the group across the panel. Land at the
-                // near edge: the front when entering from above/left, the end
-                // when entering from below/right.
+                // Enter at the near edge to keep all members of the group contiguous.
                 if let Some((first, last)) = target_group_range {
                     let insert_at = if current_index < first {
                         first - 1
@@ -22428,11 +20956,7 @@ impl Workspace {
             }
         }
 
-        let new_index = if use_vertical_tabs {
-            self.calculate_updated_tab_index_vertical(current_index, position, ctx)
-        } else {
-            self.calculate_updated_tab_index(current_index, position, ctx)
-        };
+        let new_index = self.calculate_updated_tab_index(current_index, position, ctx);
 
         if new_index != current_index {
             // Do not allow a tab to swap places with a neighbouring tab if the
@@ -22576,7 +21100,7 @@ impl Workspace {
         // directly) so members of a collapsed group fall back to the group's
         // visible container rect instead of their stale last-expanded rect.
         let maybe_left_tab = if current_index > 0 {
-            self.neighbor_drag_rect(current_index - 1, false, ctx)
+            self.neighbor_drag_rect(current_index - 1, ctx)
         } else {
             None
         };
@@ -22587,7 +21111,7 @@ impl Workspace {
         }
 
         let maybe_right_tab = if current_index < self.tabs.len() - 1 {
-            self.neighbor_drag_rect(current_index + 1, false, ctx)
+            self.neighbor_drag_rect(current_index + 1, ctx)
         } else {
             None
         };
@@ -22595,45 +21119,6 @@ impl Workspace {
             && midpoint_drag_x > tab_position.min_x()
         {
             return current_index + 1;
-        }
-
-        current_index
-    }
-
-    /// Y-axis variant of `calculate_updated_tab_index` for vertical tab layout.
-    ///
-    /// Uses midpoint-of-neighbor thresholds rather than edge thresholds to prevent
-    /// oscillation when groups have different heights.
-    fn calculate_updated_tab_index_vertical(
-        &self,
-        current_index: usize,
-        drag_position: RectF,
-        ctx: &mut ViewContext<Self>,
-    ) -> usize {
-        let midpoint_drag_y = (drag_position.min_y() + drag_position.max_y()) / 2.;
-
-        let maybe_above_tab = if current_index > 0 {
-            self.neighbor_drag_rect(current_index - 1, true, ctx)
-        } else {
-            None
-        };
-        if let Some(tab_position) = maybe_above_tab {
-            let neighbor_midpoint_y = (tab_position.min_y() + tab_position.max_y()) / 2.;
-            if midpoint_drag_y < neighbor_midpoint_y {
-                return current_index - 1;
-            }
-        }
-
-        let maybe_below_tab = if current_index < self.tabs.len() - 1 {
-            self.neighbor_drag_rect(current_index + 1, true, ctx)
-        } else {
-            None
-        };
-        if let Some(tab_position) = maybe_below_tab {
-            let neighbor_midpoint_y = (tab_position.min_y() + tab_position.max_y()) / 2.;
-            if midpoint_drag_y > neighbor_midpoint_y {
-                return current_index + 1;
-            }
         }
 
         current_index
@@ -22656,9 +21141,8 @@ impl Workspace {
         };
         // Resolve the group along whichever axis the active tab bar uses, then
         // clamp ungrouped insertions out of the pinned region below.
-        let is_vertical = uses_vertical_tabs(ctx);
         let group = if FeatureFlag::GroupedTabs.is_enabled() {
-            self.insertion_group(index, drag_position.center(), is_vertical, ctx)
+            self.insertion_group(index, drag_position.center(), ctx)
         } else {
             None
         };
@@ -22683,7 +21167,6 @@ impl Workspace {
         &self,
         index: usize,
         cursor: Vector2F,
-        is_vertical: bool,
         ctx: &mut ViewContext<Self>,
     ) -> Option<TabGroupId> {
         for (group_id, group) in &self.tab_groups {
@@ -22697,31 +21180,20 @@ impl Workspace {
             if index < first || index > last + 1 {
                 continue;
             }
-            let position_id = if is_vertical {
-                vtab_group_position_id(*group_id)
-            } else {
-                htab_group_position_id(*group_id)
-            };
+            let position_id = htab_group_position_id(*group_id);
             let Some(group_rect) = ctx.element_position_by_id(position_id) else {
                 continue;
             };
             // Project the group rect and cursor onto the active axis.
-            let (group_start, group_end, cursor_pos) = if is_vertical {
-                (group_rect.min_y(), group_rect.max_y(), cursor.y())
-            } else {
-                (group_rect.min_x(), group_rect.max_x(), cursor.x())
-            };
+            let (group_start, group_end, cursor_pos) =
+                (group_rect.min_x(), group_rect.max_x(), cursor.x());
             // "Before the group" is the leading half of the header (before the
             // first member's leading edge); everything past that, to the group's
             // trailing edge, joins the group.
             let in_group_start = ctx
                 .element_position_by_id(tab_position_id(first))
                 .map(|first_rect| {
-                    let first_start = if is_vertical {
-                        first_rect.min_y()
-                    } else {
-                        first_rect.min_x()
-                    };
+                    let first_start = first_rect.min_x();
                     (group_start + first_start) / 2.
                 })
                 .unwrap_or(group_start);
@@ -22732,35 +21204,18 @@ impl Workspace {
         None
     }
 
-    /// Returns the group the dragged tab is over along the active axis so it can
-    /// join it, or `None`. Vertical tabs inset both ends of the group rect by a
-    /// fixed margin (`LEADING_EDGE_MARGIN` / `TRAILING_EDGE_MARGIN`). Horizontal
-    /// tabs pivot entering and leaving on the header's midpoint; the trailing
-    /// edge anchors on the trailing spacer, since tab groups resize dynamically.
+    /// Expanded groups use the header midpoint and the trailing spacer as drop thresholds.
     fn target_group_at_axis(
         &self,
         cursor: f32,
         source_group: Option<TabGroupId>,
-        is_vertical: bool,
         ctx: &mut ViewContext<Self>,
     ) -> Option<TabGroupId> {
-        const LEADING_EDGE_MARGIN: f32 = 4.0;
-        const TRAILING_EDGE_MARGIN: f32 = 8.0;
         self.tab_groups.keys().copied().find(|group_id| {
-            let id = if is_vertical {
-                vtab_group_position_id(*group_id)
-            } else {
-                htab_group_position_id(*group_id)
-            };
+            let id = htab_group_position_id(*group_id);
             let Some(rect) = ctx.element_position_by_id(id) else {
                 return false;
             };
-
-            // Vertical tabs: fixed margin at each end of the group rect.
-            if is_vertical {
-                return rect.min_y() + LEADING_EDGE_MARGIN <= cursor
-                    && cursor <= rect.max_y() - TRAILING_EDGE_MARGIN;
-            }
 
             // An expanded group lays out as [header][spacer][members][spacer].
             let collapsed = self
@@ -22810,7 +21265,6 @@ impl Workspace {
     fn neighbor_drag_rect(
         &self,
         neighbor_index: usize,
-        is_vertical: bool,
         ctx: &mut ViewContext<Self>,
     ) -> Option<RectF> {
         let neighbor_group_id = self.tabs.get(neighbor_index).and_then(|t| t.group_id);
@@ -22820,11 +21274,7 @@ impl Workspace {
 
         if neighbor_in_collapsed_group {
             let group_id = neighbor_group_id.unwrap();
-            let id = if is_vertical {
-                vtab_group_position_id(group_id)
-            } else {
-                htab_group_position_id(group_id)
-            };
+            let id = htab_group_position_id(group_id);
             return ctx.element_position_by_id(id);
         }
 
@@ -22840,20 +21290,15 @@ impl Workspace {
     fn group_swap_threshold_rect(
         &self,
         neighbor_index: usize,
-        is_vertical: bool,
         ctx: &mut ViewContext<Self>,
     ) -> Option<RectF> {
         if let Some(group_id) = self.tabs.get(neighbor_index).and_then(|t| t.group_id) {
-            let id = if is_vertical {
-                vtab_group_position_id(group_id)
-            } else {
-                htab_group_position_id(group_id)
-            };
+            let id = htab_group_position_id(group_id);
             if let Some(rect) = ctx.element_position_by_id(id) {
                 return Some(rect);
             }
         }
-        self.neighbor_drag_rect(neighbor_index, is_vertical, ctx)
+        self.neighbor_drag_rect(neighbor_index, ctx)
     }
 
     /// Swaps the group's entire member block with its preceding/following
@@ -22878,19 +21323,10 @@ impl Workspace {
         // boundary are skipped below: a pinned group must stay in the pinned
         // prefix and an unpinned group must stay out of it.
         let group_pinned = self.tab_groups.get(&group_id).is_some_and(|g| g.pinned);
-        let is_vertical = uses_vertical_tabs(ctx);
         let group_center = position.center();
         let group_collapsed = self.tab_groups.get(&group_id).is_some_and(|g| g.collapsed);
-        let center_anchor = if is_vertical {
-            group_center.y()
-        } else {
-            group_center.x()
-        };
-        let cursor_anchor = if is_vertical {
-            cursor_position.y()
-        } else {
-            cursor_position.x()
-        };
+        let center_anchor = group_center.x();
+        let cursor_anchor = cursor_position.x();
         // Expanded: cursor leads toward the start, center toward the end.
         // Collapsed groups are one tab wide, so both directions use the center.
         let (start_anchor, end_anchor) = if group_collapsed {
@@ -22900,18 +21336,14 @@ impl Workspace {
         };
 
         let swap_before_threshold = |rect: RectF, neighbor_is_group: bool| -> f32 {
-            if is_vertical {
-                (rect.min_y() + rect.max_y()) / 2.
-            } else if neighbor_is_group {
+            if neighbor_is_group {
                 (rect.min_x() + rect.max_x()) / 2.
             } else {
                 rect.max_x()
             }
         };
         let swap_after_threshold = |rect: RectF, neighbor_is_group: bool| -> f32 {
-            if is_vertical {
-                (rect.min_y() + rect.max_y()) / 2.
-            } else if neighbor_is_group {
+            if neighbor_is_group {
                 (rect.min_x() + rect.max_x()) / 2.
             } else {
                 rect.min_x()
@@ -22924,7 +21356,7 @@ impl Workspace {
         if first > 0 && self.is_tab_effectively_pinned(&self.tabs[first - 1]) == group_pinned {
             let before_index = first - 1;
             let neighbor_is_group = self.tabs[before_index].group_id.is_some();
-            if let Some(rect) = self.group_swap_threshold_rect(before_index, is_vertical, ctx)
+            if let Some(rect) = self.group_swap_threshold_rect(before_index, ctx)
                 && start_anchor < swap_before_threshold(rect, neighbor_is_group)
             {
                 let target = if let Some(other_gid) = self.tabs[before_index].group_id {
@@ -22949,7 +21381,7 @@ impl Workspace {
         {
             let after_index = last + 1;
             let neighbor_is_group = self.tabs[after_index].group_id.is_some();
-            if let Some(rect) = self.group_swap_threshold_rect(after_index, is_vertical, ctx)
+            if let Some(rect) = self.group_swap_threshold_rect(after_index, ctx)
                 && end_anchor > swap_after_threshold(rect, neighbor_is_group)
             {
                 let after_block_last = if let Some(other_gid) = self.tabs[after_index].group_id {
@@ -23060,11 +21492,8 @@ fn render_group_member_icon_collage(
             .finish(),
     );
     for (idx, kind) in kinds.iter().take(count).enumerate() {
-        let mini = vertical_tabs::render_summary_pane_kind_icon_circle(
-            kind.clone(),
-            icon_diameter,
-            appearance,
-        );
+        let mini =
+            tab_bar::render_summary_pane_kind_icon_circle(kind.clone(), icon_diameter, appearance);
 
         // Ambient icons place their brand circle at the top-left of a total_size
         // element (leaving room for the cloud badge). Shift right-down by
@@ -23095,9 +21524,7 @@ fn render_group_member_icon_collage(
 }
 
 /// Dedupes pane kinds by `SummaryPaneKind` equality, ordered by
-/// `creation_order_id`, and takes the first `max_count`. Shared between
-/// the vertical-tabs Summary icon pair and the horizontal tab-group collage
-/// so both views select icons consistently for the same panes.
+/// `creation_order_id`, and takes the first `max_count` for the tab group icon.
 fn select_unique_pane_kinds(
     pane_kinds: impl IntoIterator<Item = (EntityId, SummaryPaneKind)>,
     max_count: usize,
@@ -23139,55 +21566,9 @@ fn group_member_index_range(tabs: &[TabData], group_id: TabGroupId) -> Option<(u
     Some((first, last))
 }
 
-/// Returns `true` when `group_id` has exactly one member in `tabs`. Shared
-/// by both horizontal and vertical tab rendering to detect the "sole grouped
-/// member" case, where the per-tab `Draggable` is suppressed so the parent
-/// group's `Draggable` picks up the drag — dragging the only member of a
-/// group drags the entire group rather than orphaning it.
+/// Dragging the only tab in a group moves the entire group.
 pub(super) fn group_has_single_member(tabs: &[TabData], group_id: TabGroupId) -> bool {
     group_member_index_range(tabs, group_id).is_some_and(|(first, last)| first == last)
-}
-
-/// Returns the save-position id of the tab presentation laid out for the
-/// current tab layout: the vertical tabs panel when vertical tabs are in use,
-/// otherwise the horizontal tab bar.
-///
-/// Uses the shared `uses_vertical_tabs` predicate — the same
-/// `FeatureFlag::VerticalTabs` + `use_vertical_tabs` check the tab bar uses to
-/// decide what to render (see `render_tab_bar_contents`) — so the id always
-/// points at wherever the tab strip is actually shown.
-pub(crate) fn active_tab_bar_position_id(app: &AppContext) -> &'static str {
-    if uses_vertical_tabs(app) {
-        VERTICAL_TABS_PANEL_POSITION_ID
-    } else {
-        TAB_BAR_POSITION_ID
-    }
-}
-
-/// Returns the tab-bar rect for `window_id`'s **active** tab layout, or an
-/// empty `Vec` if that presentation isn't laid out this frame.
-///
-/// Only the active presentation is a valid cross-window drop zone. In
-/// vertical-tabs mode the tabs live in the vertical panel and the horizontal
-/// bar at the top renders only toolbar controls (no tab strip), so it must
-/// not register as a drop target; in horizontal-tabs mode the reverse holds.
-/// Returning the inactive presentation's rect would light up a spurious
-/// insertion placeholder when a tab is dragged over it. Returned as a `Vec`
-/// (at most one rect) so callers can iterate uniformly.
-pub(crate) fn tab_bar_rects_for_window(window_id: WindowId, app: &AppContext) -> Vec<RectF> {
-    app.element_position_by_id_at_last_frame(window_id, active_tab_bar_position_id(app))
-        .into_iter()
-        .collect()
-}
-
-// Checks that the tab/group rect is not clipped by overflow area
-// (width below `MIN_VISIBLE_TAB_WIDTH`) and that the rect position
-// is inside at least one of the tab-bar-equivalent rects.
-fn rect_is_within_tab_bar(rect: RectF, tab_bar_rects: &[RectF]) -> bool {
-    tab_bar_rects.is_empty()
-        || tab_bar_rects
-            .iter()
-            .any(|tb| tb.contains_point(rect.center()))
 }
 
 /// Last-frame container rect for a tab group (collapsed or expanded). Reads the
@@ -23197,11 +21578,7 @@ fn group_container_rect(
     group_id: TabGroupId,
     app: &AppContext,
 ) -> Option<RectF> {
-    let position_id = if uses_vertical_tabs(app) {
-        vtab_group_position_id(group_id)
-    } else {
-        htab_group_position_id(group_id)
-    };
+    let position_id = htab_group_position_id(group_id);
     app.element_position_by_id_at_last_frame(window_id, position_id)
 }
 
@@ -23231,20 +21608,18 @@ fn render_cross_window_ghost_chip(
     // to a dedicated preview window's index 0).
     let inner = WorkspaceRegistry::as_ref(app)
         .get(ghost.preview_window_id, app)
-        .map(|ws| {
-            ws.as_ref(app)
-                .render_tab_for_drag_ghost(0, ghost.was_vertical_layout, app)
-        })
+        .map(|ws| ws.as_ref(app).render_tab_for_drag_ghost(0, app))
         .unwrap_or_else(|| Empty::new().finish());
 
-    // Wrap in a container with the source tab's background fill + a drop
-    // shadow so the chip reads as a floating, detached element. The inner
-    // tab/group renderer already paints its own background where applicable;
-    // the drop shadow is applied at this outer layer.
-    let chip = Container::new(inner)
-        .with_background(internal_colors::fg_overlay_1(theme))
-        .with_drop_shadow(DropShadow::default())
-        .finish();
+    // The capsule draws its own background and shadow inside its rounded bounds.
+    let chip = if crate::warp_wisp::uses_capsule_tab_bar() {
+        inner
+    } else {
+        Container::new(inner)
+            .with_background(internal_colors::fg_overlay_1(theme))
+            .with_drop_shadow(DropShadow::default())
+            .finish()
+    };
 
     // Constrain to the source tab's rendered dimensions so the chip matches
     // the size of the tab the user grabbed.

@@ -5,7 +5,6 @@ use std::time::Duration;
 
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{Vector2F, vec2f};
-use settings::Setting as _;
 use warp::cmd_or_ctrl_shift;
 use warp::features::FeatureFlag;
 use warp::integration_testing::clipboard::assert_clipboard_contains_string;
@@ -35,10 +34,8 @@ use warp::integration_testing::workspace::{
     assert_focused_tab_index, assert_tab_count, press_native_modal_button,
 };
 use warp::search::command_palette::mixer::CommandPaletteItemAction;
-use warp::settings::PaneSettings;
 use warp::terminal::shell::ShellType;
 use warp::themes::theme::AnsiColorIdentifier;
-use warp::workspace::tab_settings::{TabSettings, VerticalTabsDisplayGranularity};
 use warp::workspace::{
     NEW_SESSION_MENU_BUTTON_POSITION_ID, NEW_TAB_BUTTON_POSITION_ID, WorkspaceAction,
 };
@@ -59,10 +56,6 @@ const TARGET_WINDOW_KEY: &str = "target window";
 const DETACHED_WINDOW_KEY: &str = "detached window";
 const METADATA_TAB_TITLE: &str = "Integration Metadata Tab";
 const METADATA_BRANCH: &str = "main";
-const METADATA_CLICKED_PANE_TITLE: &str = "Integration Metadata Clicked Pane";
-const METADATA_PANE_TITLE: &str = "Integration Metadata Pane";
-const METADATA_PANE_BRANCH: &str = "pane-branch";
-const METADATA_PANE_DIRECTORY: &str = "active-pane";
 const CYCLE_TAB_COLOR_BINDING: &str = "workspace:cycle_active_tab_color";
 const CYCLE_TAB_COLOR_LABEL: &str = "Cycle current tab color";
 const CYCLE_TAB_COLOR_DISPLAY_LABEL: &str = "Cycle Current Tab Color";
@@ -71,49 +64,6 @@ const CYCLE_TAB_COLOR_TERMINAL_ID: &str = "cycle tab color terminal id";
 
 fn tab_position_id(tab_index: usize) -> String {
     format!("tab_position_{tab_index}")
-}
-
-fn vertical_tab_pane_row_position_id(app: &mut warpui_core::App, window_id: WindowId) -> String {
-    let workspace = workspace_view(app, window_id);
-    let pane_group = workspace.read(app, |workspace, _ctx| {
-        workspace
-            .get_pane_group_view(0)
-            .expect("pane group should exist")
-            .clone()
-    });
-    let pane_group_id = pane_group.id();
-    pane_group.read(app, |pane_group, ctx| {
-        let pane_id = pane_group.focused_pane_id(ctx);
-        format!("vertical_tabs:pane_row:{pane_group_id:?}:{pane_id}")
-    })
-}
-
-fn vertical_tab_pane_row_position_id_for_pane_index(
-    app: &mut warpui_core::App,
-    window_id: WindowId,
-    pane_index: usize,
-) -> String {
-    let workspace = workspace_view(app, window_id);
-    let pane_group = workspace.read(app, |workspace, _ctx| {
-        workspace
-            .get_pane_group_view(0)
-            .expect("pane group should exist")
-            .clone()
-    });
-    let pane_group_id = pane_group.id();
-    pane_group.read(app, |pane_group, _ctx| {
-        let pane_id = pane_group
-            .pane_id_from_index(pane_index)
-            .expect("pane should exist at index");
-        format!("vertical_tabs:pane_row:{pane_group_id:?}:{pane_id}")
-    })
-}
-
-fn first_vertical_tab_pane_row_position_id(
-    app: &mut warpui_core::App,
-    window_id: WindowId,
-) -> String {
-    vertical_tab_pane_row_position_id_for_pane_index(app, window_id, 0)
 }
 
 fn assert_tab_color(expected: Option<AnsiColorIdentifier>) -> AssertionCallback {
@@ -196,62 +146,9 @@ fn set_active_tab_name(name: &'static str) -> TestStep {
     })
 }
 
-fn set_active_pane_name(name: &'static str) -> TestStep {
-    TestStep::new("Set active pane name").with_action(move |app, window_id, _| {
-        let workspace = workspace_view(app, window_id);
-        let pane_group = workspace.read(app, |workspace, _ctx| {
-            workspace
-                .get_pane_group_view(0)
-                .expect("pane group should exist")
-                .clone()
-        });
-        pane_group.update(app, |pane_group, ctx| {
-            let pane_id = pane_group.focused_pane_id(ctx);
-            let pane = pane_group
-                .pane_by_id(pane_id)
-                .expect("focused pane should exist");
-            pane.pane_configuration().update(ctx, |configuration, ctx| {
-                configuration.set_custom_vertical_tabs_title(name, ctx);
-            });
-        });
-    })
-}
-
-fn enable_vertical_tabs(display_granularity: VerticalTabsDisplayGranularity) -> TestStep {
-    FeatureFlag::VerticalTabs.set_enabled(true);
-    new_step_with_default_assertions("Enable vertical tabs").add_assertion(
-        move |app, _window_id| {
-            TabSettings::handle(app).update(app, |settings, ctx| {
-                settings
-                    .use_vertical_tabs
-                    .set_value(true, ctx)
-                    .expect("vertical tabs setting should update");
-                settings
-                    .vertical_tabs_display_granularity
-                    .set_value(display_granularity, ctx)
-                    .expect("vertical tabs display granularity should update");
-                async_assert!(
-                    *settings.use_vertical_tabs
-                        && *settings.vertical_tabs_display_granularity.value()
-                            == display_granularity
-                )
-            })
-        },
-    )
-}
-
 fn open_horizontal_tab_context_menu(step_name: &'static str) -> TestStep {
     new_step_with_default_assertions(step_name)
         .with_right_click_on_saved_position(tab_position_id(0))
-}
-
-fn open_vertical_tab_context_menu(step_name: &'static str) -> TestStep {
-    new_step_with_default_assertions(step_name)
-        .with_right_click_on_saved_position_fn(vertical_tab_pane_row_position_id)
-}
-fn open_first_vertical_tab_pane_context_menu(step_name: &'static str) -> TestStep {
-    new_step_with_default_assertions(step_name)
-        .with_right_click_on_saved_position_fn(first_vertical_tab_pane_row_position_id)
 }
 
 fn add_tab_context_metadata_setup_steps(builder: Builder) -> Builder {
@@ -281,31 +178,6 @@ fn add_tab_context_metadata_setup_steps(builder: Builder) -> Builder {
         )
 }
 
-fn add_active_pane_context_metadata_setup_steps(builder: Builder) -> Builder {
-    builder
-        .with_step(set_active_pane_name(METADATA_CLICKED_PANE_TITLE))
-        .with_step(
-            new_step_with_default_assertions("Create active split pane")
-                .with_keystrokes(&[cmd_or_ctrl_shift("d")]),
-        )
-        .with_step(wait_until_bootstrapped_pane(0, 1))
-        .with_step(set_active_pane_name(METADATA_PANE_TITLE))
-        .with_step(execute_command(
-            0,
-            1,
-            format!(
-                "mkdir {METADATA_PANE_DIRECTORY}; cd {METADATA_PANE_DIRECTORY}; git init -b {METADATA_PANE_BRANCH}; git config user.email \"test@test.com\"; git config user.name \"Git TestUser\"; touch file"
-            ),
-            ExpectedExitStatus::Success,
-            (),
-        ))
-        .with_step(
-            new_step_with_default_assertions("Active pane git branch metadata should be populated")
-                .set_timeout(Duration::from_secs(15))
-                .add_assertion(assert_current_git_branch(1, METADATA_PANE_BRANCH)),
-        )
-}
-
 fn add_horizontal_tab_context_metadata_copy_steps(
     builder: Builder,
     open_tab_context_menu: fn(&'static str) -> TestStep,
@@ -327,76 +199,6 @@ fn add_horizontal_tab_context_metadata_copy_steps(
                 .add_assertion(assert_clipboard_contains_string(
                     METADATA_TAB_TITLE.to_string(),
                 )),
-        )
-}
-
-fn add_vertical_tab_context_metadata_copy_steps(
-    builder: Builder,
-    open_tab_context_menu: fn(&'static str) -> TestStep,
-) -> Builder {
-    builder
-        .with_step(open_tab_context_menu(
-            "Open tab context menu for branch copy",
-        ))
-        .with_step(
-            new_step_with_default_assertions("Copy branch from tab context menu")
-                .with_click_on_saved_position("Copy branch")
-                .add_assertion(assert_clipboard_contains_string(
-                    METADATA_BRANCH.to_string(),
-                )),
-        )
-        .with_step(open_tab_context_menu(
-            "Open tab context menu for title copy",
-        ))
-        .with_step(
-            new_step_with_default_assertions("Copy tab title from tab context menu")
-                .with_click_on_saved_position("Copy tab title")
-                .add_assertion(assert_clipboard_contains_string(
-                    METADATA_TAB_TITLE.to_string(),
-                )),
-        )
-        .with_step(open_tab_context_menu(
-            "Open tab context menu for working directory copy",
-        ))
-        .with_step(
-            new_step_with_default_assertions("Copy working directory from tab context menu")
-                .with_click_on_saved_position("Copy working directory")
-                .add_assertion(assert_clipboard_contains_home()),
-        )
-}
-
-fn add_vertical_pane_context_metadata_copy_steps(
-    builder: Builder,
-    open_tab_context_menu: fn(&'static str) -> TestStep,
-) -> Builder {
-    builder
-        .with_step(open_tab_context_menu(
-            "Open pane context menu for branch copy",
-        ))
-        .with_step(
-            new_step_with_default_assertions("Copy branch from pane context menu")
-                .with_click_on_saved_position("Copy branch")
-                .add_assertion(assert_clipboard_contains_string(
-                    METADATA_BRANCH.to_string(),
-                )),
-        )
-        .with_step(open_tab_context_menu(
-            "Open pane context menu for title copy",
-        ))
-        .with_step(
-            new_step_with_default_assertions("Copy pane title from pane context menu")
-                .with_click_on_saved_position("Copy pane title")
-                .add_assertion(assert_clipboard_contains_string(
-                    METADATA_CLICKED_PANE_TITLE.to_string(),
-                )),
-        )
-        .with_step(open_tab_context_menu(
-            "Open pane context menu for working directory copy",
-        ))
-        .with_step(
-            new_step_with_default_assertions("Copy working directory from pane context menu")
-                .with_click_on_saved_position("Copy working directory")
-                .add_assertion(assert_clipboard_contains_home()),
         )
 }
 
@@ -425,19 +227,6 @@ fn assert_saved_positions_absent(labels: &'static [&'static str]) -> AssertionCa
                 .iter()
                 .all(|label| position_cache.get_position(label).is_none())
         )
-    })
-}
-
-fn assert_clipboard_contains_home() -> AssertionCallback {
-    Box::new(|app, _window_id| {
-        let clipboard = app.update(|ctx| ctx.clipboard().read());
-        let content = match clipboard.paths {
-            Some(paths) => paths.join(" "),
-            None => clipboard.plain_text,
-        };
-        let home = std::env::var("HOME").expect("HOME should be set for integration tests");
-
-        async_assert_eq!(content, home)
     })
 }
 
@@ -651,108 +440,6 @@ pub fn test_active_session_follows_focus() -> Builder {
 pub fn test_tab_context_menu_copies_metadata() -> Builder {
     let builder = add_tab_context_metadata_setup_steps(new_builder());
     add_horizontal_tab_context_metadata_copy_steps(builder, open_horizontal_tab_context_menu)
-}
-
-pub fn test_vertical_tab_context_menu_copies_metadata() -> Builder {
-    let builder = add_tab_context_metadata_setup_steps(new_builder())
-        .with_step(enable_vertical_tabs(VerticalTabsDisplayGranularity::Tabs));
-    add_vertical_tab_context_metadata_copy_steps(builder, open_vertical_tab_context_menu)
-}
-
-pub fn test_vertical_pane_context_menu_copies_metadata() -> Builder {
-    let builder = add_active_pane_context_metadata_setup_steps(
-        add_tab_context_metadata_setup_steps(new_builder())
-            .with_step(enable_vertical_tabs(VerticalTabsDisplayGranularity::Panes)),
-    );
-    add_vertical_pane_context_metadata_copy_steps(
-        builder,
-        open_first_vertical_tab_pane_context_menu,
-    )
-}
-
-pub fn test_focus_panes_on_hover() -> Builder {
-    new_builder()
-        .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
-        .with_step(
-            new_step_with_default_assertions("Create a new session in a split pane")
-                .with_keystrokes(&[cmd_or_ctrl_shift("d")])
-                .add_assertion(assert_focused_pane_index(0, 1)),
-        )
-        .with_step(wait_until_bootstrapped_pane(0, 1))
-        .with_step(
-            new_step_with_default_assertions("Enable focus pane on hover").add_assertion(
-                |app, _| {
-                    PaneSettings::handle(app).update(app, |settings, ctx| {
-                        settings
-                            .focus_panes_on_hover
-                            .set_value(true, ctx)
-                            .expect("error updating setting");
-                        async_assert!(*settings.focus_panes_on_hover)
-                    })
-                },
-            ),
-        )
-        .with_step(
-            // Hover the already-focused second pane first to clear the divider overlay's
-            // hovered state. Otherwise, in debug builds the divider's hover-out swallows the
-            // next mouse move and the following hover into pane 0 never reaches the pane.
-            new_step_with_default_assertions("Move mouse off the pane divider")
-                .with_hover_on_saved_position_fn(|app, window_id| {
-                    let terminal_view = terminal_view(app, window_id, 0, 1);
-                    terminal_view.read(app, |terminal, _| terminal.terminal_position_id())
-                })
-                .add_assertion(assert_focused_pane_index(0, 1)),
-        )
-        .with_step(
-            new_step_with_default_assertions("Hover over the initial pane's terminal")
-                .with_hover_on_saved_position_fn(|app, window_id| {
-                    let terminal_view = terminal_view(app, window_id, 0, 0);
-                    terminal_view.read(app, |terminal, _| terminal.terminal_position_id())
-                })
-                .add_assertion(assert_focused_pane_index(0, 0)),
-        )
-        .with_step(
-            new_step_with_default_assertions("Hover back over the second pane's terminal")
-                .with_hover_on_saved_position_fn(|app, window_id| {
-                    let terminal_view = terminal_view(app, window_id, 0, 1);
-                    terminal_view.read(app, |terminal, _| terminal.terminal_position_id())
-                })
-                .add_assertion(assert_focused_pane_index(0, 1)),
-        )
-        .with_step(
-            new_step_with_default_assertions("Create another new session in a split pane")
-                .with_keystrokes(&[cmd_or_ctrl_shift("d")]),
-        )
-        .with_step(wait_until_bootstrapped_pane(0, 2))
-        .with_step(
-            new_step_with_default_assertions(
-                "Make sure the pane is focused even though the mouse is over the first pane",
-            )
-            .add_assertion(assert_focused_pane_index(0, 2)),
-        )
-        .with_step(
-            new_step_with_default_assertions("Disable focus pane on hover").add_assertion(
-                |app, _| {
-                    PaneSettings::handle(app).update(app, |settings, ctx| {
-                        settings
-                            .focus_panes_on_hover
-                            .set_value(false, ctx)
-                            .expect("error updating setting");
-                        async_assert!(!*settings.focus_panes_on_hover)
-                    })
-                },
-            ),
-        )
-        .with_step(
-            new_step_with_default_assertions(
-                "Hover over the initial pane's terminal and make sure it's not focused",
-            )
-            .with_hover_on_saved_position_fn(|app, window_id| {
-                let terminal_view = terminal_view(app, window_id, 0, 0);
-                terminal_view.read(app, |terminal, _| terminal.terminal_position_id())
-            })
-            .add_assertion(assert_focused_pane_index(0, 2)),
-        )
 }
 
 pub fn test_close_tab_with_long_running_process() -> Builder {
@@ -1968,7 +1655,6 @@ fn split_grid_sizes(app: &mut warpui_core::App, window_id: WindowId) -> [(usize,
 
 fn wisp_layout(size: Vector2F) -> Builder {
     FeatureFlag::WarpWisp.set_enabled(true);
-    FeatureFlag::VerticalTabs.set_enabled(true);
     let capture = |file: &'static str| TestStep::new(file).with_take_screenshot(file);
     let move_to_terminal = || {
         TestStep::new("Move pointer away from toolbar").with_event(Event::MouseMoved {
@@ -2030,7 +1716,7 @@ fn wisp_layout(size: Vector2F) -> Builder {
             (),
         ))
         .with_step(capture("single.png"))
-        .with_step(TestStep::new("Increase font four steps").with_keystrokes(&["alt-shift->"; 4]))
+        .with_step(TestStep::new("Increase font four steps").with_keystrokes(&["cmdorctrl-="; 4]))
         .with_step(capture("large.png"))
         .with_steps(run_alt_grid_program(
             corners,
@@ -2039,7 +1725,7 @@ fn wisp_layout(size: Vector2F) -> Builder {
             TestStep::new("Return to normal grid").with_keystrokes(&["enter"]),
             vec![check_corners, capture("edges.png")],
         ))
-        .with_step(TestStep::new("Reset terminal font").with_keystrokes(&["alt-shift-<"; 4]));
+        .with_step(TestStep::new("Reset terminal font").with_keystrokes(&["cmdorctrl-0"]));
     for index in 1..10 {
         builder = builder
             .with_step(TestStep::new("Open local tab").with_keystrokes(&[cmd_or_ctrl_shift("t")]))
@@ -2185,18 +1871,10 @@ fn wisp_layout(size: Vector2F) -> Builder {
                 .add_assertion(assert_focused_tab_index(2))
                 .add_assertion(assert_focused_pane_index(2, 2)),
         )
-        .with_step(
-            TestStep::new("Switch to vertical tabs").with_action(|app, _, _| {
-                TabSettings::handle(app).update(app, |settings, ctx| {
-                    settings.use_vertical_tabs.set_value(true, ctx).unwrap()
-                });
-            }),
-        )
-        .with_step(capture("vertical.png"))
         .with_step(open_wisp_toolbar_actions())
         .with_step(close_command_palette())
         .with_step(
-            TestStep::new("Switch tabs by number with vertical tabs")
+            TestStep::new("Switch tabs by number")
                 .with_keystrokes(&["cmdorctrl-2"])
                 .add_assertion(assert_focused_tab_index(1)),
         )

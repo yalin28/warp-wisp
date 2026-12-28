@@ -72,7 +72,7 @@ use crate::util::file::external_editor::settings::EditorLayout;
 use crate::util::openable_file_type::FileTarget;
 use crate::workflows::{WorkflowId, WorkflowSelectionSource, WorkflowSource};
 use crate::workspace::TabMovement;
-use crate::workspace::tab_settings::{TabCloseButtonPosition, WorkspaceDecorationVisibility};
+use crate::workspace::tab_settings::WorkspaceDecorationVisibility;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct BootstrappingInfo {
@@ -1481,17 +1481,6 @@ pub enum TelemetryEvent {
     LogOutModalCancel {
         nav_palette: bool,
     },
-    SetOpacity {
-        // Represented in percentages from 1-100.
-        opacity: u8,
-    },
-    SetBlurRadius {
-        // The radius value from 1-18.
-        blur_radius: u8,
-    },
-    ToggleDimInactivePanes {
-        enabled: bool,
-    },
     InputModeChanged {
         old_mode: InputMode,
         new_mode: InputMode,
@@ -1501,9 +1490,6 @@ pub enum TelemetryEvent {
     },
     InitialWorkingDirectoryConfigurationChanged {
         advanced_mode_enabled: bool,
-    },
-    ToggleFocusPaneOnHover {
-        enabled: bool,
     },
     OpenInputContextMenu,
     InputCutSelectedText,
@@ -1537,9 +1523,6 @@ pub enum TelemetryEvent {
     ToggleTabIndicators {
         enabled: bool,
     },
-    TogglePreserveActiveTabColor {
-        enabled: bool,
-    },
     TriggerSubshellBootstrap {
         triggered_by_rc_file_snippet: bool,
     },
@@ -1567,12 +1550,6 @@ pub enum TelemetryEvent {
     WarpifyFooterAcceptedWarpify {
         is_ssh: bool,
     },
-    ShowAliasExpansionBanner,
-    EnableAliasExpansionFromBanner,
-    DismissAliasExpansionBanner,
-    ShowVimKeybindingsBanner,
-    EnableVimKeybindingsFromBanner,
-    DismissVimKeybindingsBanner,
     InitiateReauth,
     InitiateAnonymousUserSignup {
         entrypoint: AnonymousUserSignupEntrypoint,
@@ -2074,9 +2051,6 @@ pub enum TelemetryEvent {
         server_output_id: Option<ServerOutputId>,
     },
     OpenedSharingDialog(OpenedSharingDialogEvent),
-    ToggleLigatureRendering {
-        enabled: bool,
-    },
     WorkflowAliasAdded {
         workflow_id: Option<WorkflowId>,
         workflow_space: Option<TelemetrySpace>,
@@ -2252,9 +2226,6 @@ pub enum TelemetryEvent {
         is_udi_enabled: bool,
         /// Current input mode when @ menu was used
         current_input_mode: InputType,
-    },
-    TabCloseButtonPositionUpdated {
-        position: TabCloseButtonPosition,
     },
     ExpandedCodeSuggestions {
         identifiers: AIIdentifiers,
@@ -2797,9 +2768,6 @@ impl TelemetryEvent {
                 "is_udi_enabled": is_udi_enabled,
                 "is_in_agent_view": is_in_agent_view,
             })),
-            TelemetryEvent::ToggleFocusPaneOnHover { enabled } => Some(json!({
-                "enabled": enabled,
-            })),
             TelemetryEvent::BlockCompletedOnDogfoodOnly {
                 block_finished_to_precmd_delay_ms,
                 honor_ps1_enabled,
@@ -2992,13 +2960,6 @@ impl TelemetryEvent {
             TelemetryEvent::LogOutModalCancel { nav_palette } => {
                 Some(json!({ "nav_palette": nav_palette }))
             }
-            TelemetryEvent::SetBlurRadius { blur_radius } => {
-                Some(json!({ "blur_radius": blur_radius }))
-            }
-            TelemetryEvent::SetOpacity { opacity } => Some(json!({ "opacity": opacity })),
-            TelemetryEvent::ToggleDimInactivePanes { enabled } => {
-                Some(json!({ "enabled": enabled }))
-            }
             TelemetryEvent::ToggleJumpToBottomofBlockButton { enabled } => {
                 Some(json!({ "enabled": enabled }))
             }
@@ -3094,9 +3055,6 @@ impl TelemetryEvent {
                 Some(json!({ "enabled": enabled }))
             }
             TelemetryEvent::ToggleTabIndicators { enabled } => Some(json!({ "enabled": enabled })),
-            TelemetryEvent::TogglePreserveActiveTabColor { enabled } => {
-                Some(json!({ "enabled": enabled }))
-            }
             TelemetryEvent::AgentToolbarDismissed => None,
             TelemetryEvent::WarpifyFooterShown { is_ssh }
             | TelemetryEvent::WarpifyFooterAcceptedWarpify { is_ssh } => {
@@ -3515,9 +3473,6 @@ impl TelemetryEvent {
             } => Some(json!({
                 "is_autoindexing_enabled": is_autoindexing_enabled
             })),
-            TelemetryEvent::ToggleLigatureRendering { enabled } => {
-                Some(json!({"enabled": enabled}))
-            }
             TelemetryEvent::WorkflowAliasAdded {
                 workflow_id,
                 workflow_space,
@@ -3718,9 +3673,6 @@ impl TelemetryEvent {
                 "is_udi_enabled": is_udi_enabled,
                 "current_input_mode": current_input_mode,
             })),
-            TelemetryEvent::TabCloseButtonPositionUpdated { position } => Some(json!({
-                "position": position,
-            })),
             TelemetryEvent::ExpandedCodeSuggestions { identifiers } => Some(json!({
                 "server_output_id": identifiers.server_output_id,
                 "exchange_id": identifiers.client_exchange_id,
@@ -3790,12 +3742,6 @@ impl TelemetryEvent {
             | TelemetryEvent::AddAddedSubshellCommand
             | TelemetryEvent::RemoveAddedSubshellCommand
             | TelemetryEvent::ReceivedSubshellRcFileDcs
-            | TelemetryEvent::ShowAliasExpansionBanner
-            | TelemetryEvent::EnableAliasExpansionFromBanner
-            | TelemetryEvent::DismissAliasExpansionBanner
-            | TelemetryEvent::ShowVimKeybindingsBanner
-            | TelemetryEvent::EnableVimKeybindingsFromBanner
-            | TelemetryEvent::DismissVimKeybindingsBanner
             | TelemetryEvent::InitiateReauth
             | TelemetryEvent::NeedsReauth
             | TelemetryEvent::AnonymousUserExpirationLockout
@@ -4532,13 +4478,9 @@ impl TelemetryEvent {
             | TelemetryEvent::UserInitiatedLogOut
             | TelemetryEvent::LogOutModalShown
             | TelemetryEvent::LogOutModalCancel { .. }
-            | TelemetryEvent::SetOpacity { .. }
-            | TelemetryEvent::SetBlurRadius { .. }
-            | TelemetryEvent::ToggleDimInactivePanes { .. }
             | TelemetryEvent::InputModeChanged { .. }
             | TelemetryEvent::PtySpawned { .. }
             | TelemetryEvent::InitialWorkingDirectoryConfigurationChanged { .. }
-            | TelemetryEvent::ToggleFocusPaneOnHover { .. }
             | TelemetryEvent::OpenInputContextMenu
             | TelemetryEvent::InputCutSelectedText
             | TelemetryEvent::InputCopySelectedText
@@ -4555,7 +4497,6 @@ impl TelemetryEvent {
             | TelemetryEvent::SetNewWindowsAtCustomSize
             | TelemetryEvent::DisableInputSync
             | TelemetryEvent::ToggleTabIndicators { .. }
-            | TelemetryEvent::TogglePreserveActiveTabColor { .. }
             | TelemetryEvent::TriggerSubshellBootstrap { .. }
             | TelemetryEvent::AddDenylistedSubshellCommand
             | TelemetryEvent::RemoveDenylistedSubshellCommand
@@ -4565,12 +4506,6 @@ impl TelemetryEvent {
             | TelemetryEvent::WarpifyFooterShown { .. }
             | TelemetryEvent::AgentToolbarDismissed
             | TelemetryEvent::WarpifyFooterAcceptedWarpify { .. }
-            | TelemetryEvent::ShowAliasExpansionBanner
-            | TelemetryEvent::EnableAliasExpansionFromBanner
-            | TelemetryEvent::DismissAliasExpansionBanner
-            | TelemetryEvent::ShowVimKeybindingsBanner
-            | TelemetryEvent::EnableVimKeybindingsFromBanner
-            | TelemetryEvent::DismissVimKeybindingsBanner
             | TelemetryEvent::InitiateReauth
             | TelemetryEvent::InitiateAnonymousUserSignup { .. }
             | TelemetryEvent::AnonymousUserExpirationLockout
@@ -4654,7 +4589,6 @@ impl TelemetryEvent {
             | TelemetryEvent::AgentModeSurfacedCitations { .. }
             | TelemetryEvent::AgentModeOpenedCitation { .. }
             | TelemetryEvent::OpenedSharingDialog(_)
-            | TelemetryEvent::ToggleLigatureRendering { .. }
             | TelemetryEvent::WorkflowAliasAdded { .. }
             | TelemetryEvent::WorkflowAliasRemoved { .. }
             | TelemetryEvent::WorkflowAliasEnvVarsAttached { .. }
@@ -4699,7 +4633,6 @@ impl TelemetryEvent {
             | TelemetryEvent::InputUXModeChanged { .. }
             | TelemetryEvent::AtMenuInteracted { .. }
             | TelemetryEvent::UserMenuUpgradeClicked
-            | TelemetryEvent::TabCloseButtonPositionUpdated { .. }
             | TelemetryEvent::ExpandedCodeSuggestions { .. }
             | TelemetryEvent::AIExecutionProfileCreated
             | TelemetryEvent::AIExecutionProfileDeleted
@@ -4880,7 +4813,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::CodePanelsFileOpened { .. } => EnablementState::Always,
             #[cfg(feature = "local_fs")]
             Self::PreviewPanePromoted => EnablementState::Always,
-            Self::ToggleFocusPaneOnHover { .. } => EnablementState::Always,
             Self::InitiateAnonymousUserSignup { .. }
             | Self::LoginLaterButtonClicked
             | Self::LoginLaterConfirmationButtonClicked
@@ -5020,9 +4952,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::UserInitiatedLogOut => EnablementState::Always,
             Self::LogOutModalShown => EnablementState::Always,
             Self::LogOutModalCancel => EnablementState::Always,
-            Self::SetOpacity => EnablementState::Always,
-            Self::SetBlurRadius => EnablementState::Always,
-            Self::ToggleDimInactivePanes => EnablementState::Always,
             Self::InputModeChanged => EnablementState::Always,
             Self::PtySpawned => EnablementState::Always,
             Self::InitialWorkingDirectoryConfigurationChanged => EnablementState::Always,
@@ -5042,7 +4971,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::SetNewWindowsAtCustomSize => EnablementState::Always,
             Self::DisableInputSync => EnablementState::Always,
             Self::ToggleTabIndicators => EnablementState::Always,
-            Self::TogglePreserveActiveTabColor => EnablementState::Always,
             Self::TriggerSubshellBootstrap => EnablementState::Always,
             Self::AddDenylistedSubshellCommand => EnablementState::Always,
             Self::RemoveDenylistedSubshellCommand => EnablementState::Always,
@@ -5055,12 +4983,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::AddAddedSubshellCommand => EnablementState::Always,
             Self::RemoveAddedSubshellCommand => EnablementState::Always,
             Self::ReceivedSubshellRcFileDcs => EnablementState::Always,
-            Self::ShowAliasExpansionBanner => EnablementState::Always,
-            Self::EnableAliasExpansionFromBanner => EnablementState::Always,
-            Self::DismissAliasExpansionBanner => EnablementState::Always,
-            Self::ShowVimKeybindingsBanner => EnablementState::Always,
-            Self::EnableVimKeybindingsFromBanner => EnablementState::Always,
-            Self::DismissVimKeybindingsBanner => EnablementState::Always,
             Self::InitiateReauth => EnablementState::Always,
             Self::NeedsReauth => EnablementState::Always,
             Self::WarpDriveOpened => EnablementState::Always,
@@ -5160,7 +5082,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
                 EnablementState::Always
             }
             Self::OpenedSharingDialog => EnablementState::Always,
-            Self::ToggleLigatureRendering => EnablementState::Flag(FeatureFlag::Ligatures),
             Self::WorkflowAliasAdded
             | Self::WorkflowAliasRemoved
             | Self::WorkflowAliasArgumentEdited
@@ -5193,7 +5114,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::InputUXModeChanged { .. } => EnablementState::Always,
             Self::AtMenuInteracted { .. } => EnablementState::Always,
             Self::UserMenuUpgradeClicked => EnablementState::Always,
-            Self::TabCloseButtonPositionUpdated { .. } => EnablementState::Always,
             Self::ExpandedCodeSuggestions { .. } => EnablementState::Always,
             Self::AIExecutionProfileCreated
             | Self::AIExecutionProfileDeleted
@@ -5312,7 +5232,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::AgentModeRewindExecuted { .. } => "Executed Conversation Rewind",
             Self::ReinputCommands => "Context Menu: Reinput Commands",
             Self::ToggleSettingsSync => "Toggle Settings Sync",
-            Self::ToggleFocusPaneOnHover => "Toggle Focus Pane On Hover",
             Self::LoginLaterButtonClicked => "Login Later Button Clicked",
             Self::LoginLaterConfirmationButtonClicked => "Login Later Confirmation Button Clicked",
             Self::JumpToPreviousCommand => "Jumped to Previous Command",
@@ -5466,9 +5385,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::UserInitiatedLogOut => "User Initiated Log Out",
             Self::LogOutModalShown => "Log Out Modal Shown",
             Self::LogOutModalCancel => "Log Out Modal Cancel Pressed",
-            Self::SetBlurRadius => "Set Window Blur Radius",
-            Self::SetOpacity => "Set Window Opacity",
-            Self::ToggleDimInactivePanes => "Toggle Dim Inactive Panes",
             Self::ToggleJumpToBottomofBlockButton => "Toggle Jump to Bottom of Block Button",
             Self::ToggleShowBlockDividers => "Toggle Show Block Dividers",
             Self::PtySpawned => "Pty Spawned",
@@ -5490,7 +5406,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::ToggleSameLinePrompt => "Toggle Same Line Prompt",
             Self::DisableInputSync => "Disable Input Sync Inputs",
             Self::ToggleTabIndicators => "Toggle Tab Indicators",
-            Self::TogglePreserveActiveTabColor => "Toggle Preserve Active Tab Color",
             Self::TriggerSubshellBootstrap => "Trigger Subshell Bootstrap",
             Self::AddDenylistedSubshellCommand => "Add Denylisted Subshell Command",
             Self::RemoveDenylistedSubshellCommand => "Remove Denylisted Subshell Command",
@@ -5505,9 +5420,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::WarpifyFooterShown => "Warpify Footer Shown",
             Self::AgentToolbarDismissed => "Agent Toolbar Dismissed",
             Self::WarpifyFooterAcceptedWarpify => "Warpify Footer Accepted Warpify",
-            Self::ShowAliasExpansionBanner => "Show Alias Expansion Banner",
-            Self::DismissAliasExpansionBanner => "Dismiss Alias Expansion Banner",
-            Self::EnableAliasExpansionFromBanner => "Enable Alias Expansion From Banner",
             Self::InitiateReauth => "Initiate Reauth",
             Self::NeedsReauth => "Needs Reauth",
             Self::WarpDriveOpened => "Warp Drive Opened",
@@ -5545,9 +5457,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::ToggleBlockFilterRegex => "Toggle Block Filter Regex",
             Self::ToggleBlockFilterInvert => "Toggle Block Filter Invert",
             Self::BlockFilterToolbeltButtonClicked => "Block Filter Toolbelt Button Clicked",
-            Self::ShowVimKeybindingsBanner => "Vim Keybindings Banner Displayed",
-            Self::EnableVimKeybindingsFromBanner => "Vim Keybindings Enabled from Banner",
-            Self::DismissVimKeybindingsBanner => "Vim Keybindings Banner Dismissed",
             Self::UpdateBlockFilterQueryContextLines => {
                 "Update Block Filter Query With Context Lines"
             }
@@ -5619,7 +5528,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::SuperGrokSubscriptionConnectInitiated => "SuperGrok.Connect.Initiated",
             Self::SuperGrokSubscriptionConnectFinished => "SuperGrok.Connect.Finished",
             Self::ToggleActiveAI => "Toggle Active AI Enablement",
-            Self::ToggleLigatureRendering => "Toggle Ligature Rendering",
             Self::WorkflowAliasAdded => "Added Workflow Alias",
             Self::WorkflowAliasRemoved => "Removed Workflow Alias",
             Self::WorkflowAliasArgumentEdited => "Edited Workflow Alias Argument",
@@ -5683,7 +5591,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::InputUXModeChanged { .. } => "Input.InputUXModeChanged",
             Self::AtMenuInteracted { .. } => "Input.AtMenuInteracted",
             Self::UserMenuUpgradeClicked => "User Menu Upgrade Clicked",
-            Self::TabCloseButtonPositionUpdated { .. } => "Update Tab Close Button Position",
             Self::ExpandedCodeSuggestions { .. } => "Expanded Code Suggestion",
             Self::AIExecutionProfileCreated => "AI Execution Profile Created",
             Self::AIExecutionProfileDeleted => "AI Execution Profile Deleted",
@@ -6007,15 +5914,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             }
             Self::LogOutModalShown => "When the log out modal is displayed",
             Self::LogOutModalCancel => "Escaped the log out flow by canceling the log out modal",
-            Self::SetOpacity => {
-                "Changed the opacity (window transparency) from the `Settings -> Appearance` dialog"
-            }
-            Self::SetBlurRadius => {
-                "Changed the blur radius from the `Settings -> Appearance` dialog"
-            }
-            Self::ToggleDimInactivePanes => {
-                "Whether the dim inactive panes feature has been toggled"
-            }
             Self::InputModeChanged => {
                 "Changed the Input Editor Mode (Pinned to Bottom, Pinned to Top, Classic / Waterfall Mode)"
             }
@@ -6056,9 +5954,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::ToggleNewWindowsAtCustomSize => {
                 "Whether the new windows at custom size feature has been toggled"
             }
-            Self::ToggleFocusPaneOnHover => {
-                "Toggled on/off focus pane on hover feature, which causes panes to automatically focus when hovering over them"
-            }
             Self::SetNewWindowsAtCustomSize => {
                 "Set new windows at custom size through Settings -> Appearance"
             }
@@ -6067,9 +5962,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             }
             Self::ToggleTabIndicators => {
                 "Enabled or disabled the tab indicators (failed command, etc.)"
-            }
-            Self::TogglePreserveActiveTabColor => {
-                "Enabled or disabled preserving the active tab color"
             }
             Self::TriggerSubshellBootstrap => {
                 "Attempted to Warpify the current session via Warp's subshell wrapper"
@@ -6100,24 +5992,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             }
             Self::AgentToolbarDismissed => "User dismissed the use-agent toolbar",
             Self::WarpifyFooterAcceptedWarpify => "User clicked Warpify in the warpify footer",
-            Self::ShowAliasExpansionBanner => {
-                "Displayed the banner asking whether Warp should automatically expand aliases within the Input Editor"
-            }
-            Self::EnableAliasExpansionFromBanner => {
-                "Enabled automatic alias expansion within the Input Editor from the banner"
-            }
-            Self::DismissAliasExpansionBanner => {
-                "Dismissed the banner to enable automatic alias expansion within the Input Editor"
-            }
-            Self::ShowVimKeybindingsBanner => {
-                "Displayed the banner asking whether Warp should enable Vim keybindings in the Input Editor"
-            }
-            Self::EnableVimKeybindingsFromBanner => {
-                "Enabled Vim keybindings in the Input Editor from the banner"
-            }
-            Self::DismissVimKeybindingsBanner => {
-                "Dismissed the banner to enable Vim keybindings in the Input Editor"
-            }
             Self::InitiateReauth => "Started the flow to re-authenticate the client",
             Self::NeedsReauth => "User needs to re-authenticate",
             Self::WarpDriveOpened => "Opened Warp Drive panel",
@@ -6314,7 +6188,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
                 "SuperGrok subscription OAuth connection flow finished (success or failure)."
             }
             Self::ToggleActiveAI => "Toggled active AI enablement.",
-            Self::ToggleLigatureRendering => "Toggled ligature rendering",
             Self::WorkflowAliasAdded => "Added an alias to a Warp Drive workflow",
             Self::WorkflowAliasRemoved => "Removed an alias from a Warp Drive workflow",
             Self::WorkflowAliasArgumentEdited => {
@@ -6370,7 +6243,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::InputUXModeChanged { .. } => "Changed the input UX mode",
             Self::AtMenuInteracted { .. } => "Interacted with the @ menu",
             Self::UserMenuUpgradeClicked => "Clicked the 'Upgrade' menu item in the user menu",
-            Self::TabCloseButtonPositionUpdated { .. } => "Updated the tab close button position",
             Self::ExpandedCodeSuggestions { .. } => "Expanded the passive code diff suggestion",
             Self::AIExecutionProfileCreated => "A new AI execution profile was created",
             Self::AIExecutionProfileDeleted => "An AI execution profile was deleted",

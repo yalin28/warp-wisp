@@ -26,7 +26,7 @@ use std::rc::Rc;
 use string_offset::{ByteOffset, CharOffset};
 use vim::vim::{MotionType, VimMode, VimModel, VimSubscriber as _};
 use warp::editor::{CodeEditorModel, CodeEditorModelEvent};
-use warp::settings::AppEditorSettings;
+use warp::settings::TuiVimSettings;
 use warp::tui_export::{
     AcceptSlashCommandOrSavedPrompt, BlocklistAIInputModel, InputType,
     InputTypeAutoDetectionSource, LLMId, TuiMcpAction, TuiUpArrowHistoryItemKind,
@@ -245,7 +245,7 @@ pub struct TuiInputView {
     can_accept_inline_menu: Rc<dyn Fn(&AppContext) -> bool>,
 
     /// Vim model (shared FSA + event dispatch layer). Always present but only
-    /// active when `AppEditorSettings::vim_mode_enabled()` returns `true`.
+    /// active when `TuiVimSettings::vim_mode_enabled()` returns `true`.
     /// Wired via `VimSubscriber` to dispatch `VimEvent`s to `VimHandler` impls
     /// on `TuiInputView` (see `input/vim.rs`).
     vim_model: ModelHandle<VimModel>,
@@ -385,12 +385,12 @@ impl TuiInputView {
 
     /// Whether vim mode is enabled in settings.
     ///
-    /// Returns `false` when [`AppEditorSettings`] has not been registered in
+    /// Returns `false` when [`TuiVimSettings`] has not been registered in
     /// the context (e.g. in lightweight test fixtures that don't boot the full
     /// settings stack).
     pub(crate) fn vim_mode_enabled(&self, ctx: &AppContext) -> bool {
-        ctx.has_singleton_model::<AppEditorSettings>()
-            && AppEditorSettings::as_ref(ctx).vim_mode_enabled()
+        ctx.has_singleton_model::<TuiVimSettings>()
+            && TuiVimSettings::as_ref(ctx).vim_mode_enabled()
     }
 
     /// Reset the vim state machine to insert mode. Called when vim mode is

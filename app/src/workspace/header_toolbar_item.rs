@@ -2,11 +2,10 @@ use serde::{Deserialize, Serialize};
 use settings::Setting as _;
 use warpui::{AppContext, SingletonEntity};
 
-use crate::features::FeatureFlag;
 use crate::ui_components::icons::Icon;
 use crate::workspace::tab_settings::TabSettings;
 
-/// A configurable item in the vertical tabs header toolbar.
+/// A configurable item in the header toolbar.
 ///
 /// Each variant represents a panel toggle button that can be placed on either
 /// the left or right side of the toolbar. The side determines which side of the
@@ -24,7 +23,6 @@ use crate::workspace::tab_settings::TabSettings;
 )]
 #[schemars(rename_all = "snake_case")]
 pub enum HeaderToolbarItemKind {
-    TabsPanel,
     ToolsPanel,
     CodeReview,
 }
@@ -32,7 +30,6 @@ pub enum HeaderToolbarItemKind {
 impl HeaderToolbarItemKind {
     pub fn display_label(&self) -> &'static str {
         match self {
-            Self::TabsPanel => "Tabs Panel",
             Self::ToolsPanel => "Tools Panel",
             Self::CodeReview => "Code Review",
         }
@@ -40,7 +37,6 @@ impl HeaderToolbarItemKind {
 
     pub fn icon(&self) -> Icon {
         match self {
-            Self::TabsPanel => Icon::Menu,
             Self::ToolsPanel => Icon::Tool2,
             Self::CodeReview => Icon::Diff,
         }
@@ -49,12 +45,8 @@ impl HeaderToolbarItemKind {
     /// Whether this item is supported on the current platform/configuration
     /// (feature flags, compile-time features, AI enabled, auth state).
     /// Does not check user show/hide preferences — use `is_available` for that.
-    pub fn is_supported(&self, app: &AppContext) -> bool {
+    pub fn is_supported(&self) -> bool {
         match self {
-            Self::TabsPanel => {
-                FeatureFlag::VerticalTabs.is_enabled()
-                    && *TabSettings::as_ref(app).use_vertical_tabs
-            }
             Self::ToolsPanel => true,
             Self::CodeReview => cfg!(feature = "local_fs") && !crate::warp_wisp::is_active(),
         }
@@ -63,23 +55,17 @@ impl HeaderToolbarItemKind {
     /// Whether this item should be shown in the toolbar.
     /// Checks both `is_supported` and user show/hide preferences.
     pub fn is_available(&self, app: &AppContext) -> bool {
-        if !self.is_supported(app) {
+        if !self.is_supported() {
             return false;
         }
         match self {
             Self::CodeReview => *TabSettings::as_ref(app).show_code_review_button.value(),
-            Self::TabsPanel | Self::ToolsPanel => true,
+            Self::ToolsPanel => true,
         }
     }
 
-    /// Whether this item opens a side panel (as opposed to replacing the content
-    /// area or opening a popover).
-    pub fn is_panel(&self) -> bool {
-        matches!(self, Self::TabsPanel | Self::ToolsPanel | Self::CodeReview)
-    }
-
     pub fn default_left() -> Vec<Self> {
-        vec![Self::TabsPanel, Self::ToolsPanel]
+        vec![Self::ToolsPanel]
     }
 
     pub fn default_right() -> Vec<Self> {
@@ -88,6 +74,6 @@ impl HeaderToolbarItemKind {
 
     /// All toolbar item variants (availability filtering is done at the call site).
     pub fn all_items() -> Vec<Self> {
-        vec![Self::TabsPanel, Self::ToolsPanel, Self::CodeReview]
+        vec![Self::ToolsPanel, Self::CodeReview]
     }
 }

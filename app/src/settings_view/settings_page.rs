@@ -56,7 +56,7 @@ const INFO_TOOLTIP_MAX_WIDTH: f32 = 320.;
 pub(super) const NAV_ITEM_LEFT_MARGIN: f32 = 12.;
 pub(super) const WISP_NAV_HEIGHT: f32 = 36.;
 pub(super) const WISP_NAV_PADDING: f32 = 11.;
-pub(super) const WISP_NAV_ICON_SIZE: f32 = 22.;
+pub(super) const WISP_NAV_ICON_SIZE: f32 = 20.;
 pub(super) const WISP_NAV_GAP: f32 = 7.;
 
 pub struct SettingsPage {
@@ -132,18 +132,18 @@ impl SettingsPage {
         let theme = appearance.theme();
         // Account for the different view box insets and stroke weights in a fixed icon column.
         let (icon, size, title) = match self.section {
-            SettingsSection::Appearance => ("bundled/svg/settings-sun.svg", 22., "Style & layout"),
-            SettingsSection::Features => (
-                "bundled/svg/settings-personalization.svg",
-                21.,
-                "Terminal features",
+            SettingsSection::Appearance => (
+                "bundled/svg/settings-sun.svg",
+                WISP_NAV_ICON_SIZE,
+                "Style & layout",
             ),
-            SettingsSection::Keybindings => (Icon::Command.into(), 18., "Keyboard shortcuts"),
-            SettingsSection::Privacy | SettingsSection::About => (
-                "bundled/svg/settings-terminal-shield.svg",
-                21.,
-                "About & privacy",
-            ),
+            SettingsSection::Features => {
+                ("bundled/svg/square-terminal.svg", 18., "Terminal features")
+            }
+            SettingsSection::Keybindings => (Icon::Command.into(), 16., "Keyboard shortcuts"),
+            SettingsSection::Privacy | SettingsSection::About => {
+                ("bundled/svg/shield-check.svg", 18., "About & privacy")
+            }
         };
         let mut label = localization::text_owned(title);
         label.push_str(&match_data.to_string());
@@ -220,6 +220,7 @@ impl SettingsPage {
 #[derive(PartialEq, Eq)]
 pub enum SettingsPageEvent {
     FocusModal,
+    VisibleRowsChanged,
 }
 
 /// Adds padding to the sub header
@@ -274,7 +275,7 @@ pub fn build_sub_header(
             Text::new_inline(
                 localization::text_owned(text_name.as_ref()),
                 appearance.ui_font_family(),
-                SUBHEADER_FONT_SIZE,
+                controls::font_size(SUBHEADER_FONT_SIZE),
             )
             .with_style(Properties::default().weight(if warp_wisp::is_active() {
                 Weight::Semibold
@@ -304,7 +305,7 @@ pub fn render_sub_header_with_description(
                     Text::new(
                         localization::text_owned(description.as_ref()),
                         appearance.ui_font_family(),
-                        CONTENT_FONT_SIZE,
+                        controls::font_size(CONTENT_FONT_SIZE),
                     )
                     .with_color(appearance.theme().nonactive_ui_text_color().into())
                     .finish(),
@@ -652,7 +653,7 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
 fn render_title_text(text: &str, size: f32, appearance: &Appearance) -> Box<dyn Element> {
     let text = localization::text_owned(text);
     let (size, weight) = if warp_wisp::is_active() {
-        (28., Weight::Normal)
+        (26., Weight::Normal)
     } else {
         (size, Weight::Bold)
     };
@@ -758,6 +759,22 @@ pub(super) fn value_row(
     settings_row(label, control)
 }
 
+pub(super) fn described_row(
+    label: &str,
+    description: &str,
+    control: Box<dyn Element>,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let title = render_dropdown_item_label(
+        label.to_owned(),
+        Some(description.to_owned()),
+        LocalOnlyIconState::Hidden,
+        None,
+        appearance,
+    );
+    settings_row(title, control)
+}
+
 pub(super) fn settings_row(label: Box<dyn Element>, control: Box<dyn Element>) -> Box<dyn Element> {
     ConstrainedBox::new(
         Flex::row()
@@ -789,7 +806,7 @@ pub fn build_toggle_element(
     description_text: Option<String>,
 ) -> Box<dyn Element> {
     if warp_wisp::is_active() {
-        let mut label = Flex::column().with_spacing(3.).with_child(name_element);
+        let mut label = Flex::column().with_spacing(4.).with_child(name_element);
         if let Some(description) = description_text {
             label.add_child(detail_text(&description, appearance));
         }
@@ -866,7 +883,7 @@ pub fn render_dropdown_item_label(
                 .into(),
         )
         .finish();
-        let mut label = Flex::column().with_spacing(3.).with_child(title);
+        let mut label = Flex::column().with_spacing(4.).with_child(title);
         if let Some(detail) = secondary_text {
             label.add_child(detail_text(&detail, appearance));
         }
@@ -1109,7 +1126,7 @@ fn render_alternating_color_list_item<SettingsPageAction: Action + Clone>(
                             .with_style(UiComponentStyles {
                                 font_color: Some(font_color.into_solid()),
                                 font_family_id: Some(appearance.monospace_font_family()),
-                                font_size: Some(appearance.ui_font_size()),
+                                font_size: Some(controls::font_size(appearance.ui_font_size())),
                                 ..Default::default()
                             })
                             .build()
@@ -2016,7 +2033,7 @@ pub(super) fn build_reset_button(
                 Coords::default().bottom(HEADER_PADDING).top(5.)
             }),
             font_size: Some(if warp_wisp::is_active() {
-                12.
+                10.
             } else {
                 appearance.ui_font_size() * 0.8
             }),

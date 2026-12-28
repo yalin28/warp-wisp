@@ -28,7 +28,6 @@ fn single_tab_snapshot(root: PaneNodeSnapshot) -> AppState {
             universal_search_width: None,
             voltron_width: None,
             left_panel_open: false,
-            vertical_tabs_panel_open: false,
             fullscreen_state: Default::default(),
             left_panel_width: None,
             right_panel_width: None,
@@ -51,7 +50,6 @@ fn multi_tab_snapshot(active_tab_index: usize, tabs: Vec<TabSnapshot>) -> AppSta
             universal_search_width: None,
             voltron_width: None,
             left_panel_open: false,
-            vertical_tabs_panel_open: false,
             fullscreen_state: Default::default(),
             left_panel_width: None,
             right_panel_width: None,
@@ -75,7 +73,7 @@ fn test_config_from_snapshot_flattens_single_pane() {
                 PaneFlex(1.),
                 PaneNodeSnapshot::Leaf(LeafSnapshot {
                     is_focused: true,
-                    custom_vertical_tabs_title: None,
+                    custom_pane_title: None,
                     contents: LeafContents::Notebook(NotebookPaneSnapshot::CloudNotebook {
                         notebook_id: None,
                         settings: OpenWarpDriveObjectSettings::default(),
@@ -86,7 +84,7 @@ fn test_config_from_snapshot_flattens_single_pane() {
                 PaneFlex(1.),
                 PaneNodeSnapshot::Leaf(LeafSnapshot {
                     is_focused: true,
-                    custom_vertical_tabs_title: None,
+                    custom_pane_title: None,
                     contents: LeafContents::Terminal(TerminalPaneSnapshot {
                         uuid: vec![],
                         cwd: Some("/some/dir".into()),
@@ -126,7 +124,7 @@ fn test_config_from_snapshot_filters_panes() {
                 PaneFlex(1.),
                 PaneNodeSnapshot::Leaf(LeafSnapshot {
                     is_focused: true,
-                    custom_vertical_tabs_title: None,
+                    custom_pane_title: None,
                     contents: LeafContents::Terminal(TerminalPaneSnapshot {
                         uuid: vec![],
                         cwd: Some("/path/to/dir".into()),
@@ -145,7 +143,7 @@ fn test_config_from_snapshot_filters_panes() {
                 PaneFlex(1.),
                 PaneNodeSnapshot::Leaf(LeafSnapshot {
                     is_focused: false,
-                    custom_vertical_tabs_title: None,
+                    custom_pane_title: None,
                     contents: LeafContents::Notebook(NotebookPaneSnapshot::CloudNotebook {
                         notebook_id: None,
                         settings: OpenWarpDriveObjectSettings::default(),
@@ -156,7 +154,7 @@ fn test_config_from_snapshot_filters_panes() {
                 PaneFlex(1.),
                 PaneNodeSnapshot::Leaf(LeafSnapshot {
                     is_focused: false,
-                    custom_vertical_tabs_title: None,
+                    custom_pane_title: None,
                     contents: LeafContents::Terminal(TerminalPaneSnapshot {
                         uuid: vec![],
                         cwd: Some("/some/dir".into()),
@@ -209,7 +207,7 @@ fn test_config_from_snapshot_filters_tabs() {
             PaneFlex(1.),
             PaneNodeSnapshot::Leaf(LeafSnapshot {
                 is_focused: true,
-                custom_vertical_tabs_title: None,
+                custom_pane_title: None,
                 contents: LeafContents::Notebook(NotebookPaneSnapshot::CloudNotebook {
                     notebook_id: None,
                     settings: OpenWarpDriveObjectSettings::default(),
@@ -362,7 +360,7 @@ fn test_config_with_active_tab_index() {
                         PaneFlex(1.),
                         PaneNodeSnapshot::Leaf(LeafSnapshot {
                             is_focused: true,
-                            custom_vertical_tabs_title: None,
+                            custom_pane_title: None,
                             contents: LeafContents::Terminal(TerminalPaneSnapshot {
                                 uuid: vec![],
                                 cwd: Some("/path/to/dir".into()),
@@ -406,7 +404,7 @@ fn test_config_with_active_tab_index_and_filtered_tabs() {
                         PaneFlex(1.),
                         PaneNodeSnapshot::Leaf(LeafSnapshot {
                             is_focused: true,
-                            custom_vertical_tabs_title: None,
+                            custom_pane_title: None,
                             contents: LeafContents::Notebook(NotebookPaneSnapshot::CloudNotebook {
                                 notebook_id: None,
                                 settings: OpenWarpDriveObjectSettings::default(),
@@ -429,7 +427,7 @@ fn test_config_with_active_tab_index_and_filtered_tabs() {
                         PaneFlex(1.),
                         PaneNodeSnapshot::Leaf(LeafSnapshot {
                             is_focused: true,
-                            custom_vertical_tabs_title: None,
+                            custom_pane_title: None,
                             contents: LeafContents::Terminal(TerminalPaneSnapshot {
                                 uuid: vec![],
                                 cwd: Some("/path/to/dir".into()),
@@ -472,7 +470,7 @@ fn test_config_with_active_tab_being_filtered() {
                         PaneFlex(1.),
                         PaneNodeSnapshot::Leaf(LeafSnapshot {
                             is_focused: true,
-                            custom_vertical_tabs_title: None,
+                            custom_pane_title: None,
                             contents: LeafContents::Terminal(TerminalPaneSnapshot {
                                 uuid: vec![],
                                 cwd: Some("/path/to/dir".into()),
@@ -503,7 +501,7 @@ fn test_config_with_active_tab_being_filtered() {
                         PaneFlex(1.),
                         PaneNodeSnapshot::Leaf(LeafSnapshot {
                             is_focused: true,
-                            custom_vertical_tabs_title: None,
+                            custom_pane_title: None,
                             contents: LeafContents::Notebook(NotebookPaneSnapshot::CloudNotebook {
                                 notebook_id: None,
                                 settings: OpenWarpDriveObjectSettings::default(),

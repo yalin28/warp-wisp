@@ -148,7 +148,7 @@ impl DirectoryColorAddPicker {
                         theme.surface_2()
                     };
                     let font_family = appearance.ui_font_family();
-                    let font_size = appearance.ui_font_size();
+                    let font_size = controls::font_size(appearance.ui_font_size());
                     let text_color = theme.main_text_color(bg);
                     let border_fill = theme.outline();
                     let mouse_state_clone = mouse_state.clone();

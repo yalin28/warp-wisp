@@ -145,7 +145,6 @@ impl AltScreenElement {
                         .cell_height_px()
                         .as_f32(),
                 ),
-                use_ligature_rendering: false,
                 hide_cursor_cell: false,
             },
             presence_manager: None,
@@ -155,11 +154,6 @@ impl AltScreenElement {
             cursor_hint_text,
             cli_subagent_view,
         }
-    }
-
-    pub fn with_ligature_rendering(mut self) -> Self {
-        self.grid_render_params.use_ligature_rendering = true;
-        self
     }
 
     pub fn with_hide_cursor_cell(mut self) -> Self {
@@ -239,7 +233,6 @@ impl AltScreenElement {
         local_position: Vector2F,
         click_count: u32,
         ctx: &mut EventContext,
-        app: &AppContext,
     ) -> bool {
         if !self.pane_state.is_focused() {
             return false;
@@ -263,7 +256,7 @@ impl AltScreenElement {
             SelectionType::from_click_count(click_count)
         };
 
-        if should_intercept_mouse(&self.model.lock(), mouse_state.modifiers().shift, app) {
+        if should_intercept_mouse(&self.model.lock(), mouse_state.modifiers().shift) {
             ctx.dispatch_typed_action(TerminalAction::AltSelect(SelectAction::Begin {
                 point,
                 side,
@@ -291,7 +284,7 @@ impl AltScreenElement {
         let point = self.coord_to_point(local_position);
         let shift = mouse_state.modifiers().shift;
 
-        if should_intercept_mouse(&self.model.lock(), shift, app) {
+        if should_intercept_mouse(&self.model.lock(), shift) {
             if should_right_click_paste(shift, app) {
                 ctx.dispatch_typed_action(TerminalAction::Paste);
             } else {
@@ -373,7 +366,6 @@ impl AltScreenElement {
         mouse_state: MouseState,
         local_position: Vector2F,
         ctx: &mut EventContext,
-        app: &AppContext,
     ) -> bool {
         if self.active_session_state != ActiveSessionState::Active {
             return false;
@@ -393,7 +385,7 @@ impl AltScreenElement {
             ctx.dispatch_typed_action(TerminalAction::AltSelect(SelectAction::End));
         }
 
-        if !should_intercept_mouse(&self.model.lock(), mouse_state.modifiers().shift, app) {
+        if !should_intercept_mouse(&self.model.lock(), mouse_state.modifiers().shift) {
             ctx.dispatch_typed_action(TerminalAction::AltMouseAction(mouse_state.set_point(point)));
         }
 
@@ -405,7 +397,6 @@ impl AltScreenElement {
         mouse_state: MouseState,
         local_position: Vector2F,
         ctx: &mut EventContext,
-        app: &AppContext,
     ) -> bool {
         if self.active_session_state != ActiveSessionState::Active {
             return false;
@@ -428,7 +419,7 @@ impl AltScreenElement {
             }));
             is_mouse_dragged = true;
         }
-        if !should_intercept_mouse(&self.model.lock(), mouse_state.modifiers().shift, app) {
+        if !should_intercept_mouse(&self.model.lock(), mouse_state.modifiers().shift) {
             ctx.dispatch_typed_action(TerminalAction::AltMouseAction(mouse_state.set_point(point)));
         }
         is_mouse_dragged
@@ -719,7 +710,6 @@ impl Element for AltScreenElement {
             self.grid_render_params.enforce_minimum_contrast,
             obfuscate_secrets,
             self.hovered_secret,
-            self.grid_render_params.use_ligature_rendering,
             cursor_visible.then(|| model.alt_screen().cursor_style().shape),
             RespectDisplayedOutput::Yes,
             &model.image_id_to_metadata,
@@ -858,7 +848,6 @@ impl Element for AltScreenElement {
                 to_local(*position),
                 *click_count,
                 ctx,
-                app,
             ),
             Event::RightMouseDown {
                 position,
@@ -889,7 +878,6 @@ impl Element for AltScreenElement {
                 MouseState::new(MouseButton::Left, MouseAction::Released, *modifiers),
                 to_local(*position),
                 ctx,
-                app,
             ),
             Event::LeftMouseDragged {
                 position,
@@ -899,7 +887,6 @@ impl Element for AltScreenElement {
                 MouseState::new(MouseButton::LeftDrag, MouseAction::Pressed, *modifiers),
                 to_local(*position),
                 ctx,
-                app,
             ),
             Event::MouseMoved {
                 position,

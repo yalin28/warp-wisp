@@ -23,15 +23,15 @@ use std::fmt::Display;
 use serde::{Deserialize, Serialize};
 use url::Url;
 use warp_util::remote_path::RemotePath;
-use warpui::elements::{DispatchEventResult, Empty, EventHandler, MouseInBehavior};
+use warpui::elements::Empty;
 use warpui::presenter::ChildView;
 use warpui::{
-    Action, AppContext, Element, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity,
-    View, ViewContext, ViewHandle, WeakModelHandle,
+    Action, AppContext, Element, Entity, EntityId, ModelContext, ModelHandle, View, ViewContext,
+    ViewHandle, WeakModelHandle,
 };
 
 pub use self::view::{PaneHeaderAction, PaneHeaderCustomAction, PaneView, PaneViewEvent};
-use super::{ActivationReason, LeafContents, PaneGroup, PaneGroupAction};
+use super::{LeafContents, PaneGroup};
 use crate::ai::ai_document_view::AIDocumentView;
 #[cfg(feature = "local_fs")]
 use crate::code::buffer_location::LocalOrRemotePath;
@@ -42,7 +42,6 @@ use crate::pane_group::focus_state::PaneFocusHandle;
 #[cfg(any(test, feature = "server_transport"))]
 use crate::server::network_log_view::NetworkLogView;
 use crate::server::telemetry::SharingDialogSource;
-use crate::settings::PaneSettings;
 use crate::settings_view::SettingsView;
 use crate::terminal::TerminalView;
 use crate::terminal::available_shells::AvailableShell;
@@ -311,8 +310,8 @@ impl PaneId {
     }
 
     /// Renders the child view backing this pane.
-    pub fn render(self, app: &AppContext) -> Box<dyn Element> {
-        let mut element = match self.0.pane_type {
+    pub fn render(self) -> Box<dyn Element> {
+        match self.0.pane_type {
             IPaneType::Terminal => {
                 ChildView::<PaneView<TerminalView>>::with_id(self.0.pane_view_id).finish()
             }
@@ -340,30 +339,7 @@ impl PaneId {
             IPaneType::DeferredPlaceholder => warpui::elements::Empty::new().finish(),
             #[cfg(test)]
             IPaneType::Dummy => warpui::elements::Empty::new().finish(),
-        };
-        if *PaneSettings::as_ref(app).focus_panes_on_hover {
-            element = EventHandler::new(element)
-                .on_mouse_in(
-                    move |ctx, _, _| {
-                        ctx.dispatch_typed_action(PaneGroupAction::Activate(
-                            self,
-                            ActivationReason::Hover,
-                        ));
-                        DispatchEventResult::PropagateToParent
-                    },
-                    Some(MouseInBehavior {
-                        // Don't fire on synthetic events because we don't want to steal focus
-                        // when a user creates a new pane.
-                        fire_on_synthetic_events: false,
-
-                        // Don't fire when covered because we don't want to steal focus when
-                        // modals are open on top of panes.
-                        fire_when_covered: false,
-                    }),
-                )
-                .finish();
         }
-        element
     }
 
     pub fn position_id(&self) -> String {
@@ -530,7 +506,7 @@ where
 pub struct PaneConfiguration {
     title: String,
     title_secondary: String,
-    custom_vertical_tabs_title: Option<String>,
+    custom_pane_title: Option<String>,
     show_active_pane_indicator: bool,
 
     /// If true, we draw an accent border around the pane.
@@ -539,9 +515,6 @@ pub struct PaneConfiguration {
     /// Pane views set this when they have an open modal. We dim the pane header along with the
     /// pane contents.
     has_open_modal: bool,
-
-    /// Although the pane can think its focused, we actually now allow for left and right panels to be focused so the pane should be dimmed instead
-    dim_even_if_focused: bool,
 
     /// Extra left inset (in px) for the pane header's left-side controls.
     /// Used to shift controls right to make room for a floating button overlay.
@@ -557,11 +530,10 @@ impl PaneConfiguration {
         Self {
             title: title.into(),
             title_secondary: String::from(""),
-            custom_vertical_tabs_title: None,
+            custom_pane_title: None,
             show_active_pane_indicator: false,
             show_accent_border: false,
             has_open_modal: false,
-            dim_even_if_focused: false,
             header_left_inset: 0.,
         }
     }
@@ -574,12 +546,8 @@ impl PaneConfiguration {
         &self.title_secondary
     }
 
-    pub fn custom_vertical_tabs_title(&self) -> Option<&str> {
-        self.custom_vertical_tabs_title.as_deref()
-    }
-
-    pub fn dim_even_if_focused(&self) -> bool {
-        self.dim_even_if_focused
+    pub fn custom_pane_title(&self) -> Option<&str> {
+        self.custom_pane_title.as_deref()
     }
 
     pub fn set_show_active_pane_indicator(
@@ -614,7 +582,7 @@ impl PaneConfiguration {
         }
     }
 
-    pub fn set_custom_vertical_tabs_title(
+    pub fn set_custom_pane_title(
         &mut self,
         title: impl Into<String>,
         ctx: &mut ModelContext<Self>,
@@ -622,26 +590,15 @@ impl PaneConfiguration {
         let title = title.into();
         let title = title.trim();
         let title = (!title.is_empty()).then(|| title.to_string());
-        if self.custom_vertical_tabs_title != title {
-            self.custom_vertical_tabs_title = title;
-            ctx.emit(PaneConfigurationEvent::VerticalTabsTitleUpdated);
+        if self.custom_pane_title != title {
+            self.custom_pane_title = title;
+            ctx.emit(PaneConfigurationEvent::PaneTitleUpdated);
         }
     }
 
-    pub fn clear_custom_vertical_tabs_title(&mut self, ctx: &mut ModelContext<Self>) {
-        if self.custom_vertical_tabs_title.take().is_some() {
-            ctx.emit(PaneConfigurationEvent::VerticalTabsTitleUpdated);
-        }
-    }
-
-    pub fn set_dim_even_if_focused(
-        &mut self,
-        dim_even_if_focused: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        if self.dim_even_if_focused != dim_even_if_focused {
-            self.dim_even_if_focused = dim_even_if_focused;
-            ctx.emit(PaneConfigurationEvent::DimEvenIfFocusedUpdated);
+    pub fn clear_custom_pane_title(&mut self, ctx: &mut ModelContext<Self>) {
+        if self.custom_pane_title.take().is_some() {
+            ctx.emit(PaneConfigurationEvent::PaneTitleUpdated);
         }
     }
 
@@ -713,7 +670,7 @@ impl PaneConfiguration {
 
 pub enum PaneConfigurationEvent {
     TitleUpdated,
-    VerticalTabsTitleUpdated,
+    PaneTitleUpdated,
     ShowActivePaneIndicatorUpdated,
     RenderElementFnUpdated,
     ShowAccentBorderUpdated,
@@ -723,7 +680,6 @@ pub enum PaneConfigurationEvent {
     ToggleSharingDialog(SharingDialogSource),
     OpenSharingQrCode(SharingDialogSource),
     SharedSessionLinkChanged,
-    DimEvenIfFocusedUpdated,
     /// The header content has changed and should be re-rendered.
     /// This is used when the backing view's state changes in a way that
     /// affects what `render_header_content()` returns.

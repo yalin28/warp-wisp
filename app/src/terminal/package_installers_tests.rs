@@ -35,7 +35,6 @@ fn test_command_at_cursor_has_common_package_installer_prefix_basic_prefixes() {
             &buffer,
             at_index,
             ShellFamily::Posix,
-            true,
             None,
         );
         assert!(
@@ -82,7 +81,6 @@ fn test_command_at_cursor_has_common_package_installer_prefix_with_alias_expansi
             &buffer,
             at_index,
             ShellFamily::Posix,
-            /* is_alias_expansion_enabled */ false, // trigger internal alias expansion
             Some(&session_ctx),
         );
         assert!(
@@ -104,7 +102,6 @@ fn test_command_at_cursor_has_common_package_installer_prefix_negative_cases() {
             buffer,
             at_index,
             ShellFamily::Posix,
-            /* is_alias_expansion_enabled */ true,
             None,
         );
         assert!(
@@ -140,7 +137,6 @@ fn test_command_at_cursor_has_common_package_installer_prefix_multi_segment_comm
             buffer,
             at_index,
             ShellFamily::Posix,
-            true,
             None,
         );
         assert_eq!(

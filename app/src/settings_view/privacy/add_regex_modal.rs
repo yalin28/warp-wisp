@@ -16,6 +16,7 @@ use crate::editor::{
     TextOptions,
 };
 use crate::modal::{Modal, ModalViewState};
+use crate::settings_view::controls;
 
 const LABEL_FONT_SIZE: f32 = 12.;
 
@@ -39,14 +40,15 @@ pub enum AddRegexModalEvent {
 
 impl AddRegexModal {
     pub fn new(ctx: &mut ViewContext<Self>) -> Self {
-        let font_family = Appearance::as_ref(ctx).ui_font_family();
+        let text = TextOptions {
+            font_family_override: Some(Appearance::as_ref(ctx).ui_font_family()),
+            font_size_override: crate::warp_wisp::is_active().then_some(controls::LABEL_SIZE),
+            ..Default::default()
+        };
 
         let name_editor = ctx.add_typed_action_view(|ctx| {
             let options = SingleLineEditorOptions {
-                text: TextOptions {
-                    font_family_override: Some(font_family),
-                    ..Default::default()
-                },
+                text: text.clone(),
                 propagate_and_no_op_vertical_navigation_keys:
                     PropagateAndNoOpNavigationKeys::Always,
                 ..Default::default()
@@ -56,10 +58,7 @@ impl AddRegexModal {
 
         let pattern_editor = ctx.add_typed_action_view(|ctx| {
             let options = SingleLineEditorOptions {
-                text: TextOptions {
-                    font_family_override: Some(font_family),
-                    ..Default::default()
-                },
+                text,
                 propagate_and_no_op_vertical_navigation_keys:
                     PropagateAndNoOpNavigationKeys::Always,
                 ..Default::default()
@@ -194,10 +193,11 @@ impl View for AddRegexModal {
         let is_valid_regex = Regex::new(&pattern_text).is_ok();
         let is_submit_enabled = !pattern_text.trim().is_empty() && is_valid_regex;
 
+        let label_size = controls::font_size(LABEL_FONT_SIZE);
         let name_label = Text::new(
             crate::localization::text_owned("Name (optional)"),
             appearance.ui_font_family(),
-            LABEL_FONT_SIZE,
+            label_size,
         )
         .with_color(theme.active_ui_text_color().into())
         .finish();
@@ -205,13 +205,13 @@ impl View for AddRegexModal {
         let regex_label = Text::new(
             crate::localization::text_owned("Regex pattern"),
             appearance.ui_font_family(),
-            LABEL_FONT_SIZE,
+            label_size,
         )
         .with_color(theme.active_ui_text_color().into())
         .finish();
 
         let button_style = UiComponentStyles {
-            font_size: Some(14.),
+            font_size: Some(controls::font_size(14.)),
             padding: Some(Coords::uniform(8.).left(12.).right(12.)),
             ..Default::default()
         };
@@ -239,7 +239,7 @@ impl View for AddRegexModal {
                         Text::new(
                             crate::localization::text_owned("Invalid regex"),
                             appearance.ui_font_family(),
-                            LABEL_FONT_SIZE,
+                            label_size,
                         )
                         .with_color(
                             appearance

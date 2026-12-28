@@ -401,7 +401,7 @@ use crate::tab_configs::tab_config::TabConfigPaneType;
 fn make_terminal_leaf(cwd: Option<&str>, is_focused: bool) -> PaneNodeSnapshot {
     PaneNodeSnapshot::Leaf(LeafSnapshot {
         is_focused,
-        custom_vertical_tabs_title: None,
+        custom_pane_title: None,
         contents: LeafContents::Terminal(TerminalPaneSnapshot {
             uuid: vec![],
             cwd: cwd.map(|s| s.to_string()),
@@ -526,7 +526,7 @@ fn snapshot_non_terminal_leaf_replaced_with_terminal() {
 
     let notebook_leaf = PaneNodeSnapshot::Leaf(LeafSnapshot {
         is_focused: false,
-        custom_vertical_tabs_title: None,
+        custom_pane_title: None,
         contents: LeafContents::Notebook(NotebookPaneSnapshot::CloudNotebook {
             notebook_id: None,
             settings: OpenWarpDriveObjectSettings::default(),
@@ -603,7 +603,7 @@ use crate::app_state::AmbientAgentPaneSnapshot;
 fn make_agent_leaf(cwd: Option<&str>, is_focused: bool) -> PaneNodeSnapshot {
     PaneNodeSnapshot::Leaf(LeafSnapshot {
         is_focused,
-        custom_vertical_tabs_title: None,
+        custom_pane_title: None,
         contents: LeafContents::Terminal(TerminalPaneSnapshot {
             uuid: vec![],
             cwd: cwd.map(|s| s.to_string()),
@@ -622,7 +622,7 @@ fn make_agent_leaf(cwd: Option<&str>, is_focused: bool) -> PaneNodeSnapshot {
 fn make_cloud_leaf(is_focused: bool) -> PaneNodeSnapshot {
     PaneNodeSnapshot::Leaf(LeafSnapshot {
         is_focused,
-        custom_vertical_tabs_title: None,
+        custom_pane_title: None,
         contents: LeafContents::AmbientAgent(AmbientAgentPaneSnapshot {
             uuid: vec![],
             task_id: None,

@@ -558,15 +558,15 @@ fn test_deduplicate_no_snapshots() {
     assert!(matches!(&filtered_events[0], &ModelEvent::SaveBlock(_)));
 }
 
-fn test_terminal_window_snapshot(vertical_tabs_panel_open: bool) -> WindowSnapshot {
+fn test_terminal_window_snapshot(second_window: bool) -> WindowSnapshot {
     WindowSnapshot {
         tabs: vec![TabSnapshot {
             custom_title: None,
             root: PaneNodeSnapshot::Leaf(LeafSnapshot {
                 is_focused: true,
-                custom_vertical_tabs_title: None,
+                custom_pane_title: None,
                 contents: LeafContents::Terminal(TerminalPaneSnapshot {
-                    uuid: vec![u8::from(vertical_tabs_panel_open) + 1],
+                    uuid: vec![u8::from(second_window) + 1],
                     cwd: Some("/tmp".to_string()),
                     shell_launch_data: Some(ShellLaunchData::Executable {
                         executable_path: PathBuf::from("/bin/zsh"),
@@ -596,7 +596,6 @@ fn test_terminal_window_snapshot(vertical_tabs_panel_open: bool) -> WindowSnapsh
         universal_search_width: None,
         voltron_width: None,
         left_panel_open: false,
-        vertical_tabs_panel_open,
         left_panel_width: None,
         right_panel_width: None,
         tab_groups: vec![],
@@ -615,7 +614,7 @@ fn wisp_restore_preserves_nested_terminals_and_selected_tab() {
     removed.root = PaneNodeSnapshot::Leaf(LeafSnapshot {
         contents: LeafContents::GetStarted,
         is_focused: true,
-        custom_vertical_tabs_title: None,
+        custom_pane_title: None,
     });
     let mut first = test_terminal_window_snapshot(true).tabs.remove(0).root;
     let PaneNodeSnapshot::Leaf(leaf) = &mut first else {
@@ -656,7 +655,7 @@ fn wisp_restore_preserves_nested_terminals_and_selected_tab() {
             search_query: None,
         }),
         is_focused: true,
-        custom_vertical_tabs_title: None,
+        custom_pane_title: None,
     });
     window.tabs = vec![removed, selected.clone(), last.clone()];
     window.active_tab_index = 1;
@@ -697,7 +696,7 @@ fn wisp_restore_skips_orphan_and_selects_previous_tab_at_end() {
     removed.root = PaneNodeSnapshot::Leaf(LeafSnapshot {
         contents: LeafContents::GetStarted,
         is_focused: true,
-        custom_vertical_tabs_title: None,
+        custom_pane_title: None,
     });
     window.tabs[0].root = PaneNodeSnapshot::Branch(BranchSnapshot {
         direction: SplitDirection::Vertical,
@@ -733,40 +732,6 @@ fn wisp_restore_skips_orphan_and_selects_previous_tab_at_end() {
 }
 
 #[test]
-fn test_sqlite_round_trips_vertical_tabs_panel_open() {
-    let tempdir = tempfile::tempdir().expect("tempdir should be created");
-    let database_path = tempdir.path().join("warp.sqlite");
-    let mut conn = setup_database(&database_path).expect("database should initialize");
-
-    let app_state = AppState {
-        windows: vec![
-            test_terminal_window_snapshot(false),
-            test_terminal_window_snapshot(true),
-        ],
-        active_window_index: Some(1),
-        block_lists: Default::default(),
-        running_mcp_servers: Default::default(),
-    };
-
-    save_app_state(&mut conn, &app_state).expect("app state should save");
-
-    let restored = read_sqlite_data(&mut conn, None, PersistedDataScope::Full)
-        .expect("app state should load")
-        .app_state
-        .expect("app state should be present for the full scope");
-
-    assert_eq!(restored.active_window_index, Some(1));
-    assert_eq!(
-        restored
-            .windows
-            .iter()
-            .map(|window| window.vertical_tabs_panel_open)
-            .collect::<Vec<_>>(),
-        vec![false, true]
-    );
-}
-
-#[test]
 fn test_sqlite_round_trips_window_team_uid() {
     let tempdir = tempfile::tempdir().expect("tempdir should be created");
     let database_path = tempdir.path().join("warp.sqlite");
@@ -794,7 +759,7 @@ fn test_sqlite_round_trips_window_team_uid() {
 }
 
 #[test]
-fn test_sqlite_round_trips_custom_vertical_tabs_title() {
+fn test_sqlite_round_trips_custom_pane_title() {
     let tempdir = tempfile::tempdir().expect("tempdir should be created");
     let database_path = tempdir.path().join("warp.sqlite");
     let mut conn = setup_database(&database_path).expect("database should initialize");
@@ -805,7 +770,7 @@ fn test_sqlite_round_trips_custom_vertical_tabs_title() {
                 custom_title: None,
                 root: PaneNodeSnapshot::Leaf(LeafSnapshot {
                     is_focused: true,
-                    custom_vertical_tabs_title: Some("Production API".to_string()),
+                    custom_pane_title: Some("Production API".to_string()),
                     contents: LeafContents::Terminal(TerminalPaneSnapshot {
                         uuid: vec![42],
                         cwd: Some("/tmp".to_string()),
@@ -837,7 +802,6 @@ fn test_sqlite_round_trips_custom_vertical_tabs_title() {
             universal_search_width: None,
             voltron_width: None,
             left_panel_open: false,
-            vertical_tabs_panel_open: false,
             left_panel_width: None,
             right_panel_width: None,
             tab_groups: vec![],
@@ -855,16 +819,12 @@ fn test_sqlite_round_trips_custom_vertical_tabs_title() {
         .expect("app state should be present for the full scope");
 
     let PaneNodeSnapshot::Leaf(LeafSnapshot {
-        custom_vertical_tabs_title,
-        ..
+        custom_pane_title, ..
     }) = &restored.windows[0].tabs[0].root
     else {
         panic!("Expected terminal pane leaf");
     };
-    assert_eq!(
-        custom_vertical_tabs_title.as_deref(),
-        Some("Production API")
-    );
+    assert_eq!(custom_pane_title.as_deref(), Some("Production API"));
 }
 
 #[test]
@@ -879,7 +839,7 @@ fn test_sqlite_round_trips_code_pane_with_multiple_tabs() {
                 custom_title: None,
                 root: PaneNodeSnapshot::Leaf(LeafSnapshot {
                     is_focused: true,
-                    custom_vertical_tabs_title: None,
+                    custom_pane_title: None,
                     contents: LeafContents::Code(CodePaneSnapShot::Local {
                         tabs: vec![
                             CodePaneTabSnapshot {
@@ -913,7 +873,6 @@ fn test_sqlite_round_trips_code_pane_with_multiple_tabs() {
             universal_search_width: None,
             voltron_width: None,
             left_panel_open: false,
-            vertical_tabs_panel_open: false,
             left_panel_width: None,
             right_panel_width: None,
             tab_groups: vec![],
@@ -965,7 +924,7 @@ fn test_sqlite_round_trips_tab_groups() {
         custom_title: None,
         root: PaneNodeSnapshot::Leaf(LeafSnapshot {
             is_focused: true,
-            custom_vertical_tabs_title: None,
+            custom_pane_title: None,
             contents: LeafContents::Terminal(TerminalPaneSnapshot {
                 uuid: vec![1],
                 cwd: Some("/tmp/grouped".to_string()),
@@ -993,7 +952,7 @@ fn test_sqlite_round_trips_tab_groups() {
         custom_title: None,
         root: PaneNodeSnapshot::Leaf(LeafSnapshot {
             is_focused: false,
-            custom_vertical_tabs_title: None,
+            custom_pane_title: None,
             contents: LeafContents::Terminal(TerminalPaneSnapshot {
                 uuid: vec![2],
                 cwd: Some("/tmp/ungrouped".to_string()),
@@ -1029,7 +988,6 @@ fn test_sqlite_round_trips_tab_groups() {
             universal_search_width: None,
             voltron_width: None,
             left_panel_open: false,
-            vertical_tabs_panel_open: false,
             left_panel_width: None,
             right_panel_width: None,
             tab_groups: vec![TabGroupSnapshot {
@@ -1086,7 +1044,7 @@ fn test_sqlite_round_trips_pinned_state() {
         custom_title: None,
         root: PaneNodeSnapshot::Leaf(LeafSnapshot {
             is_focused: true,
-            custom_vertical_tabs_title: None,
+            custom_pane_title: None,
             contents: LeafContents::Terminal(TerminalPaneSnapshot {
                 uuid: vec![10],
                 cwd: Some("/tmp/pinned".to_string()),
@@ -1114,7 +1072,7 @@ fn test_sqlite_round_trips_pinned_state() {
         custom_title: None,
         root: PaneNodeSnapshot::Leaf(LeafSnapshot {
             is_focused: false,
-            custom_vertical_tabs_title: None,
+            custom_pane_title: None,
             contents: LeafContents::Terminal(TerminalPaneSnapshot {
                 uuid: vec![11],
                 cwd: Some("/tmp/unpinned".to_string()),
@@ -1142,7 +1100,7 @@ fn test_sqlite_round_trips_pinned_state() {
         custom_title: None,
         root: PaneNodeSnapshot::Leaf(LeafSnapshot {
             is_focused: false,
-            custom_vertical_tabs_title: None,
+            custom_pane_title: None,
             contents: LeafContents::Terminal(TerminalPaneSnapshot {
                 uuid: vec![12],
                 cwd: Some("/tmp/pinned-group".to_string()),
@@ -1178,7 +1136,6 @@ fn test_sqlite_round_trips_pinned_state() {
             universal_search_width: None,
             voltron_width: None,
             left_panel_open: false,
-            vertical_tabs_panel_open: false,
             left_panel_width: None,
             right_panel_width: None,
             tab_groups: vec![

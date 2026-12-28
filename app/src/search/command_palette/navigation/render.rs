@@ -24,7 +24,6 @@ use crate::settings::FontSettings;
 use crate::terminal::SizeInfo;
 use crate::terminal::blockgrid_element::BlockGridElement;
 use crate::terminal::grid_size_util::grid_cell_dimensions;
-use crate::terminal::ligature_settings::should_use_ligature_rendering;
 use crate::terminal::model::blockgrid::BlockGrid;
 use crate::terminal::model::grid::Dimensions;
 use crate::terminal::safe_mode_settings::get_secret_obfuscation_mode;
@@ -227,16 +226,13 @@ fn render_prompt_ps1(
     );
     let enforce_minimum_contrast = *FontSettings::as_ref(app).enforce_minimum_contrast;
     let obfuscate_secrets = get_secret_obfuscation_mode(app);
-    let mut block_grid_element = BlockGridElement::new(
+    let block_grid_element = BlockGridElement::new(
         prompt_grid,
         appearance,
         enforce_minimum_contrast,
         obfuscate_secrets,
         size_info,
     );
-    if should_use_ligature_rendering(app) {
-        block_grid_element = block_grid_element.with_ligature_rendering();
-    }
 
     let prompt_section = Container::new(block_grid_element.finish())
         .with_margin_right(styles::NAVIGATION_PALETTE_COMMAND_HINT_MARGIN * 2.);

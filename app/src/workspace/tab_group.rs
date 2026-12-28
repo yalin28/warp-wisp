@@ -21,7 +21,7 @@ impl Default for TabGroupId {
     }
 }
 
-/// A named group of tabs in the vertical tabs panel.
+/// A named group of tabs.
 /// Member tabs reference their group via `TabData::group_id`.
 #[derive(Clone)]
 pub struct TabGroup {

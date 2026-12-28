@@ -7,15 +7,14 @@ use warpui::{AppContext, SingletonEntity};
 
 use super::Input;
 use super::common::{
-    add_command_xray_overlay, add_input_suggestions_overlays, add_vim_status_to_stack,
-    add_voltron_overlay, add_workflow_info_overlay,
-    wrap_input_with_terminal_padding_and_focus_handler,
+    add_command_xray_overlay, add_input_suggestions_overlays, add_voltron_overlay,
+    add_workflow_info_overlay, wrap_input_with_terminal_padding_and_focus_handler,
 };
 use crate::ai::blocklist::InputType;
 use crate::appearance::Appearance;
 use crate::context_chips::spacing;
 use crate::features::FeatureFlag;
-use crate::settings::{AppEditorSettings, InputModeSettings};
+use crate::settings::InputModeSettings;
 use crate::terminal::block_list_viewport::InputMode;
 use crate::terminal::input::{InputAction, InputDropTargetData};
 use crate::terminal::settings::TerminalSettings;
@@ -43,9 +42,6 @@ impl Input {
             .render_universal_developer_input_prompt(&model, appearance, app);
         prompt_row.add_child(prompt_elements);
 
-        let vim_state = self.editor.as_ref(app).vim_state(app);
-        let app_editor_settings = AppEditorSettings::as_ref(app);
-        let show_vim_status = vim_state.is_some() && *app_editor_settings.vim_status_bar.value();
         let input_mode = *InputModeSettings::as_ref(app).input_mode.value();
 
         // For Universal Developer Input, ignore compact mode setting
@@ -81,7 +77,7 @@ impl Input {
         let terminal_spacing = TerminalSettings::as_ref(app)
             .terminal_input_spacing(appearance.line_height_ratio(), app);
         column.add_child(
-            Container::new(self.render_input_box(show_vim_status, appearance, app))
+            Container::new(self.render_input_box(appearance, app))
                 .with_margin_top(
                     terminal_spacing.prompt_to_editor_padding
                         * spacing::UDI_PROMPT_BOTTOM_PADDING_FACTOR,
@@ -100,14 +96,6 @@ impl Input {
                 Container::new(banner)
                     .with_margin_bottom(spacing::UDI_CHIP_MARGIN)
                     .finish(),
-            );
-        }
-
-        if let Some(vim_state) = vim_state.as_ref()
-            && show_vim_status
-        {
-            add_vim_status_to_stack(
-                &mut stack, vim_state, appearance, true, // use adjusted padding for UDI
             );
         }
 

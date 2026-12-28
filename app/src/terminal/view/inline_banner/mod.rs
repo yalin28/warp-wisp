@@ -2,7 +2,6 @@
 //! inline banner is distinct from a typical app banner in that inline banner are rendered within
 //! the Blocklist (between blocks) while app banners are pinned to the top of the window.
 mod agent_mode_setup;
-mod alias_expansion;
 mod aws_bedrock_login;
 mod aws_cli_not_installed;
 mod notifications_discovery;
@@ -13,10 +12,8 @@ pub(crate) mod prompt_suggestions;
 mod session_state;
 mod shared_sessions;
 mod shell_process_terminated;
-mod vim_mode;
 
 pub use agent_mode_setup::*;
-pub use alias_expansion::*;
 pub use aws_bedrock_login::*;
 pub use aws_cli_not_installed::*;
 pub use notifications_discovery::*;
@@ -27,7 +24,6 @@ use pathfinder_color::ColorU;
 pub use session_state::*;
 pub use shared_sessions::*;
 pub use shell_process_terminated::*;
-pub use vim_mode::*;
 use warpui::Element;
 use warpui::elements::{
     Align, Clipped, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Icon,
@@ -66,10 +62,6 @@ enum InlineBannerStyle {
     /// information.
     /// Mock: https://www.figma.com/file/vgZqQ1YvHgFrAX83QO9DkB/SSH-wrapper?node-id=201%3A418
     LowPriority,
-    /// Styling for an inline banner that is giving the user very low-priority
-    /// information.
-    /// Mock: https://www.figma.com/file/vgZqQ1YvHgFrAX83QO9DkB/SSH-wrapper?node-id=201%3A570
-    VeryLowPriority,
 }
 
 struct InlineBannerButtonState {
@@ -203,7 +195,6 @@ fn render_inline_block_list_banner(
         InlineBannerStyle::CallToAction => 100,
         InlineBannerStyle::Recommendation => 100,
         InlineBannerStyle::LowPriority => 90,
-        InlineBannerStyle::VeryLowPriority => 50,
     };
 
     let mut banner = Flex::row()
@@ -372,9 +363,6 @@ fn render_inline_block_list_banner(
                 .blend(&crate::themes::theme::Fill::Solid(ColorU::new(
                     0, 0, 0, 153,
                 )))
-        }
-        InlineBannerStyle::VeryLowPriority => {
-            crate::themes::theme::Fill::Solid(ColorU::new(0, 0, 0, 51))
         }
     };
     Container::new(Clipped::new(banner.finish()).finish())

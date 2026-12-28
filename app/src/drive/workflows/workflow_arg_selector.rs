@@ -171,7 +171,7 @@ impl WorkflowArgSelector {
                     // PropagateAndNoOpNavigationKeys::Never.
                     propagate_and_no_op_vertical_navigation_keys:
                         PropagateAndNoOpNavigationKeys::Always,
-                    supports_vim_mode: false,
+
                     single_line: false,
                     enter_settings: EnterSettings {
                         enter: EnterAction::InsertNewLineIfMultiLine,

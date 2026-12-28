@@ -185,9 +185,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Use Warp's Prompt" => "使用 Warp 提示符",
         "Copy on Select within the Terminal" => "在终端中选中即复制",
         "Synchronize Inputs" => "同步输入",
-        "Toggle Mouse Reporting" => "切换鼠标报告",
-        "Toggle Scroll Reporting" => "切换滚动报告",
-        "Toggle Focus Reporting" => "切换焦点报告",
         "Compact Mode" => "紧凑模式",
         "View" => "视图",
         "Tab" | "tab" => "标签页",
@@ -236,7 +233,10 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         // Settings navigation and categories.
         "About" => "关于",
         "About WarpWisp" => "关于 WarpWisp",
-        "Independent fork of Warp · AGPL-3.0-only" => "基于 Warp 独立维护 · AGPL-3.0-only",
+        "Configuration file" => "配置文件",
+        "Configuration directory" => "配置目录",
+        "About the project" => "关于项目",
+        "Open source licenses" => "开源许可",
         "Development build" => "开发版",
         "Unable to open settings file" => "无法打开设置文件",
         "Appearance" => "外观",
@@ -268,6 +268,58 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Third party CLI agents" => "第三方 CLI Agent",
         "Code" => "代码",
         "Warpify" => "Warpify",
+        "Opening or closing the sidebar applies to all tabs in this window." => {
+            "在一个标签页中展开或收起侧栏时，同一窗口的其他标签页也会保持一致。"
+        }
+        "Use the built-in prompt or the prompt configured in your shell." => {
+            "选择 WarpWisp 内置提示符或 Shell 中已有的提示符配置。"
+        }
+        "Reduce space between commands and output to fit more on screen." => {
+            "减少命令和输出之间的留白，让窗口显示更多内容。"
+        }
+        "Jump to the end of a long command output." => {
+            "当命令输出较长时，可快速跳转到该命令的输出末尾。"
+        }
+        "Separate consecutive commands and their output with a line." => {
+            "在相邻命令之间显示分隔线，方便区分每次执行的命令及其输出。"
+        }
+        "Use thinner strokes on selected display densities." => {
+            "让文字笔画看起来更细，可根据显示器的像素密度选择。"
+        }
+        "Adjust text colors that are hard to distinguish from the background." => {
+            "自动调整与背景颜色过于接近的文字，使内容更容易辨认。"
+        }
+        "Show tab status such as command errors, synced input or a maximized pane." => {
+            "在标签页上显示命令出错、同步输入或窗格最大化等状态。"
+        }
+        "Keep the tab bar visible, hide it in full screen or show it only on hover." => {
+            "选择始终显示标签栏、全屏时自动隐藏或仅在鼠标悬停时显示。"
+        }
+        "Adjust the space around full-screen terminal apps like Vim and lazygit." => {
+            "调整 Vim、lazygit 等全屏终端程序与窗口边缘之间的留白。"
+        }
+        "Reopen a closed tab or pane within the grace period to resume its session." => {
+            "关闭标签页或窗格后，可在指定时间内重新打开并继续使用原来的会话。"
+        }
+        "When a command fails, suggest fixes for possible typos." => {
+            "命令执行失败时，尝试识别拼写错误并提供修正建议。"
+        }
+        "Show the keyboard shortcut to accept an inline suggestion." => {
+            "在行内建议旁显示接受该建议的快捷键。"
+        }
+        "Use Option for shell shortcuts such as moving by word. This may affect typing special characters." => {
+            "使用 Option 组合键执行按单词移动光标等 Shell 快捷操作。可能影响特殊字符输入。"
+        }
+        "Color tabs by working directory to distinguish projects." => {
+            "根据当前工作目录自动设置标签页颜色，方便区分不同项目。"
+        }
+        "Include proportional fonts. Monospaced fonts are recommended for terminal use." => {
+            "在字体列表中同时显示非等宽字体。终端建议使用等宽字体。"
+        }
+        "Command blocks" => "命令块",
+        "Font" => "字体",
+        "Mouse and selection" => "鼠标与选择",
+        "Show warning before quitting" => "退出前显示警告",
         "Language" => "语言",
         "Themes" => "主题",
         "Icon" => "图标",
@@ -300,7 +352,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Requires a local session" => "需要本地会话",
         "Requires the GitHub CLI" => "需要 GitHub CLI",
         "Input" => "输入",
-        "Panes" => "窗格",
         "Text" => "文本",
         "Cursor" => "光标",
         "Tabs" => "标签页",
@@ -345,12 +396,9 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Move to Start of Paragraph" => "移到段首",
         "Open Settings: Features" => "打开设置：功能",
         "Redo" => "重做",
-        "Reset Zoom" => "重置缩放",
         "Run Selected Commands" => "运行所选命令",
         "Sample Process" => "对进程采样",
         "Save Workflow" => "保存工作流",
-        "Scroll Down Half a Page (Vim)" => "向下滚动半页（Vim）",
-        "Scroll Up Half a Page (Vim)" => "向上滚动半页（Vim）",
         "Select Next Command" => "选择下一条命令",
         "Select Previous Command" => "选择上一条命令",
         "Select Shell Command at Cursor" => "选择光标处的 Shell 命令",
@@ -397,10 +445,14 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Font family" => "字体",
         "Font weight" => "字体粗细",
         "Line height" => "行高",
-        "Opacity" => "不透明度",
-        "Blur" => "模糊",
         "Input mode" => "输入模式",
         "Input type" => "输入类型",
+        "Cursor color" => "光标颜色",
+        "Cursor thickness" => "光标粗细",
+        "Follow theme" => "跟随主题",
+        "Choose a preset or enter a color in #RRGGBB format." => {
+            "选择预设颜色，或输入 #RRGGBB 格式的色值。"
+        }
         "Cursor type" => "光标类型",
         "Bar" => "竖线",
         "Block" => "方块",
@@ -411,22 +463,12 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Only on hover" => "仅悬停时",
         "Show jump to bottom button" => "显示跳转到底部按钮",
         "Show block dividers" => "显示块分隔线",
-        "Dim inactive panes" => "调暗非活动窗格",
-        "Focus follows mouse" => "焦点跟随鼠标",
         "Compact mode" => "紧凑模式",
         "Tab indicators" => "标签页指示器",
-        "Close button position" => "关闭按钮位置",
-        "Vertical tabs" => "垂直标签页",
-        "Tab bar position: left sidebar" => "标签栏位置：左侧边栏",
-        "Use vertical tab layout" => "使用垂直标签栏布局",
-        "Preserve active tab color" => "保留活动标签页颜色",
         "Terminal font" => "终端字体",
         "Notebook font size" => "笔记本字体大小",
-        "Ligatures" => "连字",
         "Blinking cursor" => "闪烁光标",
         "Alt screen padding" => "备用屏幕边距",
-        "Reset zoom level" => "重置缩放级别",
-        "Zoom level" => "缩放级别",
         "Light" => "浅色",
         "Dark" => "深色",
         "Current theme" => "当前主题",
@@ -438,7 +480,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Match terminal" => "与终端一致",
         "View all available system fonts" => "查看所有可用系统字体",
         "Font size (px)" => "字体大小（像素）",
-        "Cursor type is disabled in Vim mode" => "Vim 模式下无法设置光标类型",
         "Directory tab colors" => "目录标签页颜色",
         "Add directory color" => "添加目录配色",
         "+ Add directory…" => "+ 添加目录…",
@@ -452,8 +493,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
             "根据当前目录或仓库自动设置标签页颜色。"
         }
         "Uniform padding (px)" => "统一边距（像素）",
-        "Window Opacity:" => "窗口不透明度：",
-        "Window Blur Radius:" => "窗口模糊半径：",
         "Show the project explorer / file tree tab in the tools panel." => {
             "在工具面板中显示项目资源管理器／文件树标签页。"
         }
@@ -464,12 +503,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
             "在工具面板中显示全局文件搜索标签页。"
         }
         "Show the Warp Drive tab in the tools panel." => "在工具面板中显示 Warp Drive 标签页。",
-        "When using the vertical tab layout, hide the search bar in the title bar. Search stays available via the command palette and keyboard shortcuts." => {
-            "使用垂直标签页布局时，隐藏标题栏中的搜索栏。你仍可通过命令面板和键盘快捷键进行搜索。"
-        }
-        "Show the latest user prompt instead of the generated conversation title for Oz and third-party agent sessions in vertical tabs." => {
-            "在垂直标签页中，为 Oz 和第三方 Agent 会话显示最近的用户提示词，而不是生成的会话标题。"
-        }
         "Default (no color)" => "默认（无颜色）",
 
         "General" => "常规",
@@ -515,16 +548,9 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Syntax highlighting for commands" => "命令语法高亮",
         "Open completions menu as you type" => "输入时显示补全菜单",
         "Suggest corrected commands" => "建议修正命令",
-        "Expand aliases as you type" => "输入时展开别名",
-        "Middle-click to paste" => "单击鼠标中键粘贴",
         "Right-click:" => "右键操作",
         "Shift+right-click to open the context menu." => "按住 Shift 并单击右键打开菜单。",
-        "Edit code and commands with Vim keybindings" => "使用 Vim 快捷键编辑代码和命令",
-        "Set unnamed register as system clipboard" => "将无名寄存器设为系统剪贴板",
-        "Show Vim status bar" => "显示 Vim 状态栏",
-        "Preserve input focus on block selection" => "选中命令块时保持输入焦点",
         "Show autosuggestion keybinding hint" => "显示自动建议快捷键提示",
-        "Show autosuggestion ignore button" => "显示忽略自动建议按钮",
         "Completions open as you type." => "输入时自动打开补全菜单。",
         "Opening the completion menu is unbound." => "尚未设置打开补全菜单的快捷键。",
         "→ accepts autosuggestions." => "按 → 接受自动建议。",
@@ -532,9 +558,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Open Completions Menu" => "打开补全菜单",
         "Tab key behavior" => "Tab 键操作",
         "Ctrl+Tab behavior:" => "Ctrl+Tab 操作",
-        "Enable Mouse Reporting" => "启用鼠标事件报告",
-        "Enable Scroll Reporting" => "启用滚动事件报告",
-        "Enable Focus Reporting" => "启用焦点事件报告",
         "Use Audible Bell" => "启用响铃",
         "Characters considered part of a word" => "视为单词一部分的字符",
         "Double-click smart selection" => "双击智能选择",
@@ -562,19 +585,9 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Show Jump to Bottom of Block button" => "显示跳转到命令块底部的按钮",
         "Use thin strokes" => "使用细笔画",
         "Enforce minimum contrast" => "保证最低对比度",
-        "Show ligatures in terminal" => "在终端中显示连字",
-        "Ligatures may reduce performance" => "连字可能影响性能",
-        "Tab close button position" => "标签页关闭按钮位置",
         "Show tab indicators" => "显示标签页指示器",
-        "Preserve active tab color for new tabs" => "新标签页沿用当前标签页颜色",
-        "Show vertical tabs panel in restored windows" => "恢复窗口时展开竖排标签栏",
-        "When enabled, reopening or restoring a window opens the vertical tabs panel even if it was closed when the window was last saved." => {
-            "即使上次保存窗口时收起了竖排标签栏，恢复窗口时也会展开。"
-        }
-        "Hide search bar in vertical tab layout" => "使用竖排标签时隐藏搜索栏",
         "Header toolbar layout" => "顶部工具栏布局",
         "Use custom padding in alt-screen" => "自定义全屏应用边距",
-        "Adjusts the default zoom level across all windows" => "调整所有窗口的默认缩放级别",
         "Configure keyboard shortcuts" => "配置快捷键",
         "Command" => "命令",
         "Choose how secrets are visually presented in the block list while keeping them searchable. This setting only affects what you see in the block list." => {
@@ -623,14 +636,8 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Display" => "显示器",
         "Width %" => "宽度 %",
         "Height %" => "高度 %",
-        "Enable dim inactive panes" => "启用非活动窗格调暗",
-        "Disable dim inactive panes" => "关闭非活动窗格调暗",
-        "Enable focus follows mouse" => "启用焦点跟随鼠标",
-        "Disable focus follows mouse" => "关闭焦点跟随鼠标",
         "Enable block dividers" => "显示命令块分隔线",
         "Disable block dividers" => "隐藏命令块分隔线",
-        "Enable vertical tab layout" => "启用竖排标签页",
-        "Disable vertical tab layout" => "关闭竖排标签页",
         "Enable completions while typing" => "启用输入时补全",
         "Disable completions while typing" => "关闭输入时补全",
 
@@ -795,7 +802,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Some features may be unavailable offline" => "离线时部分功能可能不可用",
         "Open tab configs menu" | "Open Tab Configs Menu" => "打开标签页配置菜单",
         "Reset font size to default" | "Reset Font Size to Default" => "恢复默认字号",
-        "Reset zoom level to default" | "Reset Zoom Level to Default" => "恢复默认缩放级别",
         "Toggle sticky command header" | "Toggle Sticky Command Header" => "切换固定命令标题",
         "Open keybindings editor" | "Open Keybindings Editor" => "打开快捷键编辑器",
         "Rename the current pane" | "Rename the Current Pane" => "重命名当前窗格",
@@ -919,8 +925,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Reveal secret" => "显示敏感信息",
         "Hide secret" => "隐藏敏感信息",
         "Copy secret" => "复制敏感信息",
-        "You enabled mouse reporting." => "已启用鼠标事件报告。",
-        "You disabled mouse reporting." => "已关闭鼠标事件报告。",
         "You enabled synchronized inputs in this tab." => "已在当前标签页的所有窗格中同步输入。",
         "You disabled synchronized inputs in this tab." => "已停止在当前标签页同步输入。",
         "You enabled synchronized inputs in all tabs." => "已在所有标签页的所有窗格中同步输入。",
@@ -971,8 +975,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Unpin current tab" | "Unpin Current Tab" => "取消固定当前标签页",
         "Pin current tab group" | "Pin Current Tab Group" => "固定当前标签页分组",
         "Unpin current tab group" | "Unpin Current Tab Group" => "取消固定当前标签页分组",
-        "Increase zoom level" | "Increase Zoom Level" => "放大界面",
-        "Decrease zoom level" | "Decrease Zoom Level" => "缩小界面",
         "Increase font size" | "Increase Font Size" => "增大字号",
         "Decrease font size" | "Decrease Font Size" => "减小字号",
         "Open theme picker" | "Open Theme Picker" => "打开主题选择器",
@@ -1099,15 +1101,12 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Add cursor above" | "Add Cursor Above" => "在上方添加光标",
         "Add cursor below" | "Add Cursor Below" => "在下方添加光标",
         "Insert non-expanding space" | "Insert Non-Expanding Space" => "插入不触发展开的空格",
-        "Exit Vim insert mode" | "Exit Vim Insert Mode" => "退出 Vim 插入模式",
 
         // Command palette and keybinding descriptions.
         "New File" => "新建文件",
         "Switch to next tab" | "Switch to Next Tab" => "切换到下一个标签页",
         "Switch to previous tab" | "Switch to Previous Tab" => "切换到上一个标签页",
         "Create New Window" => "新建窗口",
-        "Zoom In" => "放大",
-        "Zoom Out" => "缩小",
         "Create new tab" | "Create New Tab" => "新建标签页",
         "Create a new team notebook" => "新建团队笔记本",
         "Create a new personal notebook" => "新建个人笔记本",
@@ -1118,8 +1117,6 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         "Open Left Panel" => "打开左侧面板",
         "Toggle code review" => "切换代码审查",
         "Toggle Code Review" => "切换代码审查",
-        "Toggle vertical tabs panel" => "切换垂直标签页面板",
-        "Toggle Vertical Tabs Panel" => "切换垂直标签页面板",
         "Left Panel: Project explorer" | "Left Panel: Project Explorer" => {
             "左侧面板：项目资源管理器"
         }

@@ -89,7 +89,7 @@ use warpui::{AppContext, Entity, ModelContext, SingletonEntity, WindowId};
 /// View transfers between windows are handled by `transfer_view_tree_to_window`.
 use crate::tab::tab_position_id;
 use crate::workspace::WorkspaceRegistry;
-use crate::workspace::view::{TAB_BAR_POSITION_ID, TransferredTab, tab_bar_rects_for_window};
+use crate::workspace::view::{TAB_BAR_POSITION_ID, TransferredTab};
 
 /// Identifies a window and tab-bar index where a dragged tab can be attached.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -171,11 +171,6 @@ struct ActiveDrag {
     /// return `NoOp` instead of asking the caller to remove that index
     /// (which would panic `debug_assert` or remove the wrong tab).
     source_placeholder_consumed: bool,
-    /// Source layout (vertical tabs panel vs horizontal tab bar) at drag
-    /// start. Frozen for the duration of the drag so the floating ghost
-    /// chip rendered in the target keeps using the source layout even if
-    /// the user toggles their layout mid-drag.
-    was_vertical_layout: bool,
     /// Rendered size of the dragged tab in the source layout, captured at
     /// drag-start from the source window's last-frame tab position. Used
     /// to constrain the ghost chip so it has the same dimensions as the
@@ -279,9 +274,6 @@ pub struct GhostState {
     /// `tabs[0]` using the same code path the source layout uses, so the
     /// chip's contents match the source tab exactly.
     pub preview_window_id: WindowId,
-    /// Source layout (vertical tabs panel vs horizontal tab bar) at drag
-    /// start. Determines which render path the ghost should mirror.
-    pub was_vertical_layout: bool,
 }
 
 /// Information returned to the calling workspace after a handoff back to the caller's
@@ -427,7 +419,7 @@ impl CrossWindowTabDrag {
     }
 
     /// Returns the index of the detached-placeholder slot that the source
-    /// window's **horizontal** tab bar should collapse to zero width, or
+    /// window's tab bar should collapse to zero width, or
     /// `None` to keep every slot at full width.
     ///
     /// The placeholder is collapsed only while the dragged tab is actually
@@ -439,8 +431,7 @@ impl CrossWindowTabDrag {
     /// zone and, because a zero-width slot makes the adjacent-swap thresholds
     /// in `Workspace::calculate_updated_tab_index` (`left.max_x` vs
     /// `right.min_x`) overlap, makes the placeholder oscillate every frame —
-    /// the "fuzzy shake". The vertical tabs panel never collapses the
-    /// placeholder, which is why it does not exhibit this.
+    /// the "fuzzy shake".
     pub fn collapsed_source_placeholder_index(&self, window_id: WindowId) -> Option<usize> {
         let drag = self.active_drag.as_ref()?;
         if drag.source_window_id != window_id || drag.reordering_in_source {
@@ -501,7 +492,6 @@ impl CrossWindowTabDrag {
                 cursor_offset_in_element: d.initial_drag_center_offset,
                 source_element_size: d.source_element_size,
                 preview_window_id: d.preview_window_id(),
-                was_vertical_layout: d.was_vertical_layout,
             }),
             _ => None,
         })
@@ -526,7 +516,6 @@ impl CrossWindowTabDrag {
         initial_drag_center_offset: Vector2F,
         window_size: Vector2F,
         last_known_target_tab_origin_in_window: Vector2F,
-        was_vertical_layout: bool,
         source_element_size: Vector2F,
     ) {
         log::info!(
@@ -542,7 +531,6 @@ impl CrossWindowTabDrag {
             last_caller_window_id: None,
             drop_resolution_attempted: false,
             source_placeholder_consumed: false,
-            was_vertical_layout,
             source_element_size,
             reordering_in_source: false,
             phase: DragPhase::Floating,
@@ -558,7 +546,6 @@ impl CrossWindowTabDrag {
         window_size: Vector2F,
         last_known_target_tab_origin_in_window: Vector2F,
         preview_window_id: WindowId,
-        was_vertical_layout: bool,
         source_element_size: Vector2F,
     ) {
         log::info!(
@@ -577,7 +564,6 @@ impl CrossWindowTabDrag {
             last_caller_window_id: None,
             drop_resolution_attempted: false,
             source_placeholder_consumed: false,
-            was_vertical_layout,
             source_element_size,
             reordering_in_source: false,
             phase: DragPhase::Floating,
@@ -737,21 +723,7 @@ impl CrossWindowTabDrag {
 
         // Hit-test the target tab bar — same expanded margin as the entry check
         // so the cursor must leave the same area to clear the ghost.
-        let still_over_target = ctx
-            .window_bounds(&target_window_id)
-            .map(|wb| {
-                tab_bar_rects_for_window(target_window_id, ctx)
-                    .into_iter()
-                    .any(|tb| {
-                        let on_screen = RectF::new(
-                            vec2f(wb.min_x() + tb.min_x(), wb.min_y() + tb.min_y()),
-                            tb.size(),
-                        );
-                        expanded_rect(on_screen, TAB_BAR_HIT_MARGIN)
-                            .contains_point(drag_center_on_screen)
-                    })
-            })
-            .unwrap_or(false);
+        let still_over_target = tab_bar_hit(target_window_id, drag_center_on_screen, ctx).is_some();
 
         if !still_over_target {
             // Cursor left the target — clear the ghost and go back to Floating.
@@ -834,27 +806,9 @@ impl CrossWindowTabDrag {
             return DragResult::Handled;
         };
 
-        // Hit-test both the horizontal tab bar and vertical tabs panel, since
-        // both can be rendered simultaneously. Expand each rect by
-        // `TAB_BAR_HIT_MARGIN` to match `cross_window_attach_target`: without
-        // this, a cursor in the 12 px entry margin would satisfy the handoff
-        // check but fail this stay-check on the next frame, bouncing back
-        // via `reverse_handoff` (the put-back → reverse → empty-window bug).
-        let still_over_target_tab_bar = ctx
-            .window_bounds(&target_window_id)
-            .map(|wb| {
-                tab_bar_rects_for_window(target_window_id, ctx)
-                    .into_iter()
-                    .any(|tb| {
-                        let tab_bar_on_screen = RectF::new(
-                            vec2f(wb.min_x() + tb.min_x(), wb.min_y() + tb.min_y()),
-                            tb.size(),
-                        );
-                        expanded_rect(tab_bar_on_screen, TAB_BAR_HIT_MARGIN)
-                            .contains_point(drag_center_on_screen)
-                    })
-            })
-            .unwrap_or(false);
+        // Keep the entry margin on handoff so the next frame cannot immediately reverse it.
+        let still_over_target_tab_bar =
+            tab_bar_hit(target_window_id, drag_center_on_screen, ctx).is_some();
 
         if still_over_target_tab_bar {
             let new_insertion_index = WorkspaceRegistry::as_ref(ctx)
@@ -997,21 +951,8 @@ impl CrossWindowTabDrag {
         // flip-flopping the preview's visibility.
         if drag.reordering_in_source {
             let source_window_id = drag.source_window_id;
-            let still_over_source = ctx
-                .window_bounds(&source_window_id)
-                .map(|wb| {
-                    tab_bar_rects_for_window(source_window_id, ctx)
-                        .into_iter()
-                        .any(|tb| {
-                            let on_screen = RectF::new(
-                                vec2f(wb.min_x() + tb.min_x(), wb.min_y() + tb.min_y()),
-                                tb.size(),
-                            );
-                            expanded_rect(on_screen, TAB_BAR_HIT_MARGIN)
-                                .contains_point(drag_center_on_screen)
-                        })
-                })
-                .unwrap_or(false);
+            let still_over_source =
+                tab_bar_hit(source_window_id, drag_center_on_screen, ctx).is_some();
             if still_over_source {
                 return DragResult::ReorderInSource;
             }
@@ -1854,30 +1795,7 @@ fn cross_window_attach_target(
         .position(|id| *id == preview_window_id)
     {
         for &window_id in &ordered_windows[preview_idx + 1..] {
-            let Some(window_bounds) = ctx.window_bounds(&window_id) else {
-                continue;
-            };
-            // Collect both the horizontal tab bar and vertical tabs panel
-            // rects so hovering either registers as a hit.
-            let tab_bar_positions = tab_bar_rects_for_window(window_id, ctx);
-            if tab_bar_positions.is_empty() {
-                // No rects laid out yet (e.g. first frame); skip so z-behind
-                // windows still get a chance to match.
-                continue;
-            }
-
-            let hit = tab_bar_positions.into_iter().any(|tab_bar_position| {
-                let tab_bar_on_screen = RectF::new(
-                    vec2f(
-                        window_bounds.min_x() + tab_bar_position.min_x(),
-                        window_bounds.min_y() + tab_bar_position.min_y(),
-                    ),
-                    tab_bar_position.size(),
-                );
-                expanded_rect(tab_bar_on_screen, TAB_BAR_HIT_MARGIN)
-                    .contains_point(cursor_position_on_screen)
-            });
-            if !hit {
+            if tab_bar_hit(window_id, cursor_position_on_screen, ctx).is_none() {
                 continue;
             }
 
@@ -1914,33 +1832,20 @@ fn cross_window_attach_target(
         };
 
     if source_window_id != preview_window_id
-        && let Some(window_bounds) = ctx.window_bounds(&source_window_id)
+        && let Some(tab_bar_position_on_screen) =
+            tab_bar_hit(source_window_id, cursor_position_on_screen, ctx)
     {
-        for tab_bar_position in tab_bar_rects_for_window(source_window_id, ctx) {
-            let tab_bar_position_on_screen = RectF::new(
-                vec2f(
-                    window_bounds.min_x() + tab_bar_position.min_x(),
-                    window_bounds.min_y() + tab_bar_position.min_y(),
-                ),
-                tab_bar_position.size(),
-            );
-            if !expanded_rect(tab_bar_position_on_screen, TAB_BAR_HIT_MARGIN)
-                .contains_point(cursor_position_on_screen)
-            {
-                continue;
-            }
-            let insertion_index = compute_insertion_index_for_window(
-                source_window_id,
-                caller_window_id,
-                cursor_position_on_screen,
-                ctx,
-            );
-            update_best_target(
-                source_window_id,
-                insertion_index,
-                tab_bar_position_on_screen,
-            );
-        }
+        let insertion_index = compute_insertion_index_for_window(
+            source_window_id,
+            caller_window_id,
+            cursor_position_on_screen,
+            ctx,
+        );
+        update_best_target(
+            source_window_id,
+            insertion_index,
+            tab_bar_position_on_screen,
+        );
     }
 
     for (window_id, workspace) in WorkspaceRegistry::as_ref(ctx).all_workspaces(ctx) {
@@ -1948,24 +1853,9 @@ fn cross_window_attach_target(
             continue;
         }
 
-        let Some(window_bounds) = ctx.window_bounds(&window_id) else {
-            continue;
-        };
-
-        for tab_bar_position in tab_bar_rects_for_window(window_id, ctx) {
-            let tab_bar_position_on_screen = RectF::new(
-                vec2f(
-                    window_bounds.min_x() + tab_bar_position.min_x(),
-                    window_bounds.min_y() + tab_bar_position.min_y(),
-                ),
-                tab_bar_position.size(),
-            );
-            if !expanded_rect(tab_bar_position_on_screen, TAB_BAR_HIT_MARGIN)
-                .contains_point(cursor_position_on_screen)
-            {
-                continue;
-            }
-
+        if let Some(tab_bar_position_on_screen) =
+            tab_bar_hit(window_id, cursor_position_on_screen, ctx)
+        {
             let insertion_index = workspace.read(ctx, |workspace, ctx| {
                 workspace.tab_insertion_index_for_cursor(window_id, cursor_position_on_screen, ctx)
             });
@@ -1974,6 +1864,15 @@ fn cross_window_attach_target(
     }
 
     best_target.map(|(_, target)| target)
+}
+
+fn tab_bar_hit(window_id: WindowId, cursor: Vector2F, ctx: &AppContext) -> Option<RectF> {
+    let window = ctx.window_bounds(&window_id)?;
+    let bar = ctx.element_position_by_id_at_last_frame(window_id, TAB_BAR_POSITION_ID)?;
+    let on_screen = RectF::new(window.origin() + bar.origin(), bar.size());
+    expanded_rect(on_screen, TAB_BAR_HIT_MARGIN)
+        .contains_point(cursor)
+        .then_some(on_screen)
 }
 
 /// Returns `rect` expanded outward by `margin` pixels on every side.

@@ -38,39 +38,6 @@ settings::macros::implement_setting_for_enum!(
 );
 
 #[derive(
-    Default,
-    Debug,
-    serde::Serialize,
-    serde::Deserialize,
-    PartialEq,
-    Copy,
-    Clone,
-    schemars::JsonSchema,
-    settings_value::SettingsValue,
-)]
-#[schemars(
-    description = "Position of the close button on tabs.",
-    rename_all = "snake_case"
-)]
-pub enum TabCloseButtonPosition {
-    #[default]
-    Right,
-    Left,
-}
-
-settings::macros::implement_setting_for_enum!(
-    TabCloseButtonPosition,
-    TabSettings,
-    SupportedPlatforms::ALL,
-    SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-    surface: settings::SettingSurfaces::GUI,
-    private: false,
-    toml_path: "appearance.tabs.tab_close_button_position",
-    description: "Position of the close button on tabs.",
-);
-
-/// Visibility options for workspace decorations like the tab bar.
-#[derive(
     Clone,
     Copy,
     Debug,
@@ -249,7 +216,7 @@ pub fn canonical_directory_key(path: &Path) -> String {
     settings_value::SettingsValue,
 )]
 #[schemars(
-    description = "Configuration for the header toolbar chips in the vertical tab panel header.",
+    description = "Items shown on either side of the tab bar.",
     rename_all = "snake_case"
 )]
 pub enum HeaderToolbarChipSelection {
@@ -297,169 +264,7 @@ settings::macros::implement_setting_for_enum!(
     surface: settings::SettingSurfaces::GUI,
     private: false,
     toml_path: "appearance.tabs.header_toolbar_chip_selection",
-    description: "Configuration for the header toolbar chips in the vertical tab panel header.",
-);
-
-#[derive(
-    Default,
-    Debug,
-    serde::Serialize,
-    serde::Deserialize,
-    PartialEq,
-    Copy,
-    Clone,
-    schemars::JsonSchema,
-    settings_value::SettingsValue,
-)]
-#[schemars(
-    description = "Display mode for the vertical tab bar.",
-    rename_all = "snake_case"
-)]
-pub enum VerticalTabsViewMode {
-    #[default]
-    Compact,
-    Expanded,
-}
-
-settings::macros::implement_setting_for_enum!(
-    VerticalTabsViewMode,
-    TabSettings,
-    SupportedPlatforms::ALL,
-    SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-    surface: settings::SettingSurfaces::GUI,
-    private: false,
-    toml_path: "appearance.vertical_tabs.view_mode",
-    description: "Display mode for the vertical tab bar.",
-);
-
-#[derive(
-    Default,
-    Debug,
-    serde::Serialize,
-    serde::Deserialize,
-    PartialEq,
-    Copy,
-    Clone,
-    schemars::JsonSchema,
-    settings_value::SettingsValue,
-)]
-#[schemars(
-    description = "Granularity of rows displayed in the vertical tabs panel.",
-    rename_all = "snake_case"
-)]
-pub enum VerticalTabsDisplayGranularity {
-    #[default]
-    Panes,
-    Tabs,
-}
-
-settings::macros::implement_setting_for_enum!(
-    VerticalTabsDisplayGranularity,
-    TabSettings,
-    SupportedPlatforms::ALL,
-    SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-    surface: settings::SettingSurfaces::GUI,
-    private: false,
-    toml_path: "appearance.vertical_tabs.display_granularity",
-    description: "Granularity of rows displayed in the vertical tabs panel.",
-);
-
-#[derive(
-    Default,
-    Debug,
-    serde::Serialize,
-    serde::Deserialize,
-    PartialEq,
-    Copy,
-    Clone,
-    schemars::JsonSchema,
-    settings_value::SettingsValue,
-)]
-#[schemars(
-    description = "Tab item display mode in vertical tabs.",
-    rename_all = "snake_case"
-)]
-pub enum VerticalTabsTabItemMode {
-    #[default]
-    FocusedSession,
-    Summary,
-}
-
-settings::macros::implement_setting_for_enum!(
-    VerticalTabsTabItemMode,
-    TabSettings,
-    SupportedPlatforms::ALL,
-    SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-    surface: settings::SettingSurfaces::GUI,
-    private: false,
-    toml_path: "appearance.vertical_tabs.tab_item_mode",
-    description: "Tab item display mode in vertical tabs.",
-);
-
-#[derive(
-    Default,
-    Debug,
-    serde::Serialize,
-    serde::Deserialize,
-    PartialEq,
-    Copy,
-    Clone,
-    schemars::JsonSchema,
-    settings_value::SettingsValue,
-)]
-#[schemars(
-    description = "Primary information displayed on vertical tabs.",
-    rename_all = "snake_case"
-)]
-pub enum VerticalTabsPrimaryInfo {
-    #[default]
-    Command,
-    WorkingDirectory,
-    Branch,
-}
-
-settings::macros::implement_setting_for_enum!(
-    VerticalTabsPrimaryInfo,
-    TabSettings,
-    SupportedPlatforms::ALL,
-    SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-    surface: settings::SettingSurfaces::GUI,
-    private: false,
-    toml_path: "appearance.vertical_tabs.primary_info",
-    description: "The primary information displayed on vertical tabs.",
-);
-
-#[derive(
-    Default,
-    Debug,
-    serde::Serialize,
-    serde::Deserialize,
-    PartialEq,
-    Copy,
-    Clone,
-    schemars::JsonSchema,
-    settings_value::SettingsValue,
-)]
-#[schemars(
-    description = "Subtitle shown on compact vertical tabs.",
-    rename_all = "snake_case"
-)]
-pub enum VerticalTabsCompactSubtitle {
-    #[default]
-    Branch,
-    WorkingDirectory,
-    Command,
-}
-
-settings::macros::implement_setting_for_enum!(
-    VerticalTabsCompactSubtitle,
-    TabSettings,
-    SupportedPlatforms::ALL,
-    SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-    surface: settings::SettingSurfaces::GUI,
-    private: false,
-    toml_path: "appearance.vertical_tabs.compact_subtitle",
-    description: "Subtitle shown on compact vertical tabs.",
+    description: "Items shown on either side of the tab bar.",
 );
 
 define_settings_group!(TabSettings, settings: [
@@ -493,95 +298,9 @@ define_settings_group!(TabSettings, settings: [
         toml_path: "code.editor.show_code_review_diff_stats",
         description: "Whether to show lines added/removed counts on the code review button.",
     },
-    preserve_active_tab_color: PreserveActiveTabColor {
-        type: bool,
-        default: false,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "appearance.tabs.preserve_active_tab_color",
-        description: "Whether to preserve the active tab's color when switching tabs.",
-    },
-    use_vertical_tabs: UseVerticalTabs {
-        type: bool,
-        default: false,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "appearance.vertical_tabs.enabled",
-        description: "Whether to display tabs vertically instead of horizontally.",
-    },
-    show_vertical_tab_panel_in_restored_windows: ShowVerticalTabPanelInRestoredWindows {
-        type: bool,
-        default: false,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "appearance.vertical_tabs.show_panel_in_restored_windows",
-        description: "When restoring a window, open the vertical tabs panel even if it was closed when the session was saved.",
-    },
-    hide_title_bar_search_bar_in_vertical_tabs: HideTitleBarSearchBarInVerticalTabs {
-        type: bool,
-        default: false,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "appearance.vertical_tabs.hide_title_bar_search_bar",
-        description: "When using the vertical tab layout, hide the search bar in the title bar. Search stays available via the command palette and keyboard shortcuts.",
-    },
-    use_latest_user_prompt_as_conversation_title_in_tab_names: UseLatestUserPromptAsConversationTitleInTabNames {
-        type: bool,
-        default: false,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "appearance.vertical_tabs.use_latest_prompt_as_title",
-        description: "Whether vertical tab names for agent conversations use the latest user prompt.",
-    },
-    vertical_tabs_display_granularity: VerticalTabsDisplayGranularity,
-    vertical_tabs_tab_item_mode: VerticalTabsTabItemMode,
-    vertical_tabs_view_mode: VerticalTabsViewMode,
-    vertical_tabs_primary_info: VerticalTabsPrimaryInfo,
-    vertical_tabs_compact_subtitle: VerticalTabsCompactSubtitle,
-    vertical_tabs_show_pr_link: VerticalTabsShowPrLink {
-        type: bool,
-        default: true,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "appearance.vertical_tabs.show_pr_link",
-        description: "Whether to show PR links on vertical tabs.",
-    },
-    vertical_tabs_show_diff_stats: VerticalTabsShowDiffStats {
-        type: bool,
-        default: true,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "appearance.vertical_tabs.show_diff_stats",
-        description: "Whether to show diff stats on vertical tabs.",
-    },
-    vertical_tabs_show_details_on_hover: VerticalTabsShowDetailsOnHover {
-        type: bool,
-        default: true,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "appearance.vertical_tabs.show_details_on_hover",
-        description: "Whether to show a details sidecar when hovering over a vertical tab.",
-    },
     header_toolbar_chip_selection: HeaderToolbarChipSelection,
     new_tab_placement: NewTabPlacement,
     workspace_decoration_visibility: WorkspaceDecorationVisibility,
-    close_button_position: TabCloseButtonPosition,
     directory_tab_colors: DirectoryTabColors,
 ]);
 

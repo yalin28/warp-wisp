@@ -53,10 +53,6 @@ fn available_in_wisp(entry: &SettingSchemaEntry) -> bool {
                 | "notebook_font_size"
                 | "match_notebook_to_monospace_font_size"
         ),
-        "appearance.vertical_tabs" => !matches!(
-            entry.storage_key,
-            "show_pr_link" | "use_latest_prompt_as_title" | "hide_title_bar_search_bar"
-        ),
         "experimental" => entry.storage_key != "async_find_enabled",
         "general" => !matches!(
             entry.storage_key,

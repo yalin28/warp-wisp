@@ -243,7 +243,7 @@ mime_guess = "2.0"
 warp_multi_agent_api.workspace = true
 remote_server.workspace = true
 repo_metadata.workspace = true
-vim.workspace = true
+vim = { workspace = true, optional = true }
 rmcp = { workspace = true, optional = true }
 warp_isolation_platform.workspace = true
 warp_ripgrep.workspace = true
@@ -444,6 +444,7 @@ agent_skills = ["agent_history/skill_loading"]
 agent_edits = ["agent_history/diff_matching"]
 cloud_sync = ["session_transport", "dep:cloud_object_client", "cloud_object_client/updates", "warp_graphql/cloud_sync"]
 tui = [
+    "dep:vim",
     "codebase_indexing",
     "agent_edits",
     "agent_skills",
@@ -531,19 +532,15 @@ warp_wisp = [
     "minimalist_ui",
     "full_screen_zen_mode",
     "workflow_aliases",
-    "ligatures",
     "rect_selection",
     "default_waterfall_mode",
     "kitty_images",
     "validate_autosuggestions",
     "clear_autosuggestion_on_escape",
     "command_palette_file_search",
-    "tab_close_button_on_left",
     "allow_opening_file_links_using_editor_env",
     "undo_closed_panes",
     "file_tree",
-    "allow_ignoring_input_suggestions",
-    "ui_zoom",
     "async_find",
     "classic_completions",
     "force_classic_completions",
@@ -555,7 +552,6 @@ warp_wisp = [
     "kitty_keyboard_protocol",
     "inline_menu_headers",
     "warpify_footer",
-    "vertical_tabs",
     "tab_configs",
     "grouped_tabs",
     "pinned_tabs",
@@ -582,7 +578,6 @@ default = [
     "avatar_in_tab_bar",
     "full_screen_zen_mode",
     "workflow_aliases",
-    "ligatures",
     "dynamic_workflow_enums",
     "rect_selection",
     "reload_stale_conversation_files",
@@ -613,7 +608,6 @@ default = [
     "agent_management_details_view",
     "interactive_conversation_management_view",
     "shared_block_title_generation",
-    "tab_close_button_on_left",
     "ai_resume_button",
     "code_find_replace",
     "ai_context_menu_code",
@@ -633,7 +627,6 @@ default = [
     "create_project_flow",
     "get_started_tab",
     "file_tree",
-    "vim_code_editor",
     "code_launch_modal",
     "allow_ignoring_input_suggestions",
     "mcp_oauth",
@@ -641,7 +634,6 @@ default = [
     "fallback_model_load_output_messaging",
     "api_key_management",
     "summarization_cancellation_confirmation",
-    "ui_zoom",
     "discard_per_file_and_all_changes",
     "auto_open_code_review_pane",
     "diff_set_as_context",
@@ -731,8 +723,6 @@ default = [
     "hoa_notifications",
     "open_code_notifications",
     "cli_agent_rich_input",
-    "vertical_tabs",
-    "vertical_tabs_summary_mode",
     "tab_configs",
     "grouped_tabs",
     "pinned_tabs",
@@ -849,7 +839,6 @@ run_generators_with_cmd_exe = []
 inline_ssh_banner = []
 kitty_images = []
 kitty_keyboard_protocol = []
-ligatures = []
 trim_trailing_blank_lines = []
 cli_agent_rich_input = []
 list_skills = []
@@ -939,7 +928,6 @@ skip_login = ["server_transport", "warp_server_client/skip_login"]
 standalone = ["warp_assets/standalone", "warp_core/standalone"]
 prompt_suggestions_via_maa = []
 system_theme = []
-tab_close_button_on_left = []
 team_features_override = []
 test-util = [
     "codebase_indexing",
@@ -1033,7 +1021,6 @@ conversations_as_context = []
 conversation_api = []
 sync_ambient_plans = []
 projects = []
-vim_code_editor = ["languages/grammars"]
 allow_opening_file_links_using_editor_env = []
 undo_closed_panes = []
 revert_diff_hunk = []
@@ -1044,7 +1031,6 @@ code_launch_modal = []
 api_key_management = []
 diff_set_as_context = []
 discard_per_file_and_all_changes = []
-ui_zoom = []
 summarization_cancellation_confirmation = []
 code_review_find = []
 auto_open_code_review_pane = []
@@ -1127,8 +1113,6 @@ queued_prompts_v2 = ["queue_slash_command"]
 inline_menu_headers = []
 directory_tab_colors = []
 hoa_code_review = []
-vertical_tabs = []
-vertical_tabs_summary_mode = []
 tab_configs = []
 grouped_tabs = []
 pinned_tabs = []

@@ -4249,15 +4249,15 @@ fn submit_accepts_highlighted_command_history_entry() {
 // original implementation and were fixed in this rework.
 
 fn enable_vim_mode(app: &mut warpui::App) {
-    use warp::settings::AppEditorSettings;
+    use warp::settings::TuiVimSettings;
     use warp_core::settings::Setting as _;
     use warpui::SingletonEntity as _;
     register_tui_session_view_test_singletons(app);
     // `register_tui_session_view_test_singletons` does not register
-    // AppEditorSettings. Register it explicitly so `handle` doesn't panic.
-    app.update(AppEditorSettings::register);
+    // TuiVimSettings. Register it explicitly so `handle` doesn't panic.
+    app.update(TuiVimSettings::register);
     app.update(|ctx| {
-        AppEditorSettings::handle(ctx).update(ctx, |settings, ctx| {
+        TuiVimSettings::handle(ctx).update(ctx, |settings, ctx| {
             settings
                 .vim_mode
                 .set_value(true, ctx)

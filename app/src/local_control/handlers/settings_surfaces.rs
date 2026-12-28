@@ -10,7 +10,6 @@ use settings::Setting as _;
 use warpui::keymap::DescriptionContext;
 use warpui::{ModelContext, SingletonEntity};
 
-use crate::WindowSettings;
 use crate::local_control::LocalControlBridge;
 use crate::settings::{
     AccessibilitySettings, FontSettings, InputSettings, ThemeSettings, derived_theme_kind,
@@ -27,7 +26,6 @@ pub(super) const ALLOWLISTED_SETTING_KEYS: &[&str] = &[
     "appearance.themes.light_theme",
     "appearance.themes.system_theme",
     "appearance.themes.theme",
-    "appearance.window.zoom_level",
     "terminal.input.error_underlining_enabled",
     "terminal.input.syntax_highlighting",
 ];
@@ -125,7 +123,6 @@ fn appearance_state_result(
 ) -> Result<AppearanceStateResult, ControlError> {
     let theme_settings = ThemeSettings::as_ref(ctx);
     let font_settings = FontSettings::as_ref(ctx);
-    let window_settings = WindowSettings::as_ref(ctx);
     let system_themes = theme_settings.selected_system_themes.value();
     Ok(AppearanceStateResult {
         theme: Some(public_theme_name(theme_settings.theme_kind.value())),
@@ -133,7 +130,6 @@ fn appearance_state_result(
         light_theme: Some(public_theme_name(&system_themes.light)),
         dark_theme: Some(public_theme_name(&system_themes.dark)),
         font_size: rounded_u32(*font_settings.monospace_font_size.value()),
-        ui_zoom_percent: Some(u32::from(*window_settings.zoom_level.value())),
     })
 }
 
@@ -173,7 +169,6 @@ pub(super) fn setting_summary_for_key(
     let font_settings = FontSettings::as_ref(ctx);
     let input_settings = InputSettings::as_ref(ctx);
     let accessibility_settings = AccessibilitySettings::as_ref(ctx);
-    let window_settings = WindowSettings::as_ref(ctx);
     match key {
         "appearance.themes.theme" => Ok(setting_summary(
             key,
@@ -207,11 +202,6 @@ pub(super) fn setting_summary_for_key(
         "appearance.text.font_size" => Ok(setting_summary(
             key,
             json!(*font_settings.monospace_font_size.value()),
-            "number",
-        )),
-        "appearance.window.zoom_level" => Ok(setting_summary(
-            key,
-            json!(*window_settings.zoom_level.value()),
             "number",
         )),
         "terminal.input.syntax_highlighting" => Ok(setting_summary(

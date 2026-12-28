@@ -24,7 +24,7 @@ pub mod view;
 
 pub use action::{
     AutoCloudHandoffTrigger, CommandSearchOptions, InitContent, RestoreConversationLayout,
-    TabContextMenuAnchor, VerticalTabsPaneContextMenuTarget, WorkspaceAction,
+    WorkspaceAction,
 };
 pub use active_session::ActiveSession;
 pub use global_actions::{
@@ -47,7 +47,7 @@ use crate::features::FeatureFlag;
 use crate::palette::PaletteMode;
 use crate::server::telemetry::PaletteSource;
 use crate::settings_view::{self, SettingsSection, flags};
-use crate::tab::{NewSessionMenuItem, uses_vertical_tabs};
+use crate::tab::NewSessionMenuItem;
 use crate::util::bindings::{self, CustomAction, cmd_or_ctrl_shift, is_binding_pty_compliant};
 use crate::{code, modal, notebooks, tab_configs};
 
@@ -67,7 +67,7 @@ use crate::workspace::view::{
     NEW_TERMINAL_TAB_BINDING_NAME, OPEN_GLOBAL_SEARCH_BINDING_NAME,
     TOGGLE_CONVERSATION_LIST_VIEW_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
     TOGGLE_RIGHT_PANEL_BINDING_NAME, TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME,
-    TOGGLE_VERTICAL_TABS_PANEL_BINDING_NAME, TOGGLE_WARP_DRIVE_BINDING_NAME,
+    TOGGLE_WARP_DRIVE_BINDING_NAME,
 };
 
 pub fn init(app: &mut AppContext) {
@@ -344,48 +344,22 @@ pub fn init(app: &mut AppContext) {
     .with_custom_action(CustomAction::NewFile)
     .with_context_predicate(id!("Workspace") & !id!("Workspace_ViewOnlySharedSession"))]);
 
-    if FeatureFlag::UIZoom.is_enabled() {
-        app.register_fixed_bindings([
-            FixedBinding::custom(
-                CustomAction::IncreaseZoom,
-                WorkspaceAction::IncreaseZoom,
-                "Zoom In",
-                id!("Workspace"),
-            )
-            .with_group(bindings::BindingGroup::Settings.as_str()),
-            FixedBinding::custom(
-                CustomAction::DecreaseZoom,
-                WorkspaceAction::DecreaseZoom,
-                "Zoom Out",
-                id!("Workspace"),
-            )
-            .with_group(bindings::BindingGroup::Settings.as_str()),
-            FixedBinding::custom(
-                CustomAction::ResetZoom,
-                WorkspaceAction::ResetZoom,
-                "Reset Zoom",
-                id!("Workspace"),
-            )
-            .with_group(bindings::BindingGroup::Settings.as_str()),
-        ]);
-    } else {
-        app.register_fixed_bindings([
-            FixedBinding::custom(
-                CustomAction::IncreaseFontSize,
-                WorkspaceAction::IncreaseFontSize,
-                "Increase font size",
-                id!("Workspace"),
-            )
-            .with_group(bindings::BindingGroup::Settings.as_str()),
-            FixedBinding::custom(
-                CustomAction::DecreaseFontSize,
-                WorkspaceAction::DecreaseFontSize,
-                "Decrease font size",
-                id!("Workspace"),
-            )
-            .with_group(bindings::BindingGroup::Settings.as_str()),
-        ]);
-    }
+    app.register_fixed_bindings([
+        FixedBinding::custom(
+            CustomAction::IncreaseFontSize,
+            WorkspaceAction::IncreaseFontSize,
+            "Increase font size",
+            id!("Workspace"),
+        )
+        .with_group(bindings::BindingGroup::Settings.as_str()),
+        FixedBinding::custom(
+            CustomAction::DecreaseFontSize,
+            WorkspaceAction::DecreaseFontSize,
+            "Decrease font size",
+            id!("Workspace"),
+        )
+        .with_group(bindings::BindingGroup::Settings.as_str()),
+    ]);
 
     if ContextFlag::LaunchConfigurations.is_enabled() {
         app.register_fixed_bindings([FixedBinding::custom(
@@ -422,84 +396,33 @@ pub fn init(app: &mut AppContext) {
         ]);
     }
 
-    if FeatureFlag::UIZoom.is_enabled() {
-        app.register_editable_bindings([
-            EditableBinding::new(
-                "workspace:increase_zoom",
-                "Increase zoom level",
-                WorkspaceAction::IncreaseZoom,
-            )
-            .with_context_predicate(id!("Workspace"))
-            .with_group(bindings::BindingGroup::Settings.as_str())
-            .with_key_binding("cmdorctrl-="),
-            EditableBinding::new(
-                "workspace:decrease_zoom",
-                "Decrease zoom level",
-                WorkspaceAction::DecreaseZoom,
-            )
-            .with_context_predicate(id!("Workspace"))
-            .with_group(bindings::BindingGroup::Settings.as_str())
-            .with_key_binding("cmdorctrl--"),
-            EditableBinding::new(
-                "workspace:reset_zoom",
-                "Reset zoom level to default",
-                WorkspaceAction::ResetZoom,
-            )
-            .with_group(bindings::BindingGroup::Settings.as_str())
-            .with_context_predicate(id!("Workspace")),
-            EditableBinding::new(
-                "workspace:increase_font_size",
-                "Increase font size",
-                WorkspaceAction::IncreaseFontSize,
-            )
-            .with_context_predicate(id!("Workspace"))
-            .with_group(bindings::BindingGroup::Settings.as_str())
-            .with_key_binding("alt-shift->"),
-            EditableBinding::new(
-                "workspace:decrease_font_size",
-                "Decrease font size",
-                WorkspaceAction::DecreaseFontSize,
-            )
-            .with_context_predicate(id!("Workspace"))
-            .with_group(bindings::BindingGroup::Settings.as_str())
-            .with_key_binding("alt-shift-<"),
-            EditableBinding::new(
-                "workspace:reset_font_size",
-                "Reset font size to default",
-                WorkspaceAction::ResetFontSize,
-            )
-            .with_group(bindings::BindingGroup::Settings.as_str())
-            .with_context_predicate(id!("Workspace")),
-        ]);
-    } else {
-        app.register_editable_bindings([
-            EditableBinding::new(
-                "workspace:increase_font_size",
-                "Increase font size",
-                WorkspaceAction::IncreaseFontSize,
-            )
-            .with_context_predicate(id!("Workspace"))
-            .with_group(bindings::BindingGroup::Settings.as_str())
-            .with_key_binding("cmdorctrl-="),
-            EditableBinding::new(
-                "workspace:decrease_font_size",
-                "Decrease font size",
-                WorkspaceAction::DecreaseFontSize,
-            )
-            .with_context_predicate(id!("Workspace"))
-            .with_group(bindings::BindingGroup::Settings.as_str())
-            .with_key_binding("cmdorctrl--"),
-            EditableBinding::new(
-                "workspace:reset_font_size",
-                "Reset font size to default",
-                WorkspaceAction::ResetFontSize,
-            )
-            .with_group(bindings::BindingGroup::Settings.as_str())
-            .with_context_predicate(id!("Workspace"))
-            .with_key_binding("cmdorctrl-0")
-            .with_custom_action(CustomAction::ResetFontSize),
-        ]);
-    }
+    app.register_editable_bindings([
+        EditableBinding::new(
+            "workspace:increase_font_size",
+            "Increase font size",
+            WorkspaceAction::IncreaseFontSize,
+        )
+        .with_context_predicate(id!("Workspace"))
+        .with_group(bindings::BindingGroup::Settings.as_str())
+        .with_key_binding("cmdorctrl-="),
+        EditableBinding::new(
+            "workspace:decrease_font_size",
+            "Decrease font size",
+            WorkspaceAction::DecreaseFontSize,
+        )
+        .with_context_predicate(id!("Workspace"))
+        .with_group(bindings::BindingGroup::Settings.as_str())
+        .with_key_binding("cmdorctrl--"),
+        EditableBinding::new(
+            "workspace:reset_font_size",
+            "Reset font size to default",
+            WorkspaceAction::ResetFontSize,
+        )
+        .with_group(bindings::BindingGroup::Settings.as_str())
+        .with_context_predicate(id!("Workspace"))
+        .with_key_binding("cmdorctrl-0")
+        .with_custom_action(CustomAction::ResetFontSize),
+    ]);
 
     app.register_editable_bindings([
         EditableBinding::new(
@@ -656,16 +579,6 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(id!("Workspace"))
         .with_custom_action(CustomAction::ToggleLeftPanel),
         EditableBinding::new(
-            TOGGLE_VERTICAL_TABS_PANEL_BINDING_NAME,
-            BindingDescription::new("Toggle vertical tabs panel")
-                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "Toggle Vertical Tabs Panel"),
-            WorkspaceAction::ToggleVerticalTabsPanel,
-        )
-        .with_context_predicate(id!("Workspace") & id!(flags::USE_VERTICAL_TABS_FLAG))
-        .with_group(bindings::BindingGroup::Navigation.as_str())
-        .with_enabled(|| FeatureFlag::VerticalTabs.is_enabled())
-        .with_key_binding(cmd_or_ctrl_shift("b")),
-        EditableBinding::new(
             LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
             BindingDescription::new("Left Panel: Project explorer"),
             WorkspaceAction::ToggleProjectExplorer,
@@ -730,8 +643,7 @@ pub fn init(app: &mut AppContext) {
         .with_custom_action(CustomAction::CommandPalette),
         EditableBinding::new(
             "workspace:move_tab_left",
-            BindingDescription::new("Move tab left")
-                .with_dynamic_override(|ctx| uses_vertical_tabs(ctx).then(|| "move tab up".into())),
+            BindingDescription::new("Move tab left"),
             WorkspaceAction::MoveActiveTabLeft,
         )
         .with_group(bindings::BindingGroup::Navigation.as_str())
@@ -744,9 +656,7 @@ pub fn init(app: &mut AppContext) {
         .with_custom_action(CustomAction::MoveTabLeft),
         EditableBinding::new(
             "workspace:move_tab_right",
-            BindingDescription::new("Move tab right").with_dynamic_override(|ctx| {
-                uses_vertical_tabs(ctx).then(|| "move tab down".into())
-            }),
+            BindingDescription::new("Move tab right"),
             WorkspaceAction::MoveActiveTabRight,
         )
         .with_group(bindings::BindingGroup::Navigation.as_str())
@@ -959,9 +869,7 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(id!("Workspace")),
         EditableBinding::new(
             "workspace:close_tabs_right_active_tab",
-            BindingDescription::new("Close tabs to the right").with_dynamic_override(|ctx| {
-                uses_vertical_tabs(ctx).then(|| "close tabs below".into())
-            }),
+            BindingDescription::new("Close tabs to the right"),
             WorkspaceAction::CloseTabsRightActiveTab,
         )
         .with_group(bindings::BindingGroup::Close.as_str())
@@ -1427,11 +1335,6 @@ pub struct TabBarDropTargetData {
     pub tab_bar_location: TabBarLocation,
 }
 
-#[derive(PartialEq, Copy, Clone, Debug)]
-pub struct VerticalTabsPaneDropTargetData {
-    pub tab_bar_location: TabBarLocation,
-}
-
 #[derive(PartialEq, Copy, Clone, Debug, Serialize, Deserialize)]
 pub enum TabBarLocation {
     TabIndex(usize),
@@ -1439,12 +1342,6 @@ pub enum TabBarLocation {
 }
 
 impl DropTargetData for TabBarDropTargetData {
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-}
-
-impl DropTargetData for VerticalTabsPaneDropTargetData {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

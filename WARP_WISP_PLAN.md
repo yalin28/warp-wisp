@@ -113,8 +113,9 @@ cargo test --locked -p warp-wisp --lib --no-default-features --features gui,warp
   test_tab_completion_with_leading_space test_tab_completion_with_spaces \
   test_tab_completion_with_selection test_classic_tab_completions \
   test_tab_completions_menu_for_classic_completions test_tab_completion_longest_common_prefix \
-  test_vim_escape_with_history_menu persistence::sqlite::tests::migration_ \
-  terminal::input::tests::wisp_ test_alias_expansion test_ai_context_menu pane_group::tree::tests \
+  settings::editor::tests persistence::sqlite::tests::migration_ \
+  test_shell_alias_stays_as_typed test_expand_shell_abbreviation focus_reporting_writes_focus_events \
+  terminal::input::tests::wisp_ test_ai_context_menu pane_group::tree::tests \
   terminal::history::tests terminal::input::history_autosuggestion::tests terminal::shared_session:: \
   code::global_buffer_model::tests code::buffer_location::tests util::time_format::tests input_suggestions::tests \
   search::search_bar::tests search::command_search:: search::command_palette:: search::ai_context_menu:: \

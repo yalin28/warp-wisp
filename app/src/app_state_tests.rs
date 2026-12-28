@@ -4,7 +4,7 @@ use super::*;
 fn test_has_horizontal_split() {
     let single_leaf = PaneNodeSnapshot::Leaf(LeafSnapshot {
         is_focused: false,
-        custom_vertical_tabs_title: None,
+        custom_pane_title: None,
         contents: LeafContents::Code(CodePaneSnapShot::Local {
             tabs: vec![CodePaneTabSnapshot {
                 path: Some(PathBuf::new()),
@@ -22,7 +22,7 @@ fn test_has_horizontal_split() {
                 PaneFlex(1.),
                 PaneNodeSnapshot::Leaf(LeafSnapshot {
                     is_focused: false,
-                    custom_vertical_tabs_title: None,
+                    custom_pane_title: None,
                     contents: LeafContents::Code(CodePaneSnapShot::Local {
                         tabs: vec![CodePaneTabSnapshot {
                             path: Some(PathBuf::new()),
@@ -36,7 +36,7 @@ fn test_has_horizontal_split() {
                 PaneFlex(1.),
                 PaneNodeSnapshot::Leaf(LeafSnapshot {
                     is_focused: false,
-                    custom_vertical_tabs_title: None,
+                    custom_pane_title: None,
                     contents: LeafContents::Code(CodePaneSnapShot::Local {
                         tabs: vec![CodePaneTabSnapshot {
                             path: Some(PathBuf::new()),

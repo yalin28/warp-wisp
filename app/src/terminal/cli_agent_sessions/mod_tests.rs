@@ -47,20 +47,6 @@ fn cli_agent_session_context_title_like_text_uses_trimmed_summary() {
 }
 
 #[test]
-fn cli_agent_session_context_latest_user_prompt_uses_trimmed_query() {
-    let context = CLIAgentSessionContext {
-        summary: Some("Reviewing changes".to_string()),
-        query: Some("  Latest prompt  ".to_string()),
-        ..Default::default()
-    };
-
-    assert_eq!(
-        context.latest_user_prompt(),
-        Some("Latest prompt".to_string())
-    );
-}
-
-#[test]
 fn cli_agent_session_context_title_helpers_ignore_empty_text() {
     let context = CLIAgentSessionContext {
         summary: Some("  ".to_string()),
@@ -69,7 +55,6 @@ fn cli_agent_session_context_title_helpers_ignore_empty_text() {
     };
 
     assert_eq!(context.title_like_text(), None);
-    assert_eq!(context.latest_user_prompt(), None);
 }
 
 #[test]

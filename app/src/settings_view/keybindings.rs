@@ -287,6 +287,7 @@ impl KeybindingRow {
 
                 if warp_wisp::is_active() {
                     keyshortcut = keyshortcut.with_style(UiComponentStyles {
+                        font_size: Some(controls::LABEL_SIZE),
                         font_color: Some(appearance.theme().nonactive_ui_text_color().into_solid()),
                         ..Default::default()
                     });
@@ -1126,6 +1127,7 @@ impl KeybindingsWidget {
                             .ui_builder()
                             .keyboard_shortcut(keystroke)
                             .with_style(UiComponentStyles {
+                                font_size: warp_wisp::is_active().then_some(controls::LABEL_SIZE),
                                 margin: Some(Coords::default().right(5.)),
                                 ..Default::default()
                             })

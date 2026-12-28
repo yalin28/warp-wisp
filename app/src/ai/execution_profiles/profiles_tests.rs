@@ -129,7 +129,7 @@ fn install_singletons(app: &mut App, auth_state: AuthStateProvider) {
     app.add_singleton_model(UpdateManager::mock);
     app.add_singleton_model(CloudModel::mock);
     app.add_singleton_model(|_| ObjectActions::new(Vec::new()));
-    app.add_singleton_model(|_| TemplatableMCPServerManager::default());
+    app.add_singleton_model::<TemplatableMCPServerManager, _>(|_| Default::default());
     app.add_singleton_model(PrivacySettings::mock);
     app.add_singleton_model(|_| UserProfiles::new(Vec::new()));
     app.add_singleton_model(UserWorkspaces::default_mock);

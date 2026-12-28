@@ -245,8 +245,6 @@ pub struct AppearanceStateResult {
     pub dark_theme: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_size: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ui_zoom_percent: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -13,7 +13,6 @@ pub fn command_at_cursor_has_common_package_installer_prefix(
     buffer: &str,
     at_index: usize,
     shell_family: ShellFamily,
-    is_alias_expansion_enabled: bool,
     session_context: Option<&SessionContext>,
 ) -> bool {
     let Some(cmd) = command_at_cursor_position(
@@ -26,9 +25,7 @@ pub fn command_at_cursor_has_common_package_installer_prefix(
 
     let mut segment_text = cmd.joined_by_space();
 
-    // If alias auto-expansion is disabled, expand the first token internally using the session alias map.
-    if !is_alias_expansion_enabled
-        && let (Some(first_token), Some(session_context)) = (cmd.parts.first(), session_context)
+    if let (Some(first_token), Some(session_context)) = (cmd.parts.first(), session_context)
         && let Some(alias_value) = session_context.session.alias_value(&first_token.item)
         && is_expandable_alias(&first_token.item, alias_value)
     {

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use settings::Setting as _;
 use warp_core::context_flag::ContextFlag;
 use warp_core::ui::builder::UiBuilder;
+use warp_core::ui::color::blend::Blend;
 use warp_core::ui::theme::color::internal_colors;
 use warp_core::ui::theme::{AnsiColors, WarpTheme};
 use warpui::assets::asset_cache::AssetSource;
@@ -39,7 +40,7 @@ use crate::editor::EditorView;
 use crate::features::FeatureFlag;
 use crate::launch_configs::launch_config::LaunchConfig;
 use crate::menu::{MenuAction, MenuItem, MenuItemFields};
-use crate::pane_group::{PaneGroup, PaneId};
+use crate::pane_group::PaneGroup;
 use crate::shell_indicator::ShellIndicatorType;
 use crate::terminal::shared_session::SharedSessionStatus;
 use crate::terminal::shared_session::manager::Manager;
@@ -52,18 +53,14 @@ use crate::ui_components::icons::{ICON_DIMENSIONS, Icon};
 use crate::util::bindings::{keybinding_name_to_display_string, keybinding_name_to_keystroke};
 use crate::util::color::{Opacity, coloru_with_opacity};
 use crate::util::truncation::truncate_from_end;
-use crate::window_settings::WindowSettings;
 use crate::workspace::sync_inputs::SyncedInputState;
 use crate::workspace::tab_group::{TabGroup, TabGroupId};
-use crate::workspace::tab_settings::{
-    TabCloseButtonPosition, TabSettings, VerticalTabsDisplayGranularity,
-};
-use crate::workspace::{
-    PaneViewLocator, TabBarDropTargetData, TabBarLocation, TabContextMenuAnchor, WorkspaceAction,
-};
+use crate::workspace::tab_settings::TabSettings;
+use crate::workspace::{PaneViewLocator, TabBarDropTargetData, TabBarLocation, WorkspaceAction};
 
 pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
 pub(crate) const TAB_INDICATOR_HEIGHT: f32 = 14.0;
+const WISP_TAB_TRACK_MARGIN: f32 = 4.;
 const TERMINAL_BADGE_WIDTH: f32 = 24.;
 const COMPACT_BADGE_WIDTH: f32 = 15.;
 const TERMINAL_BADGE_GAP: f32 = 8.;
@@ -254,13 +251,6 @@ fn tab_group_menu_entry_flags(
     (show_new_group, has_other_groups, in_group)
 }
 
-/// True when the user has opted into vertical tabs and the feature flag is on.
-/// Exposed so binding-description overrides in `workspace/mod.rs` and context-
-/// menu builders here can share a single predicate.
-pub fn uses_vertical_tabs(ctx: &AppContext) -> bool {
-    FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs
-}
-
 const WARP_2_TAB_COLOR_OPACITY: Opacity = 25;
 const WARP_2_HOVERED_TAB_COLOR_OPACITY: Opacity = 50;
 const TAB_CLOSE_BUTTON_OPACITY: Opacity = 60;
@@ -268,8 +258,7 @@ const TAB_CLOSE_BUTTON_WIDTH: f32 = 20.0;
 const MAX_TOOLTIP_LENGTH: usize = 80;
 pub(crate) const TAB_PIN_INDICATOR_ICON_SIZE: f32 = 16.0;
 
-/// Color of the synchronized-inputs indicator, shared by the horizontal tab bar
-/// and the vertical tabs panel so both surfaces read identically.
+/// Color of the synchronized-inputs indicator in the tab bar.
 pub(crate) const TAB_INDICATOR_SYNCED_COLOR: u32 = 0x4A93FFFF;
 
 // Width threshold (in px) below which we render an icon-only tab
@@ -367,13 +356,6 @@ pub enum NewSessionMenuItem {
     CreateNewTabGroup,
 }
 
-#[derive(Clone, Copy)]
-pub struct PaneNameMenuTarget {
-    pub locator: PaneViewLocator,
-    pub rename_label: &'static str,
-    pub reset_label: &'static str,
-}
-
 /// TabData struct holds the state of the given tab. It includes the pane group and mouse states
 /// used for closing the tab or tracking the mouse over the rendered tab.
 /// It has to be "stored" by some View to persist its state.
@@ -429,21 +411,6 @@ impl TabData {
         self.selected_color.resolve(self.default_directory_color)
     }
 
-    /// True when this tab's top-level name is not shown because it is a member of
-    /// a tab group rendered in vertical-tabs Panes view. In that layout the group
-    /// owns the container and only individual pane names are displayed, so
-    /// tab-level rename/reset should not be possible.
-    pub fn tab_name_hidden_in_grouped_pane_view(&self, ctx: &AppContext) -> bool {
-        self.group_id.is_some()
-            && uses_vertical_tabs(ctx)
-            && matches!(
-                *TabSettings::as_ref(ctx)
-                    .vertical_tabs_display_granularity
-                    .value(),
-                VerticalTabsDisplayGranularity::Panes
-            )
-    }
-
     /// Returns the menu items for the context menu on right mouse click.
     #[allow(clippy::too_many_arguments)]
     pub fn menu_items(
@@ -456,38 +423,13 @@ impl TabData {
         can_move_right: bool,
         ctx: &AppContext,
     ) -> Vec<MenuItem<WorkspaceAction>> {
-        self.menu_items_with_pane_name_target(
-            index,
-            tabs_len,
-            tab_groups,
-            is_only_member_of_group,
-            can_move_left,
-            can_move_right,
-            None,
-            ctx,
-        )
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn menu_items_with_pane_name_target(
-        &self,
-        index: usize,
-        tabs_len: usize,
-        tab_groups: &HashMap<TabGroupId, TabGroup>,
-        is_only_member_of_group: bool,
-        can_move_left: bool,
-        can_move_right: bool,
-        pane_name_target: Option<PaneNameMenuTarget>,
-        ctx: &AppContext,
-    ) -> Vec<MenuItem<WorkspaceAction>> {
         let appearance = Appearance::as_ref(ctx);
         let terminal_colors = appearance.theme().terminal_colors().normal;
         let mut pin = self.pin_menu_items(index, ctx);
         let group = self.tab_group_menu_items(index, tab_groups, is_only_member_of_group, ctx);
         let sharing = self.session_sharing_menu_items(index, ctx);
-        let mut copy = self.copy_metadata_menu_items(pane_name_target, ctx);
-        let modify =
-            self.modify_tab_menu_items(index, can_move_left, can_move_right, pane_name_target, ctx);
+        let mut copy = self.copy_metadata_menu_items(ctx);
+        let modify = self.modify_tab_menu_items(index, can_move_left, can_move_right, ctx);
         let close = self.close_tab_menu_items(index, tabs_len, ctx);
         let save = Self::save_config_menu_items(index);
         let colors = self.color_option_menu_items(index, terminal_colors);
@@ -604,90 +546,11 @@ impl TabData {
         menu_items
     }
 
-    fn copyable_pane_title(
-        pane_group: &PaneGroup,
-        pane_id: PaneId,
-        ctx: &AppContext,
-    ) -> Option<String> {
-        pane_group.pane_by_id(pane_id).and_then(|pane| {
-            let configuration = pane.pane_configuration();
-            let configuration = configuration.as_ref(ctx);
-            let title = configuration
-                .custom_vertical_tabs_title()
-                .unwrap_or_else(|| configuration.title());
-            Self::copyable_metadata_value(Some(title.to_string()))
-        })
-    }
-
-    fn copy_metadata_menu_items(
-        &self,
-        pane_name_target: Option<PaneNameMenuTarget>,
-        ctx: &AppContext,
-    ) -> Vec<MenuItem<WorkspaceAction>> {
+    fn copy_metadata_menu_items(&self, ctx: &AppContext) -> Vec<MenuItem<WorkspaceAction>> {
         let pane_group = self.pane_group.as_ref(ctx);
         let mut menu_items = vec![];
         let tab_title = Self::copyable_metadata_value(Some(pane_group.display_title(ctx)));
-        if !uses_vertical_tabs(ctx) {
-            Self::push_copy_metadata_menu_item(&mut menu_items, "Copy tab title", tab_title);
-            return menu_items;
-        }
-
-        let vertical_tabs_display_granularity = *TabSettings::as_ref(ctx)
-            .vertical_tabs_display_granularity
-            .value();
-        let (title_label, title, terminal_view) = if matches!(
-            vertical_tabs_display_granularity,
-            VerticalTabsDisplayGranularity::Panes
-        ) {
-            let pane_id = pane_name_target
-                .filter(|target| self.pane_group.id() == target.locator.pane_group_id)
-                .and_then(|target| {
-                    pane_group
-                        .pane_by_id(target.locator.pane_id)
-                        .map(|_| target.locator.pane_id)
-                })
-                .unwrap_or_else(|| pane_group.focused_pane_id(ctx));
-            (
-                "Copy pane title",
-                Self::copyable_pane_title(pane_group, pane_id, ctx),
-                pane_group.terminal_view_from_pane_id(pane_id, ctx),
-            )
-        } else {
-            let terminal_view = pane_name_target
-                .filter(|target| self.pane_group.id() == target.locator.pane_group_id)
-                .and_then(|target| {
-                    pane_group.terminal_view_from_pane_id(target.locator.pane_id, ctx)
-                })
-                .or_else(|| pane_group.focused_session_view(ctx));
-            ("Copy tab title", tab_title, terminal_view)
-        };
-
-        if let Some(terminal_view) = terminal_view {
-            let terminal_view = terminal_view.as_ref(ctx);
-            Self::push_copy_metadata_menu_item(
-                &mut menu_items,
-                "Copy branch",
-                Self::copyable_metadata_value(terminal_view.current_git_branch(ctx)),
-            );
-            Self::push_copy_metadata_menu_item(&mut menu_items, title_label, title);
-            Self::push_copy_metadata_menu_item(
-                &mut menu_items,
-                "Copy working directory",
-                Self::copyable_metadata_value(
-                    terminal_view
-                        .pwd()
-                        .or_else(|| terminal_view.display_working_directory(ctx)),
-                ),
-            );
-            Self::push_copy_metadata_menu_item(
-                &mut menu_items,
-                "Copy pull request link",
-                Self::copyable_metadata_value(terminal_view.current_pull_request_url(ctx)),
-            );
-        } else {
-            Self::push_copy_metadata_menu_item(&mut menu_items, title_label, title);
-        }
-
+        Self::push_copy_metadata_menu_item(&mut menu_items, "Copy tab title", tab_title);
         menu_items
     }
 
@@ -714,94 +577,42 @@ impl TabData {
         index: usize,
         can_move_left: bool,
         can_move_right: bool,
-        pane_name_target: Option<PaneNameMenuTarget>,
         ctx: &AppContext,
     ) -> Vec<MenuItem<WorkspaceAction>> {
         let mut menu_items = vec![];
-        let uses_vertical_tabs = uses_vertical_tabs(ctx);
 
-        // In Panes view the tab in a group has no visible top-level name (only pane
-        // rows are shown), so skip tab rename/reset and rely on the pane name
-        // items below instead.
-        if !self.tab_name_hidden_in_grouped_pane_view(ctx) {
+        menu_items.push(
+            MenuItemFields::new("Rename tab")
+                .with_key_shortcut_label(tab_menu_shortcut("workspace:rename_active_tab", ctx))
+                .with_on_select_action(WorkspaceAction::RenameTab(index))
+                .into_item(),
+        );
+        // Group together with rename option (note, resetting doesn't make
+        // sense unless you're able to rename a tab).
+        let title = self.pane_group.as_ref(ctx).custom_title(ctx);
+        if title.is_some() {
             menu_items.push(
-                MenuItemFields::new("Rename tab")
-                    .with_key_shortcut_label(tab_menu_shortcut("workspace:rename_active_tab", ctx))
-                    .with_on_select_action(WorkspaceAction::RenameTab(index))
+                MenuItemFields::new("Reset tab name")
+                    .with_on_select_action(WorkspaceAction::ResetTabName(index))
                     .into_item(),
             );
-            // Group together with rename option (note, resetting doesn't make
-            // sense unless you're able to rename a tab).
-            let title = self.pane_group.as_ref(ctx).custom_title(ctx);
-            if title.is_some() {
-                menu_items.push(
-                    MenuItemFields::new("Reset tab name")
-                        .with_on_select_action(WorkspaceAction::ResetTabName(index))
-                        .into_item(),
-                );
-            }
-        }
-        if let Some(pane_name_target) = pane_name_target {
-            menu_items.extend(self.pane_name_menu_items(pane_name_target, ctx));
         }
         // `can_move_left` / `can_move_right` come from `Workspace::can_move_tab`
         // and gate the "Move Tab Up/Down" entries so they disappear when the
         // move would cross the pinned/unpinned boundary, group boundary or tab list bounds.
         if can_move_right {
             menu_items.push(
-                MenuItemFields::new(if uses_vertical_tabs {
-                    "Move Tab Down"
-                } else {
-                    "Move Tab Right"
-                })
-                .with_key_shortcut_label(tab_menu_shortcut("workspace:move_tab_right", ctx))
-                .with_on_select_action(WorkspaceAction::MoveTabRight(index))
-                .into_item(),
+                MenuItemFields::new("Move Tab Right")
+                    .with_key_shortcut_label(tab_menu_shortcut("workspace:move_tab_right", ctx))
+                    .with_on_select_action(WorkspaceAction::MoveTabRight(index))
+                    .into_item(),
             );
         }
         if can_move_left {
             menu_items.push(
-                MenuItemFields::new(if uses_vertical_tabs {
-                    "Move Tab Up"
-                } else {
-                    "Move Tab Left"
-                })
-                .with_key_shortcut_label(tab_menu_shortcut("workspace:move_tab_left", ctx))
-                .with_on_select_action(WorkspaceAction::MoveTabLeft(index))
-                .into_item(),
-            );
-        }
-        menu_items
-    }
-
-    fn pane_name_menu_items(
-        &self,
-        target: PaneNameMenuTarget,
-        ctx: &AppContext,
-    ) -> Vec<MenuItem<WorkspaceAction>> {
-        let pane_group = self.pane_group.as_ref(ctx);
-        if self.pane_group.id() != target.locator.pane_group_id {
-            return vec![];
-        }
-        let Some(pane) = pane_group.pane_by_id(target.locator.pane_id) else {
-            return vec![];
-        };
-        let configuration = pane.pane_configuration();
-        let has_custom_name = configuration
-            .as_ref(ctx)
-            .custom_vertical_tabs_title()
-            .is_some();
-
-        let mut menu_items = vec![
-            MenuItemFields::new(target.rename_label)
-                .with_key_shortcut_label(tab_menu_shortcut("workspace:rename_active_pane", ctx))
-                .with_on_select_action(WorkspaceAction::RenamePane(target.locator))
-                .into_item(),
-        ];
-        if has_custom_name {
-            menu_items.push(
-                MenuItemFields::new(target.reset_label)
-                    .with_on_select_action(WorkspaceAction::ResetPaneName(target.locator))
+                MenuItemFields::new("Move Tab Left")
+                    .with_key_shortcut_label(tab_menu_shortcut("workspace:move_tab_left", ctx))
+                    .with_on_select_action(WorkspaceAction::MoveTabLeft(index))
                     .into_item(),
             );
         }
@@ -815,7 +626,6 @@ impl TabData {
         ctx: &AppContext,
     ) -> Vec<MenuItem<WorkspaceAction>> {
         let mut menu_items = vec![];
-        let uses_vertical_tabs = uses_vertical_tabs(ctx);
 
         if ContextFlag::CloseWindow.is_enabled() || tabs_len != 1 {
             let mut shortcut = tab_menu_shortcut("workspace:close_active_tab", ctx);
@@ -844,17 +654,13 @@ impl TabData {
         let not_last_tab = index != tabs_len - 1;
         if not_last_tab {
             menu_items.push(
-                MenuItemFields::new(if uses_vertical_tabs {
-                    "Close Tabs Below"
-                } else {
-                    "Close Tabs to the Right"
-                })
-                .with_key_shortcut_label(tab_menu_shortcut(
-                    "workspace:close_tabs_right_active_tab",
-                    ctx,
-                ))
-                .with_on_select_action(WorkspaceAction::CloseTabsRight(index))
-                .into_item(),
+                MenuItemFields::new("Close Tabs to the Right")
+                    .with_key_shortcut_label(tab_menu_shortcut(
+                        "workspace:close_tabs_right_active_tab",
+                        ctx,
+                    ))
+                    .with_on_select_action(WorkspaceAction::CloseTabsRight(index))
+                    .into_item(),
             );
         }
         menu_items
@@ -1154,13 +960,11 @@ pub struct TabComponent<'a> {
     indicator: Indicator,
     terminal_layers: usize,
     show_leading_divider: bool,
-    close_button_position: TabCloseButtonPosition,
     appearance: &'a Appearance,
     tooltip_message: Option<String>,
     tooltip_directory: Option<String>,
     tooltip_git_branch: Option<String>,
     is_drag_target: bool,
-    background_opacity: u8,
     /// Set to `true` when this `TabComponent` is being rendered inside the
     /// floating chip overlay used during a cross-window tab drag. In that
     /// mode `build()` skips the outer `SavePosition`, `Draggable`, and
@@ -1300,7 +1104,6 @@ impl<'a> TabComponent<'a> {
         tab_bar: TabBarState,
         tab: &TabData,
         editor: ViewHandle<EditorView>,
-        close_button_position: TabCloseButtonPosition,
         is_drag_target: bool,
         ctx: &'a AppContext,
     ) -> Self {
@@ -1374,10 +1177,6 @@ impl<'a> TabComponent<'a> {
         };
         let tooltip_directory = Self::get_tooltip_directory(&indicator, tab, ctx);
         let tooltip_git_branch = Self::get_tooltip_git_branch(&indicator, tab, ctx);
-        let background_opacity = WindowSettings::as_ref(ctx)
-            .background_opacity
-            .effective_opacity(window_id, ctx)
-            .clamp(20, 100);
         let pane_group_id = tab.pane_group.id();
         let pane_id = tab.pane_group.as_ref(ctx).focused_pane_id(ctx);
         let locator = PaneViewLocator {
@@ -1407,13 +1206,11 @@ impl<'a> TabComponent<'a> {
                 0
             },
             indicator,
-            close_button_position,
             appearance,
             tooltip_message,
             tooltip_directory,
             tooltip_git_branch,
             is_drag_target,
-            background_opacity,
             for_drag_ghost: false,
             grouped_member: false,
             sole_grouped_member: false,
@@ -1463,7 +1260,7 @@ impl<'a> TabComponent<'a> {
     /// Returns the agent indicator for the focused session's active conversation,
     /// or `None` if there is no non-empty, non-passive conversation to display.
     /// When a shell command is long-running the status is overridden to
-    /// `InProgress`, matching vertical-tab behavior.
+    /// `InProgress`.
     fn agent_indicator(tab: &TabData, app: &AppContext) -> Option<Indicator> {
         let terminal_view = tab.pane_group.as_ref(app).focused_session_view(app)?;
         let terminal_view_ref = terminal_view.as_ref(app);
@@ -1472,7 +1269,6 @@ impl<'a> TabComponent<'a> {
             BlocklistAIHistoryModel::active_for_terminal(terminal_view_ref.id(), app)?;
 
         // Show in-progress indicator when a shell command is running in the AgentView.
-        // This matches vertical-tab behavior.
         if is_long_running {
             return Some(Indicator::Agent {
                 conversation_status: Some(ConversationStatus::InProgress),
@@ -1971,13 +1767,15 @@ impl<'a> TabComponent<'a> {
         is_tab_dragging: bool,
     ) -> Box<dyn Element> {
         let theme = self.appearance.theme();
-        let is_active = self.is_active_tab();
+        let wisp = crate::warp_wisp::uses_capsule_tab_bar();
+        let floating = wisp && (is_tab_dragging || self.for_drag_ghost);
+        let is_active = self.is_active_tab() || floating;
+        let grouped_member = self.grouped_member && !floating;
         let is_in_multi_tab_selection = self.is_in_multi_tab_selection;
 
-        let wisp = crate::warp_wisp::uses_capsule_tab_bar();
         let plain_capsule = wisp
             && self.styles.background.is_none()
-            && !self.grouped_member
+            && !grouped_member
             && !is_in_multi_tab_selection;
         let (background_color, border_fill) = if plain_capsule {
             if is_active {
@@ -1996,20 +1794,19 @@ impl<'a> TabComponent<'a> {
         } else if FeatureFlag::NewTabStyling.is_enabled() {
             // If there is a custom tab background, we overlay it with varying opacities.
             let bg = if let Some(custom_background) = self.styles.background {
-                let base_opacity = if is_active || (is_in_multi_tab_selection && is_hovered) {
+                let opacity = if is_active || (is_in_multi_tab_selection && is_hovered) {
                     60
                 } else if is_in_multi_tab_selection {
                     // Multi-selected (but not hovered): brighter than the resting
                     // tint. A grouped member sits on the group's color backdrop,
                     // so it needs a bigger step to read as selected against it;
                     // at rest it just shows its own color over that backdrop.
-                    if self.grouped_member { 55 } else { 30 }
+                    if grouped_member { 55 } else { 30 }
                 } else if is_hovered {
                     40
                 } else {
                     20
                 };
-                let opacity = (base_opacity as f32 * self.background_opacity as f32 / 100.) as u8;
                 match custom_background {
                     ThemeFill::Solid(color) => coloru_with_opacity(color, opacity).into(),
                     ThemeFill::VerticalGradient(gradient) => {
@@ -2068,8 +1865,6 @@ impl<'a> TabComponent<'a> {
             (bg, border)
         };
 
-        let close_on_left = FeatureFlag::TabCloseButtonOnLeft.is_enabled()
-            && matches!(self.close_button_position, TabCloseButtonPosition::Left);
         let build_full_content = |reserve_pin_space: bool, icon_only: bool| -> Box<dyn Element> {
             let mut flex_row = Flex::row()
                 .with_main_axis_size(MainAxisSize::Max)
@@ -2097,11 +1892,7 @@ impl<'a> TabComponent<'a> {
             }
             let mut container = Container::new(flex_row.finish());
             if wisp {
-                container = if close_on_left {
-                    container.with_padding_left(28.).with_padding_right(10.)
-                } else {
-                    container.with_padding_left(10.).with_padding_right(28.)
-                };
+                container = container.with_padding_left(10.).with_padding_right(28.);
             } else {
                 let padding = if reserve_pin_space {
                     TAB_PINNED_CONTENT_HORIZONTAL_PADDING
@@ -2110,7 +1901,7 @@ impl<'a> TabComponent<'a> {
                 };
                 container = container.with_horizontal_padding(padding);
             }
-            if self.grouped_member {
+            if grouped_member {
                 container = container.with_vertical_padding(5.);
             }
             container.finish()
@@ -2174,28 +1965,12 @@ impl<'a> TabComponent<'a> {
             ))
         };
 
-        // The old code always used a negative offset, which I (Harry) think is wrong for the left-side case (pushes outward).
-        // We preserve that behavior in the flag-OFF path out of an abundance of caution to avoid breaking existing functionality.
         let (parent_anchor, child_anchor, horizontal_inset) =
             if wisp || FeatureFlag::NewTabStyling.is_enabled() {
-                if close_on_left {
-                    (
-                        ParentAnchor::MiddleLeft,
-                        ChildAnchor::MiddleLeft,
-                        TAB_CLOSE_BUTTON_HORIZONTAL_INSET + 4.0,
-                    )
-                } else {
-                    (
-                        ParentAnchor::MiddleRight,
-                        ChildAnchor::MiddleRight,
-                        -(TAB_CLOSE_BUTTON_HORIZONTAL_INSET + 4.0),
-                    )
-                }
-            } else if close_on_left {
                 (
-                    ParentAnchor::TopLeft,
-                    ChildAnchor::TopLeft,
-                    -TAB_CLOSE_BUTTON_HORIZONTAL_INSET,
+                    ParentAnchor::MiddleRight,
+                    ChildAnchor::MiddleRight,
+                    -(TAB_CLOSE_BUTTON_HORIZONTAL_INSET + 4.0),
                 )
             } else {
                 (
@@ -2302,7 +2077,7 @@ impl<'a> TabComponent<'a> {
         // Grouped member: inset rounded highlight, no side dividers. It still
         // gets its own drop target so a dragged pane can land at this member's
         // slot (and the member highlights while hovered).
-        if self.grouped_member {
+        if grouped_member {
             let highlight = Container::new(stack)
                 .with_background(background_color)
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.0)))
@@ -2324,35 +2099,35 @@ impl<'a> TabComponent<'a> {
             };
         }
 
+        // Composite the tint inside the moving pill so neighboring titles cannot show through.
+        let background_color = if floating && let Fill::Solid(tint) = background_color {
+            Fill::Solid(theme.background().into_solid().blend(&tint))
+        } else {
+            background_color
+        };
         let mut tab = Container::new(stack)
             .with_vertical_padding(2.)
             .with_background(background_color);
         if wisp {
             tab = tab
                 .with_horizontal_margin(2.)
-                .with_vertical_margin(2.)
+                .with_vertical_margin(WISP_TAB_TRACK_MARGIN + 2.)
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(15.)))
                 .with_border(Border::all(0.5).with_border_fill(border_fill));
-            if plain_capsule && is_active {
+            if floating || (plain_capsule && is_active) {
                 tab = tab.with_drop_shadow(DropShadow {
                     offset: vec2f(0., 1.),
-                    blur_radius: 3.,
+                    blur_radius: if floating { 5. } else { 3. },
                     spread_radius: 0.,
-                    color: theme.foreground().with_opacity(9).into_solid(),
+                    color: theme
+                        .foreground()
+                        .with_opacity(if floating { 15 } else { 9 })
+                        .into_solid(),
                 });
             }
-            let first = self.tab_index == 0;
-            let last = self.tab_index + 1 == self.tab_bar.tab_count;
-            let radius = Radius::Pixels(17.);
-            let corners = match (first, last) {
-                (true, true) => CornerRadius::with_all(radius),
-                (true, false) => CornerRadius::with_left(radius),
-                (false, true) => CornerRadius::with_right(radius),
-                (false, false) => CornerRadius::with_all(Radius::Pixels(0.)),
-            };
-            let mut capsule = Stack::new().with_child(tab.finish());
             if self.show_leading_divider && !is_active && !is_hovered && !is_in_multi_tab_selection
             {
+                let mut capsule = Stack::new().with_child(tab.finish());
                 let divider = ConstrainedBox::new(
                     Rect::new()
                         .with_background(theme.foreground().with_opacity(13))
@@ -2371,11 +2146,8 @@ impl<'a> TabComponent<'a> {
                         ChildAnchor::MiddleLeft,
                     ),
                 );
+                tab = Container::new(capsule.finish());
             }
-            tab = Container::new(capsule.finish())
-                .with_vertical_margin(4.)
-                .with_corner_radius(corners)
-                .with_background(theme.foreground().with_opacity(4));
         } else if FeatureFlag::NewTabStyling.is_enabled() {
             let is_first_tab = self.tab_index == 0;
             tab = tab.with_border(
@@ -2391,7 +2163,7 @@ impl<'a> TabComponent<'a> {
         }
 
         // If the tab is being dragged, add an opaque background behind it
-        if is_tab_dragging {
+        if is_tab_dragging && !wisp {
             Container::new(tab.finish())
                 .with_background_color(
                     self.ui_builder
@@ -2400,7 +2172,7 @@ impl<'a> TabComponent<'a> {
                         .into_solid_bias_top_color(),
                 )
                 .finish()
-        } else if self.for_drag_ghost {
+        } else if self.for_drag_ghost || is_tab_dragging {
             // The chip overlay is a purely visual snapshot of the source tab.
             // It must not act as a drop target — both because that's not
             // semantically meaningful for an element that follows the cursor,
@@ -2432,7 +2204,9 @@ impl UiComponent for TabComponent<'_> {
         let tab_mouse_state = self.tab.tab_mouse_state.clone();
         let tab_index = self.tab_index;
         let is_tab_being_renamed = self.is_tab_being_renamed();
-        let is_last_tab = self.tab_bar.tab_count == 1;
+        let tab_count = self.tab_bar.tab_count;
+        let is_last_tab = tab_count == 1;
+        let grouped_member = self.grouped_member;
         let hover_fixed_width = self.tab_bar.hover_fixed_width;
         let is_any_tab_dragging = self.tab_bar.is_any_tab_dragging;
         let draggable_state = self.tab.draggable_state.clone();
@@ -2633,7 +2407,7 @@ impl UiComponent for TabComponent<'_> {
         }
 
         tab = tab.on_right_click(move |ctx, _app, position| {
-            let anchor = TabContextMenuAnchor::Pointer(position);
+            let anchor = position;
             if is_in_multi_tab_selection {
                 ctx.dispatch_typed_action(WorkspaceAction::ToggleTabSelectionRightClickMenu {
                     tab_index,
@@ -2707,7 +2481,35 @@ impl UiComponent for TabComponent<'_> {
             } else {
                 draggable.with_drag_axis(DragAxis::HorizontalOnly)
             };
-            let tab_with_drag: Box<dyn Element> = draggable.finish();
+            // Keep the track at its layout position while Draggable paints the tab on the overlay.
+            let tab_with_drag = if crate::warp_wisp::uses_capsule_tab_bar() && !grouped_member {
+                let radius = Radius::Pixels(17.);
+                let corners = match (tab_index == 0, tab_index + 1 == tab_count) {
+                    (true, true) => CornerRadius::with_all(radius),
+                    (true, false) => CornerRadius::with_left(radius),
+                    (false, true) => CornerRadius::with_right(radius),
+                    (false, false) => CornerRadius::with_all(Radius::Pixels(0.)),
+                };
+                let track = Container::new(Rect::new().finish())
+                    .with_vertical_margin(WISP_TAB_TRACK_MARGIN)
+                    .with_corner_radius(corners)
+                    .with_background(appearance.theme().foreground().with_opacity(4))
+                    .finish();
+                Stack::new()
+                    .with_positioned_child(
+                        track,
+                        OffsetPositioning::offset_from_parent(
+                            vec2f(0., 0.),
+                            ParentOffsetBounds::ParentBySize,
+                            ParentAnchor::TopLeft,
+                            ChildAnchor::TopLeft,
+                        ),
+                    )
+                    .with_child(draggable.finish())
+                    .finish()
+            } else {
+                draggable.finish()
+            };
             SavePosition::new(tab_with_drag, &tab_position_id(tab_index)).finish()
         };
         if FeatureFlag::NewTabStyling.is_enabled() {

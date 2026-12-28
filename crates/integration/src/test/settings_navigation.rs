@@ -3,6 +3,7 @@
 //! These pin down search filtering of top-level pages and that a matching page
 //! still renders its content.
 
+use settings::Setting as _;
 use warp::features::FeatureFlag;
 use warp::integration_testing::settings::{
     AppLanguage, assert_only_settings_results, assert_settings_nav_page_visible,
@@ -12,9 +13,12 @@ use warp::integration_testing::settings::{
 };
 use warp::integration_testing::terminal::wait_until_bootstrapped_single_pane_for_tab;
 use warp::integration_testing::view_getters::{settings_view, workspace_view};
-use warp::settings_view::{SEARCH_EDITOR_POSITION_ID, SettingsSection, global_hotkey_widget_id};
-use warpui_core::async_assert;
+use warp::settings::{AppEditorSettings, CursorDisplayType, FontSettings};
+use warp::settings_view::{
+    SEARCH_EDITOR_POSITION_ID, SettingsSection, global_hotkey_widget_id, nav_page_position_id,
+};
 use warpui_core::integration::TestStep;
+use warpui_core::{SingletonEntity, async_assert};
 
 use super::{Builder, new_builder};
 
@@ -87,7 +91,11 @@ pub fn test_wisp_settings_search() -> Builder {
                 .with_click_on_saved_position("settings_pane"),
         )
         .with_step(assert_settings_search_focused(false))
-        .with_step(TestStep::new("About and privacy").with_take_screenshot("privacy.png"))
+        .with_step(
+            TestStep::new("Hover the shortcut row next to the selected privacy row")
+                .with_hover_over_saved_position(nav_page_position_id(SettingsSection::Keybindings))
+                .with_take_screenshot("privacy.png"),
+        )
         .with_step(hover_disabled_directory())
         .with_step(
             TestStep::new("Click the disabled directory button in Settings")
@@ -120,7 +128,7 @@ pub fn test_wisp_settings_search() -> Builder {
         (
             "竖线",
             SettingsSection::Appearance,
-            1,
+            2,
             "cursor-zh.png",
             "cursor-en.png",
         ),
@@ -130,13 +138,6 @@ pub fn test_wisp_settings_search() -> Builder {
             1,
             "directory-color-zh.png",
             "directory-color-en.png",
-        ),
-        (
-            "分屏",
-            SettingsSection::Appearance,
-            2,
-            "split-zh.png",
-            "split-en.png",
         ),
         (
             "补全",
@@ -157,7 +158,18 @@ pub fn test_wisp_settings_search() -> Builder {
             .with_step(set_interface_language(AppLanguage::SimplifiedChinese));
     }
     for (query, page, count, screenshot) in [
-        ("split pane", SettingsSection::Appearance, 2, "split.png"),
+        (
+            "光标颜色",
+            SettingsSection::Appearance,
+            1,
+            "cursor-color.png",
+        ),
+        (
+            "cursor thickness",
+            SettingsSection::Appearance,
+            1,
+            "cursor-thickness.png",
+        ),
         (
             "completion",
             SettingsSection::Features,
@@ -206,6 +218,47 @@ pub fn test_wisp_settings_search() -> Builder {
                 }),
         )
         .with_step(TestStep::new("Unfocused inputs").with_take_screenshot("font-blurred.png"))
+        .with_step(
+            TestStep::new("Customize line height").with_action(|app, _, _| {
+                FontSettings::handle(app).update(app, |settings, ctx| {
+                    settings.line_height_ratio.set_value(1.5, ctx).unwrap();
+                });
+            }),
+        )
+        .with_step(
+            TestStep::new("Line height reset action").with_take_screenshot("font-custom.png"),
+        )
+        .with_step(clear_settings_search())
+        .with_step(
+            TestStep::new("Choose a block cursor").with_action(|app, _, _| {
+                AppEditorSettings::handle(app).update(app, |settings, ctx| {
+                    settings
+                        .cursor_display_type
+                        .set_value(CursorDisplayType::Block, ctx)
+                        .unwrap();
+                    settings
+                        .cursor_color
+                        .set_value(Some("#44aaff".into()), ctx)
+                        .unwrap();
+                    settings.cursor_thickness.set_value(Some(3), ctx).unwrap();
+                });
+            }),
+        )
+        .with_step(type_settings_search("光标"))
+        .with_step(assert_only_settings_results(SettingsSection::Appearance, 3))
+        .with_step(TestStep::new("Block cursor").with_take_screenshot("cursor-block.png"))
+        .with_step(
+            TestStep::new("Choose a bar cursor").with_action(|app, _, _| {
+                AppEditorSettings::handle(app).update(app, |settings, ctx| {
+                    settings
+                        .cursor_display_type
+                        .set_value(CursorDisplayType::Bar, ctx)
+                        .unwrap();
+                });
+            }),
+        )
+        .with_step(TestStep::new("Bar cursor").with_take_screenshot("cursor-bar.png"))
+        .with_step(assert_only_settings_results(SettingsSection::Appearance, 4))
         .with_step(clear_settings_search());
     for query in [
         "conversation",
@@ -215,6 +268,12 @@ pub fn test_wisp_settings_search() -> Builder {
         "telemetry",
         "crash reports",
         "upload",
+        "vertical tabs",
+        "focus follows mouse",
+        "调暗非活动窗格",
+        "dim inactive panes",
+        "窗口不透明度",
+        "启用鼠标事件报告",
         "hide title bar search bar",
         "edit toolbar",
     ] {

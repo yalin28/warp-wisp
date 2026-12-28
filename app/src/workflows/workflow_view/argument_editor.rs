@@ -121,7 +121,6 @@ impl WorkflowView {
                                 Some(EDITOR_FONT_SIZE),
                                 Some(ui_font_family),
                                 Some(ARGUMENT_DESCRIPTION_PLACEHOLDER_TEXT),
-                                false, /* vim_keybindings */
                                 true,
                                 false,
                             );
@@ -138,7 +137,6 @@ impl WorkflowView {
                                 Some(EDITOR_FONT_SIZE),
                                 Some(ui_font_family),
                                 Some(ARGUMENT_DEFAULT_VALUE_PLACEHOLDER_TEXT),
-                                false, /* vim_keybindings */
                                 true,
                                 false,
                             );
@@ -155,7 +153,6 @@ impl WorkflowView {
                                 Some(EDITOR_FONT_SIZE),
                                 Some(ui_font_family),
                                 None, // none at first will be updated later
-                                false,
                                 true,
                                 false,
                             );

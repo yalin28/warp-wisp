@@ -2,7 +2,7 @@
 //!
 //! The invariant under test: for every canonical logical run state, every surface produces
 //! the same [`IconWithStatusVariant`]. Surfaces today are:
-//! - Terminal view (vertical tabs + pane header) via
+//! - Terminal pane header via
 //!   [`super::agent_icon_variant_from_terminal_inputs`]
 //! - Run cards (conversation list, agent management view) via
 //!   [`super::agent_icon_variant_for_run`]
@@ -31,8 +31,6 @@ use crate::terminal::CLIAgent;
 use crate::ui_components::icon_with_status::IconWithStatusVariant;
 
 /// Projection of the fields we care about for cross-surface equivalence.
-/// [`IconWithStatusVariant`] itself can't derive `PartialEq` because `NeutralElement`
-/// carries a `Box<dyn Element>`, so we extract the agent-variant fields here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct AgentIconFields {
     is_cli: bool,
@@ -42,26 +40,24 @@ struct AgentIconFields {
 }
 
 impl AgentIconFields {
-    fn from_variant(variant: &IconWithStatusVariant) -> Option<Self> {
+    fn from_variant(variant: &IconWithStatusVariant) -> Self {
         match variant {
-            IconWithStatusVariant::OzAgent { status, is_ambient } => Some(Self {
+            IconWithStatusVariant::OzAgent { status, is_ambient } => Self {
                 is_cli: false,
                 cli_agent: None,
                 status: status.clone(),
                 is_ambient: *is_ambient,
-            }),
+            },
             IconWithStatusVariant::CLIAgent {
                 agent,
                 status,
                 is_ambient,
-            } => Some(Self {
+            } => Self {
                 is_cli: true,
                 cli_agent: Some(*agent),
                 status: status.clone(),
                 is_ambient: *is_ambient,
-            }),
-            IconWithStatusVariant::Neutral { .. }
-            | IconWithStatusVariant::NeutralElement { .. } => None,
+            },
         }
     }
 }
@@ -288,7 +284,7 @@ fn every_canonical_state_produces_consistent_icon_across_surfaces() {
 
         let terminal_actual = agent_icon_variant_from_terminal_inputs(&state.terminal_inputs())
             .as_ref()
-            .and_then(AgentIconFields::from_variant);
+            .map(AgentIconFields::from_variant);
         assert_eq!(
             terminal_actual, expected,
             "terminal surface disagreed for {state:?}"
@@ -296,7 +292,7 @@ fn every_canonical_state_produces_consistent_icon_across_surfaces() {
 
         if let Some((harness, status, is_ambient)) = state.run_inputs() {
             let run_variant = agent_icon_variant_for_run(harness, status.clone(), is_ambient);
-            let run_actual = AgentIconFields::from_variant(&run_variant);
+            let run_actual = Some(AgentIconFields::from_variant(&run_variant));
             // Run cards always populate status (they derive it from `ConversationOrTask::status`).
             let expected_for_run = expected.clone().map(|mut fields| {
                 fields.status = Some(status);
@@ -319,8 +315,7 @@ fn terminal_is_ambient_matches_inputs_for_every_state() {
         let Some(variant) = agent_icon_variant_from_terminal_inputs(&inputs) else {
             continue;
         };
-        let fields = AgentIconFields::from_variant(&variant)
-            .expect("terminal helper must only return agent variants");
+        let fields = AgentIconFields::from_variant(&variant);
         assert_eq!(
             fields.is_ambient, inputs.is_ambient,
             "is_ambient drifted for {state:?}"
@@ -349,14 +344,14 @@ fn cli_agent_from_harness_maps_known_harnesses() {
 fn run_card_with_oz_or_unknown_harness_renders_as_oz() {
     // Oz harness explicitly: local Oz is the spec-defined fallback.
     let variant = agent_icon_variant_for_run(Harness::Oz, ConversationStatus::Success, true);
-    let fields = AgentIconFields::from_variant(&variant).unwrap();
+    let fields = AgentIconFields::from_variant(&variant);
     assert!(!fields.is_cli);
     assert!(fields.is_ambient);
 
     // Unknown harness (e.g. server surfaced a future variant): also falls back to Oz so we
     // don't render an unbranded gray circle.
     let variant = agent_icon_variant_for_run(Harness::Unknown, ConversationStatus::Success, true);
-    let fields = AgentIconFields::from_variant(&variant).unwrap();
+    let fields = AgentIconFields::from_variant(&variant);
     assert!(!fields.is_cli);
     assert!(fields.is_ambient);
 }
@@ -369,12 +364,12 @@ fn local_claude_vs_cloud_claude_differ_only_by_is_ambient() {
     let local = agent_icon_variant_from_terminal_inputs(
         &CanonicalRunState::LocalClaudePluginInProgress.terminal_inputs(),
     )
-    .and_then(|v| AgentIconFields::from_variant(&v))
+    .map(|v| AgentIconFields::from_variant(&v))
     .unwrap();
     let cloud = agent_icon_variant_from_terminal_inputs(
         &CanonicalRunState::CloudClaudeInProgress.terminal_inputs(),
     )
-    .and_then(|v| AgentIconFields::from_variant(&v))
+    .map(|v| AgentIconFields::from_variant(&v))
     .unwrap();
 
     assert_eq!(local.cli_agent, cloud.cli_agent);
@@ -431,7 +426,7 @@ fn entry_icon_uses_harness_and_execution_location() {
 
     let variant = agent_conversation_entry_icon_variant(&entry);
     assert_eq!(
-        AgentIconFields::from_variant(&variant).unwrap(),
+        AgentIconFields::from_variant(&variant),
         AgentIconFields {
             is_cli: true,
             cli_agent: Some(CLIAgent::Codex),
@@ -450,12 +445,12 @@ fn entry_icon_uses_harness_and_execution_location() {
 
     task_backed_local.execution_location = Some(ExecutionLocation::Local);
     let variant = agent_conversation_entry_icon_variant(&task_backed_local);
-    assert!(!AgentIconFields::from_variant(&variant).unwrap().is_ambient);
+    assert!(!AgentIconFields::from_variant(&variant).is_ambient);
     assert!(!task_backed_local.is_cloud_agent_run());
 
     let mut remote_task = task_backed_local;
     remote_task.execution_location = Some(ExecutionLocation::Remote);
     let variant = agent_conversation_entry_icon_variant(&remote_task);
-    assert!(AgentIconFields::from_variant(&variant).unwrap().is_ambient);
+    assert!(AgentIconFields::from_variant(&variant).is_ambient);
     assert!(remote_task.is_cloud_agent_run());
 }

@@ -278,9 +278,6 @@ pub mod flags {
     pub const QUAKE_WINDOW_OPEN_FLAG: &str = "Quake_Window_Open";
     pub const EXTRA_META_KEYS_RIGHT_CONTEXT_FLAG: &str = "Extra_Meta_Keys_Right";
     pub const EXTRA_META_KEYS_LEFT_CONTEXT_FLAG: &str = "Extra_Meta_Keys_Left";
-    pub const MOUSE_REPORTING_CONTEXT_FLAG: &str = "Mouse_Reporting";
-    pub const SCROLL_REPORTING_CONTEXT_FLAG: &str = "Scroll_Reporting";
-    pub const FOCUS_REPORTING_CONTEXT_FLAG: &str = "Focus_Reporting";
     pub const SSH_REUSE_CONTROL_MASTER_CONTEXT_FLAG: &str = "SSH_Reuse_Control_Master";
     pub const SSH_WARPIFICATION_CONTEXT_FLAG: &str = "SSH_Warpification";
     pub const NOTIFICATIONS_CONTEXT_FLAG: &str = "Notifications_Enabled";
@@ -292,9 +289,6 @@ pub mod flags {
     pub const LINK_TOOLTIP_CONTEXT_FLAG: &str = "Link_Tooltip";
     pub const COMPACT_MODE_CONTEXT_FLAG: &str = "Compact_Mode_Enabled";
     pub const CURSOR_BLINK_CONTEXT_FLAG: &str = "Cursor_Blink_Enabled";
-    pub const VIM_MODE_CONTEXT_FLAG: &str = "Vim_Mode_Enabled";
-    pub const VIM_UNNAMED_SYSTEM_CLIPBOARD: &str = "Vim_Unnamed_System_Clipboard";
-    pub const VIM_SHOW_STATUS_BAR: &str = "Vim_Show_Status_Bar";
     pub const JUMP_TO_BOTTOM_OF_BLOCK_BUTTON_CONTEXT_FLAG: &str =
         "Jump_To_Bottom_Of_Block_Button_Enabled";
     pub const RESPECT_SYSTEM_THEME_CONTEXT_FLAG: &str = "Respect_System_Theme";
@@ -310,7 +304,6 @@ pub mod flags {
     pub const CLOUD_CONVERSATION_STORAGE_FLAG: &str = "Cloud_Conversation_Storage_Enabled";
     pub const CLOUD_CONVERSATION_STORAGE_EDITABLE_FLAG: &str =
         "Cloud_Conversation_Storage_Editable";
-    pub const DIM_INACTIVE_PANES_FLAG: &str = "Dim_Inactive_Panes";
     pub const OPEN_WINDOWS_AT_CUSTOM_SIZE_FLAG: &str = "Open_Windows_At_Custom_Size";
     pub const WINDOW_BLUR_TEXTURE_FLAG: &str = "Window_Blur_Texture";
     pub const LEFT_PANEL_VISIBILITY_ACROSS_TABS_FLAG: &str = "Left_Panel_Visibility_Across_Tabs";
@@ -325,18 +318,9 @@ pub mod flags {
     pub const ACTIVATION_HOTKEY_FLAG: &str = "Activation_Hotkey_Enabled";
     pub const TAB_INDICATORS_FLAG: &str = "Tab_Indicators_Enabled";
     pub const AUTO_OPEN_CODE_REVIEW_PANE_FLAG: &str = "Auto_Open_Code_Review_Pane_Enabled";
-    pub const USE_VERTICAL_TABS_FLAG: &str = "Use_Vertical_Tabs";
-    pub const PRESERVE_ACTIVE_TAB_COLOR_FLAG: &str = "Preserve_Active_Tab_Color";
-    pub const SHOW_VERTICAL_TAB_PANEL_IN_RESTORED_WINDOWS_FLAG: &str =
-        "Show_Vertical_Tab_Panel_In_Restored_Windows";
-    pub const USE_LATEST_USER_PROMPT_AS_CONVERSATION_TITLE_IN_TAB_NAMES_FLAG: &str =
-        "Use_Latest_User_Prompt_As_Conversation_Title_In_Tab_Names";
     pub const ALT_SCREEN_PADDING_FLAG: &str = "Alt_Screen_Padding";
     pub const FEATURE_INTRO_MODAL_OPEN: &str = "Feature_Intro_Modal_Open";
-    pub const FOCUS_PANES_ON_HOVER_CONTEXT_FLAG: &str = "Focus_Panes_On_Hover";
     pub const HIDE_WORKSPACE_DECORATIONS_CONTEXT_FLAG: &str = "Hide_Workspace_Decorations";
-    pub const ALIAS_EXPANSION_FLAG: &str = "Alias_Expansion_Enabled";
-    pub const MIDDLE_CLICK_PASTE_FLAG: &str = "Middle_Click_Paste_Enabled";
     pub const CODE_AS_DEFAULT_EDITOR: &str = "Code_As_Default_Enabled";
     pub const SYNC_ALL_TABS_FLAG: &str = "Sync_All_Tabs_Enabled";
     pub const SYNC_ALL_PANES_IN_CURRENT_TAB: &str = "Sync_All_Panes_In_Current_Tab";
@@ -359,8 +343,6 @@ pub mod flags {
     pub const LRC_SUBMISSION_QUEUE_UNTIL_COMMAND_COMPLETES: &str =
         "LRC_Submission_Queue_Until_Command_Completes";
     pub const SHOW_TERMINAL_INPUT_MESSAGE_LINE_FLAG: &str = "Show_Terminal_Input_Message_Line";
-    pub const PRESERVE_INPUT_FOCUS_ON_BLOCK_SELECTION_FLAG: &str =
-        "Preserve_Input_Focus_On_Block_Selection";
     pub const SLASH_COMMANDS_IN_TERMINAL_FLAG: &str = "Slash_Commands_In_Terminal";
     pub const AT_CONTEXT_MENU_IN_TERMINAL_FLAG: &str = "At_Context_Menu_In_Terminal";
     pub const AI_COMMAND_SEARCH_HASH_TRIGGER_FLAG: &str = "AI_Command_Search_Hash_Trigger";
@@ -368,7 +350,6 @@ pub mod flags {
         "Outline_Codebase_Symbols_For_At_Context_Menu";
     pub const AUTOSUGGESTIONS_ENABLED_FLAG: &str = "Autosuggestions_Enabled";
     pub const AUTOSUGGESTION_KEYBINDING_HINT_FLAG: &str = "Hide_Autosuggestion_Keybinding_Hint";
-    pub const SHOW_AUTOSUGGESTION_IGNORE_BUTTON_FLAG: &str = "Show_Autosuggestion_Ignore_Button";
     pub const SHOW_TERMINAL_ZERO_STATE_BLOCK_FLAG: &str = "Show_Terminal_Zero_State_Block";
     pub const PREFER_LOW_POWER_GPU_FLAG: &str = "Prefer_Low_Power_GPU";
     pub const INITIALIZATION_BLOCK_FLAG: &str = "Initialization_Block_Visible";
@@ -400,7 +381,6 @@ pub mod flags {
     pub const IS_BLOCK_AI_SUMMARIES_ENABLED: &str = "IsBlockAISummariesEnabled";
     pub const IS_CODEBASE_INDEXING_ENABLED: &str = "IsCodebaseIndexingEnabled";
     pub const IS_AUTOINDEXING_ENABLED: &str = "IsAutoIndexingEnabled";
-    pub const LIGATURE_RENDERING_CONTEXT_FLAG: &str = "Ligature_Rendering_Enabled";
     /// The user's setting enabled UDI, but we may show a classic input (e.g. ssh/subshell warpification)
     pub const UNIVERSAL_DEVELOPER_INPUT_ENABLED: &str = "UniversalDeveloperInputEnabled";
     pub const AGENT_MODE_INPUT: &str = "InputAgentMode";
@@ -868,7 +848,8 @@ impl SettingsView {
         // Keybindings page
         let keybindings_handle = ctx.add_typed_action_view(KeybindingsView::new);
 
-        let privacy_page_handle = ctx.add_typed_action_view(PrivacyPageView::new);
+        let privacy_page_handle = ctx
+            .add_typed_action_view(|ctx| PrivacyPageView::new(features_page_handle.clone(), ctx));
         ctx.subscribe_to_view(&privacy_page_handle, |me, _, event, ctx| {
             me.handle_privacy_page_event(event, ctx);
         });
@@ -1144,6 +1125,20 @@ impl SettingsView {
     ) {
         match event {
             SettingsPageEvent::FocusModal => ctx.focus(&self.search_editor),
+            SettingsPageEvent::VisibleRowsChanged => {
+                let query = self.search_editor.as_ref(ctx).buffer_text(ctx);
+                for (page, result) in self.settings_pages.iter().zip(&mut self.pages_filter) {
+                    if let SettingsPageViewHandle::Appearance(view) = &page.view_handle {
+                        *result = view.update(ctx, |view, ctx| {
+                            let matches = view.update_filter(&query, ctx);
+                            ctx.notify();
+                            matches
+                        });
+                        ctx.notify();
+                        break;
+                    }
+                }
+            }
         }
     }
 
@@ -1423,7 +1418,7 @@ impl SettingsView {
         }
     }
 
-    fn render_search_editor(&self, appearance: &Appearance) -> Box<dyn Element> {
+    fn render_search_editor(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
         let wisp = crate::warp_wisp::is_active();
         let theme = appearance.theme();
         let (icon, size) = if wisp {
@@ -1440,6 +1435,18 @@ impl SettingsView {
                 16.,
             )
         };
+        let editor = Clipped::new(ChildView::new(&self.search_editor).finish()).finish();
+        let editor = if wisp {
+            let line_height = self
+                .search_editor
+                .as_ref(app)
+                .line_height(app.font_cache(), appearance);
+            ConstrainedBox::new(editor)
+                .with_height(line_height)
+                .finish()
+        } else {
+            editor
+        };
         let field = Container::new(
             Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -1454,13 +1461,7 @@ impl SettingsView {
                     .with_margin_right(if wisp { WISP_NAV_GAP } else { 12. })
                     .finish(),
                 )
-                .with_child(
-                    Shrinkable::new(
-                        1.,
-                        Clipped::new(ChildView::new(&self.search_editor).finish()).finish(),
-                    )
-                    .finish(),
-                )
+                .with_child(Shrinkable::new(1., editor).finish())
                 .finish(),
         );
         let field = if wisp {
@@ -1480,12 +1481,13 @@ impl SettingsView {
                 .for_single_frame()
                 .finish(),
         )
-        .with_margin_bottom(if wisp { 15. } else { 8. })
+        .with_margin_bottom(if wisp { 12. } else { 8. })
         .finish()
     }
 
     fn render_search_zero_state(&self, appearance: &Appearance) -> Box<dyn Element> {
         let theme = appearance.theme();
+        let font_size = controls::font_size(appearance.ui_font_size());
         Container::new(
             Align::new(
                 Flex::column()
@@ -1494,7 +1496,7 @@ impl SettingsView {
                         Text::new(
                             crate::localization::text_owned("No settings match your search."),
                             appearance.ui_font_family(),
-                            appearance.ui_font_size(),
+                            font_size,
                         )
                         .with_style(Properties::default().weight(Weight::Medium))
                         .with_color(theme.sub_text_color(theme.background()).into_solid())
@@ -1502,7 +1504,7 @@ impl SettingsView {
                         Text::new(
                             crate::localization::text_owned("You may want to try using different keywords or checking for any possible typos."),
                             appearance.ui_font_family(),
-                            appearance.ui_font_size(),
+                            font_size,
                         )
                         .with_color(theme.disabled_ui_text_color().into_solid())
                         .finish(),
@@ -1580,11 +1582,12 @@ impl View for SettingsView {
 
         let theme = appearance.theme();
 
+        let wisp = crate::warp_wisp::is_active();
         let mut buttons = Flex::column()
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-            .with_child(self.render_search_editor(appearance));
+            .with_spacing(if wisp { 4. } else { 0. })
+            .with_child(self.render_search_editor(appearance, app));
 
-        let wisp = crate::warp_wisp::is_active();
         for &section in &self.nav_items {
             if let Some((page, match_data)) =
                 settings_pages.iter().find(|(p, _)| p.section == section)
@@ -1600,11 +1603,7 @@ impl View for SettingsView {
                 )
                 .for_single_frame()
                 .finish();
-                if wisp {
-                    buttons.add_child(Container::new(button).with_margin_top(1.).finish());
-                } else {
-                    buttons.add_child(button);
-                }
+                buttons.add_child(button);
             }
         }
         // Footer: "Open settings file" button, or an inline error alert if

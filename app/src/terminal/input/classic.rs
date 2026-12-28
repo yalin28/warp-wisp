@@ -12,12 +12,12 @@ use crate::ai::blocklist::InputType;
 use crate::appearance::Appearance;
 use crate::context_chips::spacing;
 use crate::features::FeatureFlag;
-use crate::settings::{AppEditorSettings, InputModeSettings};
+use crate::settings::InputModeSettings;
 use crate::terminal::block_list_settings::BlockListSettings;
 use crate::terminal::block_list_viewport::InputMode;
 use crate::terminal::input::common::{
-    add_command_xray_overlay, add_input_suggestions_overlays, add_vim_status_to_stack,
-    add_voltron_overlay, add_workflow_info_overlay, should_show_terminal_input_message_bar,
+    add_command_xray_overlay, add_input_suggestions_overlays, add_voltron_overlay,
+    add_workflow_info_overlay, should_show_terminal_input_message_bar,
     wrap_input_with_terminal_padding_and_focus_handler,
 };
 use crate::terminal::input::{InputDropTargetData, get_input_box_top_border_width};
@@ -91,9 +91,6 @@ impl Input {
             }
         }
 
-        let vim_state = self.editor.as_ref(app).vim_state(app);
-        let app_editor_settings = AppEditorSettings::as_ref(app);
-        let show_vim_status = vim_state.is_some() && *app_editor_settings.vim_status_bar.value();
         let input_mode = *InputModeSettings::as_ref(app).input_mode.value();
 
         let is_compact_mode = matches!(
@@ -125,7 +122,7 @@ impl Input {
             );
         }
 
-        column.add_child(self.render_input_box(show_vim_status, appearance, app));
+        column.add_child(self.render_input_box(appearance, app));
 
         if let Some(bar) = &self.terminal_input_message_bar
             && should_show_terminal_input_message_bar(&model, app)
@@ -183,16 +180,6 @@ impl Input {
                     ParentAnchor::TopLeft,
                     ChildAnchor::TopLeft,
                 ),
-            );
-        }
-
-        if !FeatureFlag::AgentView.is_enabled()
-            && let Some(vim_state) = vim_state.as_ref()
-            && show_vim_status
-        {
-            add_vim_status_to_stack(
-                &mut stack, vim_state, appearance,
-                false, // legacy doesn't use adjusted padding for vim status
             );
         }
 

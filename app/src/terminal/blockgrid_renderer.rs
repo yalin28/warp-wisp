@@ -30,7 +30,6 @@ pub struct GridRenderParams {
     pub obfuscate_secrets: ObfuscateSecrets,
     pub size_info: SizeInfo,
     pub cell_size: Vector2F,
-    pub use_ligature_rendering: bool,
     /// When true, suppresses cursor rendering for CLI agents when rich input is open. For agents that draw their own cursor (SHOW_CURSOR off),
     /// the cursor cell is skipped. For agents that let Warp draw the cursor
     /// (SHOW_CURSOR on), the `draw_cursor` call and cursor contrast colouring
@@ -155,7 +154,6 @@ impl BlockGridRenderer for BlockGrid {
                 .enforce_minimum_contrast,
             obfuscate_secrets,
             hovered_secret,
-            block_grid_params.grid_render_params.use_ligature_rendering,
             visible_cursor_shape,
             RespectDisplayedOutput::Yes,
             image_metadata,

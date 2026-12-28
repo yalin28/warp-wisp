@@ -29,7 +29,6 @@ use crate::pane_group::pane::ActionOrigin;
 use crate::pane_group::{Direction, SplitPaneState, TabBarHoverIndex};
 #[cfg(any(test, feature = "cloud_sync"))]
 use crate::server::telemetry::SharingDialogSource;
-use crate::settings::{PaneSettings, PaneSettingsChangedEvent};
 #[cfg(any(test, feature = "cloud_sync"))]
 use crate::util::bindings::CustomAction;
 
@@ -123,15 +122,6 @@ impl<P: BackingView> PaneView<P> {
 
         ctx.subscribe_to_model(&pane_stack, |me, _, event, ctx| {
             me.handle_pane_stack_event(event, ctx);
-        });
-
-        ctx.subscribe_to_model(&PaneSettings::handle(ctx), |_, _, event, ctx| {
-            if matches!(
-                event,
-                PaneSettingsChangedEvent::ShouldDimInactivePanes { .. }
-            ) {
-                ctx.notify();
-            }
         });
 
         Self {
@@ -240,8 +230,7 @@ impl<P: BackingView> PaneView<P> {
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            PaneConfigurationEvent::ShowAccentBorderUpdated
-            | PaneConfigurationEvent::DimEvenIfFocusedUpdated => ctx.notify(),
+            PaneConfigurationEvent::ShowAccentBorderUpdated => ctx.notify(),
             PaneConfigurationEvent::RefreshPaneHeaderOverflowMenuItems
             | PaneConfigurationEvent::SharedSessionLinkChanged => {
                 let child = self.child(ctx);
@@ -430,21 +419,6 @@ impl<P: BackingView> View for PaneView<P> {
         if pane_configuration.show_accent_border {
             let border = Border::all(2.).with_border_fill(appearance.theme().accent());
             container = container.with_border(border);
-        }
-
-        // Dim inactive panes.
-        let should_dim_inactive_panes = *PaneSettings::as_ref(app).should_dim_inactive_panes;
-        let dim_even_if_focused = pane_configuration.dim_even_if_focused();
-        if should_dim_inactive_panes {
-            if dim_even_if_focused {
-                // Focus is in a side panel: dim this pane regardless of split state or focus.
-                container =
-                    container.with_foreground_overlay(appearance.theme().inactive_pane_overlay());
-            } else if split_pane_state.is_in_split_pane() && !split_pane_state.is_focused() {
-                // Normal behavior: in a split, dim only unfocused panes.
-                container =
-                    container.with_foreground_overlay(appearance.theme().inactive_pane_overlay());
-            }
         }
 
         if self.is_being_dragged {

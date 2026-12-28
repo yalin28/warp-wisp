@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
-use settings::Setting as _;
-/// TODO: move alias_expansion setting into this group.
-use settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud, define_settings_group};
+use settings::{
+    RespectUserSyncSetting, Setting as _, SupportedPlatforms, SyncToCloud, define_settings_group,
+};
 use warpui::{AppContext, SingletonEntity};
 
 use crate::terminal::input::inline_menu::InlineMenuType;

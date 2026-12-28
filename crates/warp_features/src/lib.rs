@@ -61,9 +61,6 @@ pub enum FeatureFlag {
     /// Enabling context chips functionality for prompt
     ContextChips,
 
-    /// Ligature Support in the Editor and Grid
-    Ligatures,
-
     /// When enabled, the `History` rule from the command_corrections crate
     /// will be enabled. When the `History` rule is enabled, the command_corrections
     /// lib will use the user's history as a last-ditch effort to find a reasonable correction.
@@ -343,9 +340,6 @@ pub enum FeatureFlag {
     /// Enables fallback model load output messaging in the warping indicator.
     FallbackModelLoadOutputMessaging,
 
-    /// Enables close button on left side of tabs
-    TabCloseButtonOnLeft,
-
     /// Enables AI agent profile settings UI and functionality.
     ///
     /// TODO: When cleaning up this flag, also remove the `show_model_selectors_in_prompt`
@@ -392,9 +386,6 @@ pub enum FeatureFlag {
     /// A button on the homepage for easily creating new projects.
     CreateProjectFlow,
 
-    /// Enables vim keybindings in the code editor.
-    VimCodeEditor,
-
     /// Allows opening file links using the $EDITOR environment variable.
     AllowOpeningFileLinksUsingEditorEnv,
 
@@ -430,9 +421,6 @@ pub enum FeatureFlag {
 
     /// Enables discarding per-file and discarding all changes
     DiscardPerFileAndAllChanges,
-
-    /// Enables UI zoom support (scaling the entire UI by a given percentage).
-    UIZoom,
 
     /// Shows a confirmation dialog when cancelling an active summarization via Ctrl-C or stop.
     SummarizationCancellationConfirmation,
@@ -753,9 +741,6 @@ pub enum FeatureFlag {
     /// adopt the configured color when their working directory matches.
     DirectoryTabColors,
 
-    /// Enables vertical tab layout as an alternative to the horizontal tab bar.
-    VerticalTabs,
-
     /// Enables attaching code review comments, diff hunk, and attach as context
     /// from code review + code editor for House Of Agents work
     HoaCodeReview,
@@ -837,10 +822,6 @@ pub enum FeatureFlag {
 
     /// Redux of the setup/initial user query UI for cloud mode.
     CloudModeSetupV2,
-
-    /// Enables summary mode in vertical tabs, showing condensed tab summaries
-    /// instead of individual pane rows.
-    VerticalTabsSummaryMode,
 
     CloudModeInputV2,
 

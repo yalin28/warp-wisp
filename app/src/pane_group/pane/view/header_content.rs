@@ -30,7 +30,7 @@ pub struct HeaderRenderContext<'a> {
     /// Whether the overflow menu has any items to display.
     pub has_overflow_items: bool,
     /// Extra left inset for the header's left-side controls, used to avoid
-    /// overlap with a floating button overlay (e.g. the vertical tabs toggle).
+    /// overlap with a floating button overlay.
     pub header_left_inset: f32,
     /// Closure that renders the sharing controls. Use [`Self::sharing_controls`] to call this.
     pub(super) render_sharing_controls_fn: RenderSharingControlsFn<'a>,

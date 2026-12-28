@@ -17,7 +17,6 @@ use super::metadata::{
 use super::settings_surfaces::{
     ALLOWLISTED_SETTING_KEYS, public_theme_name, rejected_setting_key, setting_summary_for_key,
 };
-use crate::WindowSettings;
 use crate::local_control::LocalControlBridge;
 use crate::local_control::handlers::ack;
 use crate::local_control::resolver::{require_active_window_id_for_action, workspace_for_window};
@@ -26,7 +25,6 @@ use crate::settings::{AccessibilitySettings, FontSettings, InputSettings, ThemeS
 use crate::tab::SelectedTabColor;
 use crate::themes::theme::{SelectedSystemThemes, ThemeKind};
 use crate::user_config::WarpConfig;
-use crate::window_settings::ZoomLevel;
 
 pub(crate) fn tab_rename(
     instance_id: &Option<InstanceId>,
@@ -164,9 +162,6 @@ pub(crate) fn appearance_mutation(
             adjust_font_size(FontSizeAdjustment::Decrease, ctx)?
         }
         ActionKind::AppearanceFontSizeReset => adjust_font_size(FontSizeAdjustment::Reset, ctx)?,
-        ActionKind::AppearanceZoomIncrease => adjust_zoom(true, ctx)?,
-        ActionKind::AppearanceZoomDecrease => adjust_zoom(false, ctx)?,
-        ActionKind::AppearanceZoomReset => reset_zoom(ctx)?,
         _ => {
             return Err(ControlError::new(
                 ErrorCode::UnsupportedAction,
@@ -456,9 +451,9 @@ fn set_pane_name(
         };
         pane.pane_configuration().update(ctx, |configuration, ctx| {
             if let Some(title) = title {
-                configuration.set_custom_vertical_tabs_title(title, ctx);
+                configuration.set_custom_pane_title(title, ctx);
             } else {
-                configuration.clear_custom_vertical_tabs_title(ctx);
+                configuration.clear_custom_pane_title(ctx);
             }
         });
         ctx.emit(crate::pane_group::Event::AppStateChanged);
@@ -543,46 +538,6 @@ fn adjust_font_size(
         .map_err(|err| settings_write_error(ActionKind::AppearanceFontSizeReset, err))
 }
 
-fn adjust_zoom(
-    increase: bool,
-    ctx: &mut ModelContext<LocalControlBridge>,
-) -> Result<(), ControlError> {
-    let current = *WindowSettings::as_ref(ctx).zoom_level.value();
-    let next = adjacent_zoom_level(current, increase);
-    WindowSettings::handle(ctx)
-        .update(ctx, |window_settings, ctx| {
-            window_settings.zoom_level.set_value(next, ctx)
-        })
-        .map_err(|err| settings_write_error(ActionKind::AppearanceZoomReset, err))
-}
-
-fn reset_zoom(ctx: &mut ModelContext<LocalControlBridge>) -> Result<(), ControlError> {
-    WindowSettings::handle(ctx)
-        .update(ctx, |window_settings, ctx| {
-            window_settings
-                .zoom_level
-                .set_value(ZoomLevel::default_value(), ctx)
-        })
-        .map_err(|err| settings_write_error(ActionKind::AppearanceZoomReset, err))
-}
-
-fn adjacent_zoom_level(current: u16, increase: bool) -> u16 {
-    let default_index = ZoomLevel::VALUES
-        .iter()
-        .position(|zoom| *zoom == ZoomLevel::default_value())
-        .unwrap_or(0);
-    let current_index = ZoomLevel::VALUES
-        .iter()
-        .position(|zoom| *zoom == current)
-        .unwrap_or(default_index);
-    let next_index = if increase {
-        (current_index + 1).min(ZoomLevel::VALUES.len() - 1)
-    } else {
-        current_index.saturating_sub(1)
-    };
-    ZoomLevel::VALUES[next_index]
-}
-
 fn set_allowlisted_setting(
     key: &str,
     value: serde_json::Value,
@@ -619,14 +574,6 @@ fn set_allowlisted_setting(
             FontSettings::handle(ctx)
                 .update(ctx, |font_settings, ctx| {
                     font_settings.monospace_font_size.set_value(font_size, ctx)
-                })
-                .map_err(|err| settings_write_error(ActionKind::SettingSet, err))
-        }
-        "appearance.window.zoom_level" => {
-            let zoom_level = valid_zoom_level(u32_setting_value(key, &value)?)?;
-            WindowSettings::handle(ctx)
-                .update(ctx, |window_settings, ctx| {
-                    window_settings.zoom_level.set_value(zoom_level, ctx)
                 })
                 .map_err(|err| settings_write_error(ActionKind::SettingSet, err))
         }
@@ -689,23 +636,6 @@ fn valid_font_size(value: u32) -> Result<f32, ControlError> {
     Err(ControlError::new(
         ErrorCode::InvalidParams,
         "font size must be between 5 and 25",
-    ))
-}
-
-fn valid_zoom_level(value: u32) -> Result<u16, ControlError> {
-    let value = u16::try_from(value).map_err(|err| {
-        ControlError::with_details(
-            ErrorCode::InvalidParams,
-            "zoom level is outside the supported range",
-            err.to_string(),
-        )
-    })?;
-    if ZoomLevel::VALUES.contains(&value) {
-        return Ok(value);
-    }
-    Err(ControlError::new(
-        ErrorCode::InvalidParams,
-        "zoom level must be one of the supported zoom percentages",
     ))
 }
 

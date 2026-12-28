@@ -30,6 +30,16 @@ fn open_file_tree_panel(app: &mut App) {
 #[cfg(target_os = "macos")]
 pub fn test_wisp_file_tree() -> Builder {
     FeatureFlag::WarpWisp.set_enabled(true);
+    let wait_for_item = |id: &'static str| {
+        TestStep::new(&format!("Wait for {id}")).add_assertion(move |app, window_id| {
+            app.read(|ctx| {
+                async_assert!(
+                    ctx.element_position_by_id_at_last_frame(window_id, id)
+                        .is_some()
+                )
+            })
+        })
+    };
     let toggle = |open| {
         TestStep::new("Toggle project explorer")
             .with_action(|app, _, _| open_file_tree_panel(app))
@@ -50,6 +60,7 @@ pub fn test_wisp_file_tree() -> Builder {
             std::fs::write(root.join("中文 示例.md"), "本地文件\n").unwrap();
         })
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
+        .with_step(wait_for_item("prompt:working_directory"))
         .with_step(
             TestStep::new("Browse the current working directory")
                 .with_click_on_saved_position("prompt:working_directory")
@@ -84,6 +95,7 @@ pub fn test_wisp_file_tree() -> Builder {
         .with_step(TestStep::new("Close the directory picker").with_keystrokes(&["escape"]))
         .with_step(TestStep::new("Start draft").with_typed_characters(&["echo "]))
         .with_step(toggle(true))
+        .with_step(wait_for_item("file_tree_item:中文 示例.md"))
         .with_step(
             TestStep::new("Request an external editor from the file menu")
                 .with_right_click_on_saved_position("file_tree_item:中文 示例.md")

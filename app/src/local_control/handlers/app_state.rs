@@ -31,7 +31,7 @@ use crate::local_control::resolver::{
     target_pane_id, target_session_pane_id, target_window_id_for_target, target_workspace,
 };
 use crate::palette::PaletteMode;
-use crate::pane_group::{ActivationReason, Direction, PaneGroupAction};
+use crate::pane_group::{Direction, PaneGroupAction};
 use crate::server::telemetry::PaletteSource;
 use crate::settings_view::SettingsSection;
 #[cfg(feature = "local_fs")]
@@ -165,21 +165,6 @@ pub(crate) fn handle(
             instance_id,
             action,
             WorkspaceAction::ToggleLeftPanel,
-            target,
-            ctx,
-        ),
-        ActionKind::SurfaceVerticalTabsOpen => surface_workspace_action(
-            instance_id,
-            action,
-            SurfaceDestination::VerticalTabs,
-            WorkspaceAction::OpenVerticalTabsPanel,
-            target,
-            ctx,
-        ),
-        ActionKind::SurfaceVerticalTabsToggle => workspace_action(
-            instance_id,
-            action,
-            WorkspaceAction::ToggleVerticalTabsPanel,
             target,
             ctx,
         ),
@@ -496,10 +481,7 @@ fn pane_focus(
         target_pane_id(action_kind, target, &pane_group, ctx)?
     };
     pane_group.update(ctx, |pane_group, ctx| {
-        pane_group.handle_action(
-            &PaneGroupAction::Activate(pane_id, ActivationReason::Click),
-            ctx,
-        );
+        pane_group.handle_action(&PaneGroupAction::Activate(pane_id), ctx);
     });
     Ok(ack(instance_id, action_kind))
 }
