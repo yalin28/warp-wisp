@@ -621,8 +621,12 @@ fn local_about_and_privacy_search_filters_rows_and_restores_them() {
                 "正则表达式",
                 "about",
                 "版本",
-                "license",
-                "许可",
+                "github",
+                "agpl",
+                "mit",
+                "配置目录",
+                "通知",
+                "notifications",
                 "settings.toml",
                 "打开配置文件",
             ] {
@@ -640,10 +644,14 @@ fn local_about_and_privacy_search_filters_rows_and_restores_them() {
                 assert!(!page.update_filter(query, ctx).is_truthy(), "{query}");
                 assert_eq!(visible_widget_count(&page), 0, "{query}");
             }
+            for query in ["license", "许可"] {
+                page.update_filter(query, ctx);
+                assert_eq!(visible_widget_count(&page), 2);
+            }
             page.update_filter("隐私", ctx);
             assert_eq!(visible_widget_count(&page), 2);
             page.update_filter("", ctx);
-            assert_eq!(visible_widget_count(&page), 4);
+            assert_eq!(visible_widget_count(&page), 8);
         });
     });
 }

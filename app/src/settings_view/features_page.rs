@@ -2369,9 +2369,6 @@ impl FeaturesPageView {
 
         let app_editor_settings = AppEditorSettings::as_ref(ctx);
 
-        let notifications_widgets: Vec<Box<dyn SettingsWidget<View = Self>>> =
-            vec![Box::new(DesktopNotificationsWidget::default())];
-
         let mut session_widgets: Vec<Box<dyn SettingsWidget<View = Self>>> = vec![];
 
         session_widgets.push(Box::new(BlockLimitWidget::default()));
@@ -2567,16 +2564,21 @@ impl FeaturesPageView {
             }
         }
 
-        let categories = vec![
+        let mut categories = vec![
             Category::new("General", general_widgets),
             Category::new("Session", session_widgets),
             Category::new("Keys", keys_widgets),
             Category::new("Text Editing", text_editing_widgets),
             Category::new("Terminal Input", editor_widgets),
             Category::new("Terminal", terminal_widgets),
-            Category::new("Notifications", notifications_widgets),
-            Category::new("System", system_widgets),
         ];
+        if !crate::warp_wisp::is_active() {
+            categories.push(Category::new(
+                "Notifications",
+                vec![Box::new(DesktopNotificationsWidget::default())],
+            ));
+        }
+        categories.push(Category::new("System", system_widgets));
 
         PageType::new_categorized(
             categories,
@@ -3489,7 +3491,12 @@ impl FeaturesPageView {
             .finish(),
         )
         .on_dismiss(|ctx, _app| {
-            ctx.dispatch_typed_action(FeaturesPageAction::SetLongRunningNotificationThreshold)
+            let action = FeaturesPageAction::SetLongRunningNotificationThreshold;
+            if crate::warp_wisp::is_active() {
+                ctx.dispatch_typed_action(SettingsAction::FeaturesPageToggle(action));
+            } else {
+                ctx.dispatch_typed_action(action);
+            }
         })
         .finish();
         if crate::warp_wisp::is_active() {
@@ -4589,7 +4596,7 @@ fn wisp_switch_row(
     label: &str,
     state: SwitchStateHandle,
     checked: bool,
-    action: FeaturesPageAction,
+    action: impl Action + Clone,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let switch = appearance
@@ -4603,11 +4610,79 @@ fn wisp_switch_row(
 }
 
 #[derive(Default)]
-struct DesktopNotificationsWidget {
+pub(super) struct WispNotificationsWidget {
     long_running_switch: SwitchStateHandle,
     attention_switch: SwitchStateHandle,
     #[cfg(target_os = "macos")]
     sound_switch: SwitchStateHandle,
+    switch_state: SwitchStateHandle,
+}
+
+impl SettingsWidget for WispNotificationsWidget {
+    type View = super::privacy_page::PrivacyPageView;
+
+    fn search_terms(&self) -> &str {
+        "desktop notifications sounds duration long-running commands attention 桌面通知 声音 时长 长时间 命令"
+    }
+
+    fn render(
+        &self,
+        view: &Self::View,
+        appearance: &Appearance,
+        app: &AppContext,
+    ) -> Box<dyn Element> {
+        let session_settings = SessionSettings::as_ref(app);
+        let enabled = matches!(
+            session_settings.notifications.mode,
+            NotificationsMode::Enabled
+        );
+        let mut column = Flex::column().with_child(wisp_switch_row(
+            "Receive desktop notifications from WarpWisp",
+            self.switch_state.clone(),
+            enabled,
+            WorkspaceAction::ToggleNotifications,
+            appearance,
+        ));
+        if enabled {
+            let view = view.features_page.as_ref(app);
+            let notifications = &session_settings.notifications;
+            let toggles = [
+                wisp_switch_row(
+                    "Notify when long-running commands finish",
+                    self.long_running_switch.clone(),
+                    notifications.is_long_running_enabled,
+                    SettingsAction::FeaturesPageToggle(
+                        FeaturesPageAction::ToggleLongRunningNotifications,
+                    ),
+                    appearance,
+                ),
+                view.render_long_running_notifications_setting(notifications, appearance, app),
+                wisp_switch_row(
+                    "Notify when a command needs your attention to continue",
+                    self.attention_switch.clone(),
+                    notifications.is_needs_attention_enabled,
+                    SettingsAction::FeaturesPageToggle(
+                        FeaturesPageAction::ToggleNeedsAttentionNotifications,
+                    ),
+                    appearance,
+                ),
+                #[cfg(target_os = "macos")]
+                wisp_switch_row(
+                    "Play notification sounds",
+                    self.sound_switch.clone(),
+                    notifications.play_notification_sound,
+                    SettingsAction::FeaturesPageToggle(FeaturesPageAction::ToggleNotificationSound),
+                    appearance,
+                ),
+            ];
+            column.add_child(render_group(toggles, appearance));
+        }
+        column.finish()
+    }
+}
+
+#[derive(Default)]
+struct DesktopNotificationsWidget {
     additional_info_link: MouseStateHandle,
     switch_state: SwitchStateHandle,
 }
@@ -4629,12 +4704,7 @@ impl SettingsWidget for DesktopNotificationsWidget {
         let ui_builder = appearance.ui_builder();
         let mut column = Flex::column();
         column.add_child(render_body_item::<FeaturesPageAction>(
-            (if crate::warp_wisp::is_active() {
-                "Receive desktop notifications from WarpWisp"
-            } else {
-                "Receive desktop notifications from Warp"
-            })
-            .into(),
+            "Receive desktop notifications from Warp".into(),
             Some(AdditionalInfo {
                 mouse_state: self.additional_info_link.clone(),
                 on_click_action: Some(FeaturesPageAction::OpenUrl(NOTIFICATIONS_DOCS_URL.into())),
@@ -4670,37 +4740,6 @@ impl SettingsWidget for DesktopNotificationsWidget {
             session_settings.notifications.mode,
             NotificationsMode::Enabled
         ) {
-            if crate::warp_wisp::is_active() {
-                let notifications = &session_settings.notifications;
-                let toggles = [
-                    wisp_switch_row(
-                        "Notify when long-running commands finish",
-                        self.long_running_switch.clone(),
-                        notifications.is_long_running_enabled,
-                        FeaturesPageAction::ToggleLongRunningNotifications,
-                        appearance,
-                    ),
-                    view.render_long_running_notifications_setting(notifications, appearance, app),
-                    wisp_switch_row(
-                        "Notify when a command needs your attention to continue",
-                        self.attention_switch.clone(),
-                        notifications.is_needs_attention_enabled,
-                        FeaturesPageAction::ToggleNeedsAttentionNotifications,
-                        appearance,
-                    ),
-                    #[cfg(target_os = "macos")]
-                    wisp_switch_row(
-                        "Play notification sounds",
-                        self.sound_switch.clone(),
-                        notifications.play_notification_sound,
-                        FeaturesPageAction::ToggleNotificationSound,
-                        appearance,
-                    ),
-                ];
-                return column
-                    .with_child(render_group(toggles, appearance))
-                    .finish();
-            }
             let toggles = vec![
                 view.render_long_running_notifications_setting(
                     &session_settings.notifications,

@@ -236,7 +236,10 @@ pub(crate) fn chinese_text(text: &str) -> Option<&'static str> {
         // Settings navigation and categories.
         "About" => "关于",
         "About WarpWisp" => "关于 WarpWisp",
-        "Independent fork of Warp · AGPL-3.0-only" => "基于 Warp 独立维护 · AGPL-3.0-only",
+        "Configuration file" => "配置文件",
+        "Configuration directory" => "配置目录",
+        "About the project" => "关于项目",
+        "Open source licenses" => "开源许可",
         "Development build" => "开发版",
         "Unable to open settings file" => "无法打开设置文件",
         "Appearance" => "外观",

@@ -19,6 +19,12 @@ pub struct Assets;
 
 impl AssetProvider for Assets {
     fn get(&self, path: &str) -> Result<Cow<'_, [u8]>> {
+        #[cfg(feature = "warp_wisp")]
+        if path == "bundled/WarpWisp.png" {
+            return Ok(Cow::Borrowed(include_bytes!(
+                "../../../app/channels/oss/icon/WarpWisp.png"
+            )));
+        }
         <Assets as RustEmbed>::get(path)
             .map(|f| f.data)
             .ok_or_else(|| anyhow!("no asset exists at path {}", path))

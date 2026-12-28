@@ -11,16 +11,18 @@ use warp_core::features::FeatureFlag;
 use warp_core::ui::theme::WarpTheme;
 use warp_core::ui::theme::color::internal_colors;
 use warp_errors::{report_error, report_if_error};
+use warpui::assets::asset_cache::AssetSource;
 use warpui::r#async::{SpawnedFutureHandle, Timer};
 use warpui::elements::{
-    Align, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
-    Empty, Expanded, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
-    OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Rect, Shrinkable,
-    Stack, Text,
+    Align, CacheOption, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius,
+    CrossAxisAlignment, Empty, Expanded, Flex, Hoverable, Icon as WarpIcon, Image,
+    MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor,
+    ParentElement, ParentOffsetBounds, Radius, Rect, Shrinkable, Stack, Text,
 };
 use warpui::fonts::Weight;
 use warpui::keymap::ContextPredicate;
 use warpui::platform::Cursor;
+use warpui::text_layout::ClipConfig;
 use warpui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::ui_components::switch::{SwitchStateHandle, TooltipConfig};
@@ -30,12 +32,13 @@ use warpui::{
 };
 
 use super::about_page::about_version;
+use super::features_page::{FeaturesPageView, WispNotificationsWidget};
 use super::privacy::{AddRegexModal, AddRegexModalEvent};
 use super::settings_file_footer::render_open_settings_file_button;
 use super::settings_page::{
     Category, HEADER_PADDING, LocalOnlyIconState, MatchData, PageTitle, PageType, SettingsPageMeta,
     SettingsPageViewHandle, SettingsWidget, TOGGLE_BUTTON_RIGHT_PADDING, ToggleState,
-    render_body_item, render_sub_header,
+    render_body_item, render_sub_header, value_row,
 };
 use super::{SettingsAction, SettingsSection, ToggleSettingActionPair, flags};
 use crate::appearance::Appearance;
@@ -95,6 +98,7 @@ pub fn data_management_url() -> String {
 }
 
 pub struct PrivacyPageView {
+    pub(super) features_page: ViewHandle<FeaturesPageView>,
     page: PageType<Self>,
     local_only_icon_tooltip_states: RefCell<HashMap<String, MouseStateHandle>>,
     /// This needs to mirror the length of PrivacySettings::user_secret_regex_list.
@@ -121,7 +125,16 @@ pub enum PrivacyPageViewEvent {
 impl PrivacyPageView {
     const BATCH_TIMEOUT_MS: u64 = 700;
 
-    pub fn new(ctx: &mut ViewContext<PrivacyPageView>) -> Self {
+    pub fn new(
+        features_page: ViewHandle<FeaturesPageView>,
+        ctx: &mut ViewContext<PrivacyPageView>,
+    ) -> Self {
+        if crate::warp_wisp::is_active() {
+            ctx.subscribe_to_model(
+                &crate::terminal::session_settings::SessionSettings::handle(ctx),
+                |_, _, _, ctx| ctx.notify(),
+            );
+        }
         let privacy_settings_handle = PrivacySettings::handle(ctx);
         ctx.observe(&privacy_settings_handle, |_, _, ctx| {
             // It is possible that PrivacySettings are updated without an interaction in this view
@@ -197,6 +210,7 @@ impl PrivacyPageView {
         });
 
         let mut privacy_page_view = Self {
+            features_page,
             page: Self::build_page(),
             local_only_icon_tooltip_states: Default::default(),
             added_user_secret_regex_list_button_handles: Default::default(),
@@ -217,12 +231,10 @@ impl PrivacyPageView {
     pub(super) fn local_page() -> PageType<Self> {
         PageType::new_categorized(
             vec![
+                Category::new("", vec![Box::new(VersionWidget::default())]),
                 Category::new(
-                    "About",
-                    vec![
-                        Box::new(VersionWidget::default()),
-                        Box::new(SettingsFileWidget::default()),
-                    ],
+                    "Configuration file",
+                    vec![Box::new(SettingsFileWidget::default())],
                 ),
                 Category::new(
                     "Privacy",
@@ -230,6 +242,33 @@ impl PrivacyPageView {
                         Box::new(LocalHistoryWidget),
                         Box::new(SecretRedactionWidget::default()),
                     ],
+                ),
+                Category::new(
+                    "About the project",
+                    vec![Box::new(ProjectLink::new(
+                        "GitHub",
+                        "about project github repository 关于项目 仓库",
+                        "https://github.com/yalin28/warp-wisp",
+                    ))],
+                ),
+                Category::new(
+                    "Open source licenses",
+                    vec![
+                        Box::new(ProjectLink::new(
+                            "AGPL-3.0-only · WarpWisp",
+                            "open source license agpl-3.0-only 开源许可 协议 客户端",
+                            "https://github.com/yalin28/warp-wisp/blob/dev/LICENSE-AGPL",
+                        )),
+                        Box::new(ProjectLink::new(
+                            "MIT · warpui / warpui_core",
+                            "open source license mit warpui warpui_core 开源许可 协议",
+                            "https://github.com/yalin28/warp-wisp/blob/dev/LICENSE-MIT",
+                        )),
+                    ],
+                ),
+                Category::new(
+                    "Notifications",
+                    vec![Box::new(WispNotificationsWidget::default())],
                 ),
             ],
             Some(PageTitle::new("About & privacy")),
@@ -1189,43 +1228,73 @@ impl SettingsWidget for VersionWidget {
     type View = PrivacyPageView;
 
     fn search_terms(&self) -> &str {
-        "general about warp wisp version build fork license agpl 通用 关于 版本 构建 分支 许可"
+        "general warp wisp version build 通用 版本 构建"
     }
 
     fn render(&self, _: &Self::View, appearance: &Appearance, _: &AppContext) -> Box<dyn Element> {
-        let version = about_version();
-        let label = appearance
-            .ui_builder()
-            .span(version.clone())
-            .with_style(UiComponentStyles::default().set_font_size(controls::DETAIL_SIZE))
+        const COPY_SIZE: f32 = 15.;
+        const COPY_GAP: f32 = 6.;
+
+        let icon = Image::new(
+            AssetSource::Bundled {
+                path: "bundled/WarpWisp.png",
+            },
+            CacheOption::BySize,
+        );
+        let ui = appearance.ui_builder();
+        let name = ui
+            .span("WarpWisp".to_owned())
+            .with_style(
+                UiComponentStyles::default()
+                    .set_font_size(19.)
+                    .set_font_weight(Weight::Semibold),
+            )
             .build()
             .finish();
-        let copy = appearance
-            .ui_builder()
-            .copy_button(15., self.copy.clone())
+        let version = about_version();
+        let label = Text::new_inline(
+            version.clone(),
+            appearance.ui_font_family(),
+            controls::DETAIL_SIZE,
+        )
+        .with_color(appearance.theme().nonactive_ui_text_color().into())
+        .finish();
+        let copy = ui
+            .copy_button(COPY_SIZE, self.copy.clone())
             .build()
             .on_click(move |ctx, _, _| {
                 ctx.dispatch_typed_action(WorkspaceAction::CopyVersion(version.clone()));
-            });
-        render_body_item::<PrivacyPageAction>(
-            "WarpWisp".into(),
-            None,
-            LocalOnlyIconState::Hidden,
-            ToggleState::Enabled,
-            appearance,
-            Flex::row()
-                .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_spacing(6.)
-                .with_child(label)
-                .with_child(copy.finish())
-                .finish(),
-            Some("Independent fork of Warp · AGPL-3.0-only".into()),
-        )
+            })
+            .finish();
+        let version_row = Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(COPY_GAP)
+            .with_child(
+                Container::new(label)
+                    .with_margin_left(COPY_SIZE + COPY_GAP)
+                    .finish(),
+            )
+            .with_child(copy)
+            .finish();
+        let brand = Flex::column()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(10.)
+            .with_child(
+                ConstrainedBox::new(icon.finish())
+                    .with_width(112.)
+                    .with_height(112.)
+                    .finish(),
+            )
+            .with_child(name)
+            .with_child(version_row)
+            .finish();
+        Align::new(Container::new(brand).with_padding_bottom(8.).finish()).finish()
     }
 }
 
 #[derive(Default)]
 struct SettingsFileWidget {
+    copy: MouseStateHandle,
     open: MouseStateHandle,
 }
 
@@ -1233,7 +1302,7 @@ impl SettingsWidget for SettingsFileWidget {
     type View = PrivacyPageView;
 
     fn search_terms(&self) -> &str {
-        "general open configuration settings file settings.toml 通用 打开配置文件 打开设置文件"
+        "general open configuration settings file settings.toml directory copy path 通用 打开配置文件 打开设置文件 配置目录 复制路径"
     }
 
     fn should_render(&self, _: &AppContext) -> bool {
@@ -1241,20 +1310,113 @@ impl SettingsWidget for SettingsFileWidget {
     }
 
     fn render(&self, _: &Self::View, appearance: &Appearance, _: &AppContext) -> Box<dyn Element> {
-        render_body_item::<PrivacyPageAction>(
-            "settings.toml".into(),
-            None,
-            LocalOnlyIconState::Hidden,
-            ToggleState::Enabled,
-            appearance,
-            ConstrainedBox::new(render_open_settings_file_button(
-                appearance,
-                self.open.clone(),
-            ))
-            .with_width(controls::CONTROL_WIDTH)
-            .finish(),
-            None,
+        let path = crate::settings::user_preferences_toml_file_path()
+            .display()
+            .to_string();
+        let label = Text::new_inline(
+            crate::localization::text_owned("Configuration directory"),
+            appearance.ui_font_family(),
+            controls::LABEL_SIZE,
         )
+        .with_color(appearance.theme().active_ui_text_color().into())
+        .finish();
+        let path_text = Text::new_inline(
+            path.clone(),
+            appearance.ui_font_family(),
+            controls::DETAIL_SIZE,
+        )
+        .with_color(appearance.theme().nonactive_ui_text_color().into())
+        .with_clip(ClipConfig::ellipsis())
+        .finish();
+        let copy = appearance
+            .ui_builder()
+            .copy_button(15., self.copy.clone())
+            .build()
+            .on_click(move |ctx, _, _| {
+                ctx.dispatch_typed_action(WorkspaceAction::CopyTextToClipboard(path.clone()))
+            })
+            .finish();
+        let open = ConstrainedBox::new(render_open_settings_file_button(
+            appearance,
+            self.open.clone(),
+        ))
+        .with_width(168.)
+        .finish();
+        Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(8.)
+            .with_child(label)
+            .with_child(Expanded::new(1., Align::new(path_text).right().finish()).finish())
+            .with_child(copy)
+            .with_child(Container::new(open).with_margin_left(8.).finish())
+            .finish()
+    }
+}
+
+struct ProjectLink {
+    label: &'static str,
+    terms: &'static str,
+    url: &'static str,
+    mouse: MouseStateHandle,
+}
+
+impl ProjectLink {
+    fn new(label: &'static str, terms: &'static str, url: &'static str) -> Self {
+        Self {
+            label,
+            terms,
+            url,
+            mouse: MouseStateHandle::default(),
+        }
+    }
+}
+
+impl SettingsWidget for ProjectLink {
+    type View = PrivacyPageView;
+
+    fn widget_id(&self) -> &'static str {
+        self.url
+    }
+
+    fn search_terms(&self) -> &str {
+        self.terms
+    }
+
+    fn render(&self, _: &Self::View, appearance: &Appearance, _: &AppContext) -> Box<dyn Element> {
+        const HORIZONTAL_PADDING: f32 = 10.;
+        const VERTICAL_PADDING: f32 = 6.;
+
+        let url = self.url;
+        let theme = appearance.theme();
+        let icon = WarpIcon::new(
+            "bundled/svg/move-up-right.svg",
+            theme.active_ui_text_color().into_solid(),
+        );
+        let row = value_row(
+            self.label,
+            ConstrainedBox::new(icon.finish())
+                .with_width(18.)
+                .with_height(18.)
+                .finish(),
+            appearance,
+        );
+        let link = Hoverable::new(self.mouse.clone(), |state| {
+            let mut item = Container::new(row)
+                .with_horizontal_padding(HORIZONTAL_PADDING)
+                .with_vertical_padding(VERTICAL_PADDING)
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(10.)));
+            if state.is_hovered() {
+                item = item.with_background(theme.foreground().with_opacity(5));
+            }
+            item.finish()
+        })
+        .with_cursor(Cursor::PointingHand)
+        .on_click(move |_, app, _| app.open_url(url))
+        .finish();
+        Container::new(link)
+            .with_horizontal_margin(-HORIZONTAL_PADDING)
+            .with_vertical_margin(-VERTICAL_PADDING)
+            .finish()
     }
 }
 

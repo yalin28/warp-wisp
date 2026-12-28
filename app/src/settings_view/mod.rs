@@ -868,7 +868,8 @@ impl SettingsView {
         // Keybindings page
         let keybindings_handle = ctx.add_typed_action_view(KeybindingsView::new);
 
-        let privacy_page_handle = ctx.add_typed_action_view(PrivacyPageView::new);
+        let privacy_page_handle = ctx
+            .add_typed_action_view(|ctx| PrivacyPageView::new(features_page_handle.clone(), ctx));
         ctx.subscribe_to_view(&privacy_page_handle, |me, _, event, ctx| {
             me.handle_privacy_page_event(event, ctx);
         });
