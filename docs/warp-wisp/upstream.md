@@ -49,3 +49,7 @@ cargo tree --locked -p warp-wisp --no-default-features --features "$features" \
 | Dependabot 首次复核 | 已开启仓库告警。首批 32 条记录含不同清单的重复项。`aws-smithy-json`、`rmcp` 和 `rustls` 不在 arm64 发布依赖树中。`warp_graphql_schema` 的构建脚本直接读取仓库内的 schema，发布流程不运行其 Yarn 工具链。启用这些依赖或重新生成 schema 前复查。打包涉及的 `zip` 见下行。 |
 | RustSec 仍报告的依赖 | `git2` 用于发现仓库，`zip` 用于写日志压缩包，`quick-xml` 经 `plist` 读取内置主题，`rkyv` 由 GraphQL 过程宏引入。当前用途与告警中的操作或外部输入条件不同。新增相关调用、处理外部文件或升级依赖时重新核对。 |
 | SQLite 和维护状态 | 数据库与 WAL 位于本机应用目录。导入外部数据库、调整存储边界或升级 Diesel 时重评 SQLite 公告。每月跟进 `chrono` 和 `humantime` 的维护状态及替代方案。 |
+
+## 第二版复核记录
+
+2026-12-28 复核时，上游 `master` 仍为 [`1ee63fe18`](https://github.com/warpdotdev/warp/commit/1ee63fe1878495b0a28875e95e1531d5cbb349a5)，公开安全公告和 Dependabot 告警自首版复核后没有更新。`Cargo.lock` 未变。对照 arm64 发布依赖树和本次改动复查 RustSec 报告，未发现新增的受影响调用，沿用上表的处置与复查条件。
