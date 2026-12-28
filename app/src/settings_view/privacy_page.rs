@@ -171,7 +171,7 @@ impl PrivacyPageView {
                         left: 24.,
                         right: 24.,
                     }),
-                    font_size: Some(16.),
+                    font_size: Some(controls::font_size(16.)),
                     font_weight: Some(Weight::Bold),
                     ..Default::default()
                 })
@@ -750,12 +750,13 @@ impl SecretRedactionWidget {
             None
         };
 
+        let font_size = controls::font_size(FONT_SIZE);
         Hoverable::new(mouse_state, move |mouse_state| {
             let is_hovered = mouse_state.is_hovered();
 
             let tab_content = Flex::row()
                 .with_child(
-                    Text::new_inline(label.clone(), appearance.ui_font_family(), FONT_SIZE)
+                    Text::new_inline(label.clone(), appearance.ui_font_family(), font_size)
                         .with_color(text_color)
                         .finish(),
                 )
@@ -764,7 +765,7 @@ impl SecretRedactionWidget {
                         Text::new_inline(
                             format!(" {count}"),
                             appearance.ui_font_family(),
-                            FONT_SIZE,
+                            font_size,
                         )
                         .with_color(count_color)
                         .finish(),
@@ -886,6 +887,7 @@ impl SecretRedactionWidget {
             .ui_builder()
             .paragraph(text)
             .with_style(UiComponentStyles {
+                font_size: Some(controls::font_size(appearance.ui_font_size())),
                 font_color: Some(description_text_color),
                 margin: Some(
                     Coords::default()
@@ -934,11 +936,12 @@ impl SecretRedactionWidget {
         appearance: &Appearance,
     ) -> Box<dyn Element> {
         let regex_color = internal_colors::fg_overlay_6(appearance.theme());
+        let font_size = controls::font_size(FONT_SIZE);
 
         if let Some(name) = regex_info.name() {
             Flex::column()
                 .with_child(
-                    Text::new_inline(name.to_string(), appearance.ui_font_family(), FONT_SIZE)
+                    Text::new_inline(name.to_string(), appearance.ui_font_family(), font_size)
                         .with_color(appearance.theme().active_ui_text_color().into())
                         .finish(),
                 )
@@ -946,7 +949,7 @@ impl SecretRedactionWidget {
                     Text::new_inline(
                         regex_info.pattern().to_string(),
                         appearance.ui_font_family(),
-                        FONT_SIZE,
+                        font_size,
                     )
                     .with_color(regex_color.into())
                     .finish(),
@@ -956,7 +959,7 @@ impl SecretRedactionWidget {
             Text::new_inline(
                 regex_info.pattern().to_string(),
                 appearance.ui_font_family(),
-                FONT_SIZE,
+                font_size,
             )
             .with_color(regex_color.into())
             .finish()
@@ -1168,7 +1171,7 @@ impl SecretRedactionWidget {
                                 .hint_text_color(appearance.theme().background())
                                 .into_solid(),
                         ),
-                        font_size: Some(FONT_SIZE),
+                        font_size: Some(controls::font_size(FONT_SIZE)),
                         ..Default::default()
                     })
                     .build()
@@ -1246,7 +1249,7 @@ impl SettingsWidget for VersionWidget {
             .span("WarpWisp".to_owned())
             .with_style(
                 UiComponentStyles::default()
-                    .set_font_size(19.)
+                    .set_font_size(17.)
                     .set_font_weight(Weight::Semibold),
             )
             .build()
@@ -1564,6 +1567,7 @@ impl SettingsWidget for SecretRedactionWidget {
                                 crate::localization::text_owned("Choose how secrets are visually presented in the block list while keeping them searchable. This setting only affects what you see in the block list."),
                             )
                             .with_style(UiComponentStyles {
+                                font_size: Some(controls::font_size(appearance.ui_font_size())),
                                 font_color: Some(description_text_color),
                                 margin: Some(
                                     Coords::default()

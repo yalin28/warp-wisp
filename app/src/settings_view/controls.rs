@@ -21,11 +21,19 @@ use crate::view_components::dropdown::{DropdownAction, DropdownStyle, TOP_MENU_B
 use crate::view_components::{Dropdown, DropdownItemAction, FilterableDropdown};
 use crate::warp_wisp;
 
-pub(super) const LABEL_SIZE: f32 = 14.;
-pub(super) const DETAIL_SIZE: f32 = 13.;
+pub(super) const LABEL_SIZE: f32 = 12.;
+pub(super) const DETAIL_SIZE: f32 = 11.;
 pub(super) const CONTROL_WIDTH: f32 = 220.;
 pub(super) const CONTROL_HEIGHT: f32 = TOP_MENU_BAR_HEIGHT;
 pub(super) const CONTROL_RADIUS: f32 = 9.;
+
+pub(super) fn font_size(default: f32) -> f32 {
+    if warp_wisp::is_active() {
+        default - 2.
+    } else {
+        default
+    }
+}
 
 pub(super) fn control_width(default: f32) -> f32 {
     if warp_wisp::is_active() {
@@ -79,7 +87,7 @@ pub(super) fn action_button(
                 icon.to_warpui_icon(theme.active_ui_text_color()),
                 MainAxisSize::Max,
                 MainAxisAlignment::Center,
-                vec2f(16., 16.),
+                vec2f(14., 14.),
             )
             .with_inner_padding(4.),
         )

@@ -14,7 +14,9 @@ use warp::integration_testing::settings::{
 use warp::integration_testing::terminal::wait_until_bootstrapped_single_pane_for_tab;
 use warp::integration_testing::view_getters::{settings_view, workspace_view};
 use warp::settings::{AppEditorSettings, CursorDisplayType, FontSettings};
-use warp::settings_view::{SEARCH_EDITOR_POSITION_ID, SettingsSection, global_hotkey_widget_id};
+use warp::settings_view::{
+    SEARCH_EDITOR_POSITION_ID, SettingsSection, global_hotkey_widget_id, nav_page_position_id,
+};
 use warpui_core::integration::TestStep;
 use warpui_core::{SingletonEntity, async_assert};
 
@@ -89,7 +91,11 @@ pub fn test_wisp_settings_search() -> Builder {
                 .with_click_on_saved_position("settings_pane"),
         )
         .with_step(assert_settings_search_focused(false))
-        .with_step(TestStep::new("About and privacy").with_take_screenshot("privacy.png"))
+        .with_step(
+            TestStep::new("Hover the shortcut row next to the selected privacy row")
+                .with_hover_over_saved_position(nav_page_position_id(SettingsSection::Keybindings))
+                .with_take_screenshot("privacy.png"),
+        )
         .with_step(hover_disabled_directory())
         .with_step(
             TestStep::new("Click the disabled directory button in Settings")

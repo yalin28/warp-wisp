@@ -192,8 +192,12 @@ pub fn render_settings_error_alert(
     let combined_text = format!("{heading} {description}");
     // Soft-wrap (the `Text::new` default) is appropriate here since the
     // alert's vertical space grows to fit the text.
-    let mut text_widget =
-        Text::new(combined_text, ui_font_family, FOOTER_FONT_SIZE).with_color(text_color);
+    let mut text_widget = Text::new(
+        combined_text,
+        ui_font_family,
+        super::controls::font_size(FOOTER_FONT_SIZE),
+    )
+    .with_color(text_color);
     if heading_char_count > 0 {
         text_widget = text_widget.with_single_highlight(
             Highlight::new().with_properties(Properties::default().weight(Weight::Semibold)),
@@ -369,7 +373,7 @@ fn render_alert_action_button(
             Text::new_inline(
                 crate::localization::text_owned(text),
                 ui_font_family,
-                FOOTER_FONT_SIZE,
+                super::controls::font_size(FOOTER_FONT_SIZE),
             )
             .with_color(text_color)
             .with_style(Properties {

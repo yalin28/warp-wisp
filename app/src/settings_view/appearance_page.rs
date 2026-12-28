@@ -3216,7 +3216,7 @@ impl SettingsWidget for InputTypeWidget {
                 ],
                 view.input_type_radio_state.clone(),
                 Some(input_type as usize),
-                appearance.ui_font_size(),
+                controls::font_size(appearance.ui_font_size()),
                 RadioButtonLayout::Row,
             )
             .on_change(Rc::new(move |ctx, _, index| {
@@ -4130,7 +4130,7 @@ impl SettingsWidget for CursorTypeWidget {
                         .collect(),
                     self.radio_state.clone(),
                     Some(selected),
-                    appearance.ui_font_size(),
+                    controls::font_size(appearance.ui_font_size()),
                     RadioButtonLayout::Row,
                 )
                 .on_change(Rc::new(move |ctx, _, index| {

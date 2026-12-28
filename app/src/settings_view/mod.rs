@@ -1418,7 +1418,7 @@ impl SettingsView {
         }
     }
 
-    fn render_search_editor(&self, appearance: &Appearance) -> Box<dyn Element> {
+    fn render_search_editor(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
         let wisp = crate::warp_wisp::is_active();
         let theme = appearance.theme();
         let (icon, size) = if wisp {
@@ -1435,6 +1435,18 @@ impl SettingsView {
                 16.,
             )
         };
+        let editor = Clipped::new(ChildView::new(&self.search_editor).finish()).finish();
+        let editor = if wisp {
+            let line_height = self
+                .search_editor
+                .as_ref(app)
+                .line_height(app.font_cache(), appearance);
+            ConstrainedBox::new(editor)
+                .with_height(line_height)
+                .finish()
+        } else {
+            editor
+        };
         let field = Container::new(
             Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -1449,13 +1461,7 @@ impl SettingsView {
                     .with_margin_right(if wisp { WISP_NAV_GAP } else { 12. })
                     .finish(),
                 )
-                .with_child(
-                    Shrinkable::new(
-                        1.,
-                        Clipped::new(ChildView::new(&self.search_editor).finish()).finish(),
-                    )
-                    .finish(),
-                )
+                .with_child(Shrinkable::new(1., editor).finish())
                 .finish(),
         );
         let field = if wisp {
@@ -1475,12 +1481,13 @@ impl SettingsView {
                 .for_single_frame()
                 .finish(),
         )
-        .with_margin_bottom(if wisp { 15. } else { 8. })
+        .with_margin_bottom(if wisp { 12. } else { 8. })
         .finish()
     }
 
     fn render_search_zero_state(&self, appearance: &Appearance) -> Box<dyn Element> {
         let theme = appearance.theme();
+        let font_size = controls::font_size(appearance.ui_font_size());
         Container::new(
             Align::new(
                 Flex::column()
@@ -1489,7 +1496,7 @@ impl SettingsView {
                         Text::new(
                             crate::localization::text_owned("No settings match your search."),
                             appearance.ui_font_family(),
-                            appearance.ui_font_size(),
+                            font_size,
                         )
                         .with_style(Properties::default().weight(Weight::Medium))
                         .with_color(theme.sub_text_color(theme.background()).into_solid())
@@ -1497,7 +1504,7 @@ impl SettingsView {
                         Text::new(
                             crate::localization::text_owned("You may want to try using different keywords or checking for any possible typos."),
                             appearance.ui_font_family(),
-                            appearance.ui_font_size(),
+                            font_size,
                         )
                         .with_color(theme.disabled_ui_text_color().into_solid())
                         .finish(),
@@ -1575,11 +1582,12 @@ impl View for SettingsView {
 
         let theme = appearance.theme();
 
+        let wisp = crate::warp_wisp::is_active();
         let mut buttons = Flex::column()
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-            .with_child(self.render_search_editor(appearance));
+            .with_spacing(if wisp { 4. } else { 0. })
+            .with_child(self.render_search_editor(appearance, app));
 
-        let wisp = crate::warp_wisp::is_active();
         for &section in &self.nav_items {
             if let Some((page, match_data)) =
                 settings_pages.iter().find(|(p, _)| p.section == section)
@@ -1595,11 +1603,7 @@ impl View for SettingsView {
                 )
                 .for_single_frame()
                 .finish();
-                if wisp {
-                    buttons.add_child(Container::new(button).with_margin_top(1.).finish());
-                } else {
-                    buttons.add_child(button);
-                }
+                buttons.add_child(button);
             }
         }
         // Footer: "Open settings file" button, or an inline error alert if

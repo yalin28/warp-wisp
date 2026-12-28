@@ -3193,6 +3193,12 @@ impl FeaturesPageView {
         record_keystroke: T,
         appearance: &Appearance,
     ) -> Box<dyn Element> {
+        let shortcut_style = UiComponentStyles {
+            font_size: crate::warp_wisp::is_active().then_some(controls::LABEL_SIZE),
+            ..Default::default()
+        };
+        let hint_style = UiComponentStyles::default()
+            .set_font_size(controls::font_size(appearance.ui_font_size()));
         let element = Container::new(
             Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -3203,7 +3209,7 @@ impl FeaturesPageView {
                             Text::new_inline(
                                 crate::localization::text_owned("Keybinding"),
                                 appearance.ui_font_family(),
-                                13.,
+                                controls::font_size(13.),
                             )
                             .with_color(appearance.theme().active_ui_text_color().into())
                             .finish(),
@@ -3220,6 +3226,7 @@ impl FeaturesPageView {
                             appearance
                                 .ui_builder()
                                 .keyboard_shortcut(keybinding)
+                                .with_style(shortcut_style)
                                 .build()
                                 .finish()
                         } else {
@@ -3228,6 +3235,7 @@ impl FeaturesPageView {
                                 .paragraph(crate::localization::text_owned(
                                     "Click to set global hotkey",
                                 ))
+                                .with_style(hint_style)
                                 .build()
                                 .finish()
                         })
@@ -3322,7 +3330,7 @@ impl FeaturesPageView {
                                             "Press new keyboard shortcut",
                                         ),
                                         appearance.ui_font_family(),
-                                        13.,
+                                        controls::font_size(13.),
                                     )
                                     .with_color(appearance.theme().active_ui_text_color().into())
                                     .finish(),
@@ -3374,7 +3382,7 @@ impl FeaturesPageView {
                     Text::new_inline(
                         crate::localization::text_owned("Change keybinding"),
                         appearance.ui_font_family(),
-                        12.,
+                        controls::font_size(12.),
                     )
                     .with_color(button_color)
                     .finish(),
