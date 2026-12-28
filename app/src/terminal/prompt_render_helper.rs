@@ -29,7 +29,6 @@ use crate::settings::{FontSettings, InputSettings};
 use crate::terminal::blockgrid_element::BlockGridElement;
 use crate::terminal::grid_size_util::grid_compute_baseline_position_fn;
 use crate::terminal::input::get_input_box_top_border_width;
-use crate::terminal::ligature_settings::should_use_ligature_rendering;
 use crate::terminal::model::ObfuscateSecrets;
 use crate::terminal::model::blockgrid::BlockGrid;
 use crate::terminal::model::session::Sessions;
@@ -307,16 +306,13 @@ impl PromptRenderHelper {
         app: &AppContext,
     ) -> PromptAndPadding {
         let enforce_minimum_contrast = *FontSettings::as_ref(app).enforce_minimum_contrast;
-        let mut block_grid_element = BlockGridElement::new(
+        let block_grid_element = BlockGridElement::new(
             &block_grid,
             appearance,
             enforce_minimum_contrast,
             obfuscate_secrets,
             size_info,
         );
-        if should_use_ligature_rendering(app) {
-            block_grid_element = block_grid_element.with_ligature_rendering();
-        }
         PromptAndPadding {
             element: PromptAndPaddingElement::BlockGrid(Box::new(block_grid_element)),
             padding_left,

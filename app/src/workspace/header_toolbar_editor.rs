@@ -67,15 +67,13 @@ fn open_toolbar_items_from_settings<V: View>(
         chip_configurator,
         selection.left_items(),
         selection.right_items(),
-        ctx,
     );
 }
 
-fn open_toolbar_items<V: View>(
+fn open_toolbar_items(
     chip_configurator: &mut ChipConfigurator,
     current_left: Vec<HeaderToolbarItemKind>,
     current_right: Vec<HeaderToolbarItemKind>,
-    ctx: &mut ViewContext<V>,
 ) {
     let used_set: Vec<HeaderToolbarItemKind> = current_left
         .iter()
@@ -86,30 +84,26 @@ fn open_toolbar_items<V: View>(
     chip_configurator.reset();
     chip_configurator.left_chips = current_left
         .into_iter()
-        .filter(|kind| kind.is_supported(ctx))
+        .filter(|kind| kind.is_supported())
         .map(|kind| build_configurable_item(&kind))
         .collect();
     chip_configurator.right_chips = current_right
         .into_iter()
-        .filter(|kind| kind.is_supported(ctx))
+        .filter(|kind| kind.is_supported())
         .map(|kind| build_configurable_item(&kind))
         .collect();
     chip_configurator.unused_chips = HeaderToolbarItemKind::all_items()
         .into_iter()
-        .filter(|kind| !used_set.contains(kind) && kind.is_supported(ctx))
+        .filter(|kind| !used_set.contains(kind) && kind.is_supported())
         .map(|kind| build_configurable_item(&kind))
         .collect();
 }
 
-fn open_default_toolbar_items<V: View>(
-    chip_configurator: &mut ChipConfigurator,
-    ctx: &mut ViewContext<V>,
-) {
+fn open_default_toolbar_items(chip_configurator: &mut ChipConfigurator) {
     open_toolbar_items(
         chip_configurator,
         HeaderToolbarItemKind::default_left(),
         HeaderToolbarItemKind::default_right(),
-        ctx,
     );
 }
 
@@ -231,7 +225,7 @@ impl TypedActionView for HeaderToolbarInlineEditor {
                 ctx.notify();
             }
             Self::Action::ResetDefault => {
-                open_default_toolbar_items(&mut self.chip_configurator, ctx);
+                open_default_toolbar_items(&mut self.chip_configurator);
                 self.save_current_selection(ctx);
                 ctx.notify();
             }
@@ -319,7 +313,7 @@ impl TypedActionView for HeaderToolbarEditorModal {
             }
             Self::Action::ResetDefault => {
                 self.is_dirty = true;
-                open_default_toolbar_items(&mut self.chip_configurator, ctx);
+                open_default_toolbar_items(&mut self.chip_configurator);
 
                 ctx.notify();
             }
@@ -365,10 +359,6 @@ fn build_configurable_item(kind: &HeaderToolbarItemKind) -> ConfigurableItem {
     let renderer =
         ControlItemRenderer::new_with_label_and_icon(kind.display_label().to_string(), kind.icon())
             .with_identifier(id);
-    let renderer = match kind {
-        HeaderToolbarItemKind::TabsPanel => renderer.non_removable(),
-        _ => renderer,
-    };
     ConfigurableItem::Control(renderer)
 }
 

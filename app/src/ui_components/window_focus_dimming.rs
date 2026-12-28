@@ -5,7 +5,6 @@ use warpui::elements::{
 use warpui::windowing::WindowManager;
 use warpui::{AppContext, SingletonEntity, WindowId};
 
-use crate::window_settings::WindowSettings;
 use crate::workspace::panel_header_corner_radius;
 
 /// Opacity level for dimming the header of unfocused windows.
@@ -46,16 +45,11 @@ impl WindowFocusDimming {
         ctx: &AppContext,
     ) -> Box<dyn Element> {
         if !Self::is_window_focused(window_id, ctx) {
-            let background_opacity = WindowSettings::as_ref(ctx)
-                .background_opacity
-                .effective_opacity(window_id, ctx);
-            let scaled_opacity =
-                (UNFOCUSED_WINDOW_DIMMING_OPACITY as f32 * background_opacity as f32 / 100.) as u8;
             let mut stack = Stack::new().with_child(element);
             let dimming_overlay = Rect::new()
                 .with_background(Fill::Solid(coloru_with_opacity(
                     background_color,
-                    scaled_opacity,
+                    UNFOCUSED_WINDOW_DIMMING_OPACITY,
                 )))
                 .with_corner_radius(panel_header_corner_radius())
                 .finish();

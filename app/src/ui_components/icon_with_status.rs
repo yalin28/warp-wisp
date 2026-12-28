@@ -1,7 +1,6 @@
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
 use warp_core::ui::icons::Icon as WarpIcon;
-use warp_core::ui::theme::color::internal_colors;
 use warp_core::ui::theme::{ColorScheme, Fill as WarpThemeFill, WarpTheme};
 use warpui::elements::{
     ChildAnchor, ConstrainedBox, Container, CornerRadius, Element, OffsetPositioning, ParentAnchor,
@@ -55,11 +54,6 @@ impl StatusBadgeStyle {
         inner_shape: BadgeInnerShape::Circle,
     };
 }
-
-// Neutral variants have no overlay, so they fill the full `total_size` bounding box. The
-// inner glyph occupies `NEUTRAL_GLYPH_RATIO * total_size`, matching the old sizing where
-// a 24px container held a 16px glyph (16/24 ≈ 0.667).
-const NEUTRAL_GLYPH_RATIO: f32 = 16.0 / 24.0;
 
 /// Returns the brand-circle diameter for a given `total_size`.
 pub(crate) fn circle_size(total: f32) -> f32 {
@@ -122,13 +116,6 @@ fn corner_overlay_offset(total: f32, overlay_extra_overhang_ratio: f32) -> f32 {
 
 /// What to render inside the circle.
 pub(crate) enum IconWithStatusVariant {
-    /// A generic icon with a given color on an overlay background.
-    Neutral {
-        icon: WarpIcon,
-        icon_color: WarpThemeFill,
-    },
-    /// A pre-built icon element on an overlay background.
-    NeutralElement { icon_element: Box<dyn Element> },
     /// Local conversations use a theme-aware foreground and background.
     /// Cloud conversations use a purple background and a cloud status badge.
     OzAgent {
@@ -184,16 +171,6 @@ pub(crate) fn render_icon_with_status_with_badge_style(
     let sub_text = theme.sub_text_color(theme.background());
 
     match variant {
-        IconWithStatusVariant::Neutral { icon, icon_color } => render_neutral_circle(
-            icon.to_warpui_icon(icon_color).finish(),
-            internal_colors::fg_overlay_2(theme),
-            total_size,
-        ),
-        IconWithStatusVariant::NeutralElement { icon_element } => render_neutral_circle(
-            icon_element,
-            internal_colors::fg_overlay_2(theme),
-            total_size,
-        ),
         IconWithStatusVariant::OzAgent { status, is_ambient } => {
             let (circle_background, glyph_color) = warp_agent_circle_colors(theme, is_ambient);
             let circle = render_circle(
@@ -278,28 +255,6 @@ fn render_circle(
         .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
             circle_size(total_size) / 2.,
         )))
-        .finish()
-}
-
-/// Builds the neutral circle: a full-`total_size` container with the glyph at
-/// `NEUTRAL_GLYPH_RATIO * total_size`. Used for non-agent surfaces (plain terminal,
-/// code, file tabs, etc.) which have no status overlay and therefore should fill the
-/// requested bounding box rather than shrinking to `circle_size(total)`.
-fn render_neutral_circle(
-    icon_element: Box<dyn Element>,
-    background: WarpThemeFill,
-    total_size: f32,
-) -> Box<dyn Element> {
-    let glyph = total_size * NEUTRAL_GLYPH_RATIO;
-    let padding = (total_size - glyph) / 2.;
-    let inner = ConstrainedBox::new(icon_element)
-        .with_width(glyph)
-        .with_height(glyph)
-        .finish();
-    Container::new(inner)
-        .with_uniform_padding(padding)
-        .with_background(background)
-        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(total_size / 2.)))
         .finish()
 }
 

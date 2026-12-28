@@ -5,7 +5,7 @@ mod cell_type;
 use core::mem;
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::ops::{Range, RangeInclusive};
+use std::ops::RangeInclusive;
 
 use lazy_static::lazy_static;
 use num_traits::Float as _;
@@ -19,10 +19,9 @@ use warpui::fonts::{FamilyId, FontId, Properties, Style, Weight};
 use warpui::geometry::rect::RectF;
 use warpui::geometry::vector::{Vector2F, vec2f};
 use warpui::image_cache::{AnimatedImageBehavior, CacheOption, FitType, Image, ImageCache};
-use warpui::platform::LineStyle;
-use warpui::text_layout::{DEFAULT_TOP_BOTTOM_RATIO, Line, StyleAndFont, TextStyle};
+use warpui::text_layout::DEFAULT_TOP_BOTTOM_RATIO;
 use warpui::units::{IntoLines as _, Lines, Pixels};
-use warpui::{AppContext, Element, EntityId, PaintContext, Scene, SingletonEntity};
+use warpui::{AppContext, Element, EntityId, PaintContext, SingletonEntity};
 
 pub use self::cell_glyph_cache::CellGlyphCache;
 use self::cell_type::{CellType, IsFocused, Secret};
@@ -33,7 +32,7 @@ use super::model::grid::RespectDisplayedOutput;
 use super::model::grid::grid_handler::{ContainsPoint, GridHandler, Link};
 use super::model::image_map::{ImagePlacementData, StoredImageMetadata};
 use super::model::terminal_model::RangeInModel;
-use crate::settings::EnforceMinimumContrast;
+use crate::settings::{AppEditorSettings, EnforceMinimumContrast};
 use crate::terminal::grid_size_util::calculate_grid_baseline_position;
 use crate::terminal::model::ansi::{Color, CursorShape, CursorStyle};
 use crate::terminal::model::cell::{Cell, Flags};
@@ -308,7 +307,6 @@ pub fn render_grid<'a>(
     enforce_minimal_contrast: EnforceMinimumContrast,
     obfuscate_secrets: ObfuscateSecrets,
     hovered_secret: Option<SecretHandle>,
-    use_ligature_rendering: bool,
     visible_cursor_shape: Option<CursorShape>,
     respect_displayed_output: RespectDisplayedOutput,
     image_metadata: &HashMap<u32, StoredImageMetadata>,
@@ -317,81 +315,11 @@ pub fn render_grid<'a>(
     ctx: &mut PaintContext,
     app: &AppContext,
 ) {
-    // TODO: even if the ligatures setting is enabled, we should avoid using the ligature
-    // codepath (which is known to be less performant) if the font does not
-    // even support ligatures.
     let respect_displayed_output = matches!(respect_displayed_output, RespectDisplayedOutput::Yes);
-    match (use_ligature_rendering, grid.displayed_output_rows()) {
-        (true, Some(rows)) if respect_displayed_output => {
+    match grid.displayed_output_rows() {
+        Some(rows) if respect_displayed_output => {
             let visible_rows = rows.skip(start_row).take(end_row.saturating_sub(start_row));
-            render_grid_with_ligatures(
-                grid,
-                start_row,
-                end_row,
-                visible_rows,
-                true,
-                colors,
-                override_colors,
-                theme,
-                default_font_properties,
-                font_family,
-                font_size,
-                line_height_ratio,
-                cell_size,
-                padding_x,
-                grid_origin,
-                alpha,
-                highlighted_url,
-                link_tool_tip,
-                ordered_matches,
-                focused_match_range,
-                enforce_minimal_contrast,
-                obfuscate_secrets,
-                hovered_secret,
-                visible_cursor_shape,
-                image_metadata,
-                bg_color_sampler,
-                hide_cursor_cell,
-                ctx,
-                app,
-            );
-        }
-        (true, _) => {
-            render_grid_with_ligatures(
-                grid,
-                start_row,
-                end_row,
-                start_row..end_row,
-                false,
-                colors,
-                override_colors,
-                theme,
-                default_font_properties,
-                font_family,
-                font_size,
-                line_height_ratio,
-                cell_size,
-                padding_x,
-                grid_origin,
-                alpha,
-                highlighted_url,
-                link_tool_tip,
-                ordered_matches,
-                focused_match_range,
-                enforce_minimal_contrast,
-                obfuscate_secrets,
-                hovered_secret,
-                visible_cursor_shape,
-                image_metadata,
-                bg_color_sampler,
-                hide_cursor_cell,
-                ctx,
-                app,
-            );
-        }
-        (false, Some(rows)) if respect_displayed_output => {
-            let visible_rows = rows.skip(start_row).take(end_row.saturating_sub(start_row));
-            render_grid_without_ligatures(
+            render_grid_rows(
                 grid,
                 start_row,
                 end_row,
@@ -424,8 +352,8 @@ pub fn render_grid<'a>(
                 app,
             );
         }
-        (false, _) => {
-            render_grid_without_ligatures(
+        _ => {
+            render_grid_rows(
                 grid,
                 start_row,
                 end_row,
@@ -463,7 +391,7 @@ pub fn render_grid<'a>(
 
 // TODO (kevin): Solidify highlighted_url and link_tool_tip into one single struct.
 #[allow(clippy::too_many_arguments)]
-fn render_grid_without_ligatures<'a>(
+fn render_grid_rows<'a>(
     grid: &GridHandler,
     start_row: usize,
     end_row: usize,
@@ -633,7 +561,6 @@ fn render_grid_without_ligatures<'a>(
                     "start_row" => %start_row,
                     "end_row" => %end_row,
                     "used_displayed_output_rows" => %used_displayed_output_rows,
-                    "use_ligature_rendering" => "false",
                 },
                 ReportErrorLogMode::OncePerRun
             );
@@ -679,7 +606,11 @@ fn render_grid_without_ligatures<'a>(
 
                     let cursor_color = (grid.cursor_render_point() == Point::new(offset_row, col)
                         && visible_cursor_shape == Some(CursorShape::Block))
-                    .then(|| theme.cursor().into_solid());
+                    .then(|| {
+                        AppEditorSettings::as_ref(app)
+                            .terminal_cursor_color()
+                            .unwrap_or_else(|| theme.cursor().into_solid())
+                    });
                     cached_background_color = render_cell(
                         grid,
                         offset_row,
@@ -814,7 +745,11 @@ fn render_grid_without_ligatures<'a>(
             let cursor_color = (!hide_cursor_cell
                 && grid.cursor_point() == Point::new(offset_row, col)
                 && visible_cursor_shape == Some(CursorShape::Block))
-            .then(|| theme.cursor().into_solid());
+            .then(|| {
+                AppEditorSettings::as_ref(app)
+                    .terminal_cursor_color()
+                    .unwrap_or_else(|| theme.cursor().into_solid())
+            });
             cached_background_color = render_cell(
                 grid,
                 offset_row,
@@ -974,574 +909,6 @@ fn render_cell(
     ));
     // We move this in and then return it to avoid an extra copy in `maybe_draw_background`.
     cached_background_color
-}
-
-#[allow(clippy::too_many_arguments)]
-fn render_grid_with_ligatures<'a>(
-    grid: &GridHandler,
-    start_row: usize,
-    end_row: usize,
-    visible_rows: impl Iterator<Item = usize>,
-    used_displayed_output_rows: bool,
-    colors: &color::List,
-    override_colors: &color::OverrideList,
-    theme: &WarpTheme,
-    default_font_properties: Properties,
-    font_family: FamilyId,
-    font_size: f32,
-    line_height_ratio: f32,
-    cell_size: Vector2F,
-    padding_x: Pixels,
-    grid_origin: Vector2F,
-    alpha: u8,
-    highlighted_url: Option<&Link>, // Url highlighted on mouse hover.
-    link_tool_tip: Option<&Link>,   // Link that has an opened tool-tip.
-    mut ordered_matches: Option<impl Iterator<Item = &'a RangeInclusive<Point>>>,
-    focused_match_range: Option<&RangeInclusive<Point>>,
-    enforce_minimal_contrast: EnforceMinimumContrast,
-    obfuscate_secrets: ObfuscateSecrets,
-    hovered_secret: Option<SecretHandle>,
-    visible_cursor_shape: Option<CursorShape>,
-    image_metadata: &HashMap<u32, StoredImageMetadata>,
-    mut bg_color_sampler: Option<&mut ColorSampler>,
-    hide_cursor_cell: bool,
-    ctx: &mut PaintContext,
-    app: &AppContext,
-) {
-    let mut grid_origin = grid_origin + vec2f(padding_x.as_f32(), 0.);
-    grid_origin.set_y(grid_origin.y().round());
-
-    let default_font_id = ctx
-        .font_cache
-        .select_font(font_family, default_font_properties);
-    let mut font_id_cache = HashMap::new();
-    font_id_cache.insert(FontStyle::Default, default_font_id);
-
-    let mut minimal_contrast_cache = MinimalContrastCache::new();
-
-    let baseline_position = calculate_grid_baseline_position(
-        ctx.font_cache,
-        font_family,
-        font_size,
-        line_height_ratio,
-        cell_size.y(),
-    );
-
-    let mut find_match = None;
-    let mut focused_match_complete = false;
-
-    let filter_matches = grid.filter_matches();
-    let filter_matches_present =
-        filter_matches.is_some_and(|filter_matches| !filter_matches.is_empty());
-    let mut filter_matches_iter = filter_matches
-        .iter()
-        .flat_map(|match_vec| match_vec.iter().rev());
-    let mut current_filter_match = None;
-
-    let visible_url = highlighted_url
-        .as_ref()
-        .filter(|url| is_url_visible(url, start_row, end_row));
-    let visible_tool_tip = link_tool_tip
-        .as_ref()
-        .filter(|url| is_url_visible(url, start_row, end_row));
-    let mut has_seen_cell_in_link = false;
-
-    // Collect cell decorations and native glyphs as we loop through the grid, but don't draw
-    // them within the loop b/c they might get overlapped by background colors. Background colors
-    // don't get drawn cell-by-cell as individual rects. They get "batched" together for efficiency.
-    // The batch doesn't get drawn until the background color changes in a later iteration of the
-    // loop. When it does, we go back and draw it, likely over cells in previous loop iterations.
-    let mut cell_decorations = Vec::new();
-    let mut native_glyphs_to_render = Vec::new();
-    let mut cached_background_color: Option<CachedBackgroundColor> = None;
-
-    let mut prev_row = None;
-    let dotted_line_color = theme.surface_3().into_solid();
-
-    let hovered_secret_range = hovered_secret
-        .and_then(|handle| grid.secret_by_handle(handle).map(|secret| secret.range()));
-    let marked_text = grid.marked_text();
-    let mut marked_text = marked_text
-        .iter()
-        .flat_map(|marked_text| marked_text.chars())
-        .peekable();
-    let mut next_marked_text_cell_is_wide_char_spacer = false;
-    if FeatureFlag::ITermImages.is_enabled() {
-        let image_ids = grid.get_image_ids_in_range(start_row, end_row);
-
-        let (background_image_ids, foreground_image_ids): (Vec<_>, Vec<_>) = image_ids
-            .into_iter()
-            .partition(|image_placement| image_placement.z_index < 0);
-
-        for image_placement in background_image_ids {
-            if let Some((image_metadata, image_placement_data)) = image_metadata
-                .get(&image_placement.image_id)
-                .zip(grid.get_image_placement_data(
-                    image_placement.image_id,
-                    image_placement.placement_id,
-                ))
-            {
-                let glyph_offset = cell_size
-                    * vec2f(
-                        image_placement.top_left.col as f32,
-                        image_placement.top_left.row as f32,
-                    );
-
-                render_image(
-                    image_placement.image_id,
-                    image_metadata,
-                    image_placement_data,
-                    grid_origin,
-                    glyph_offset,
-                    ctx,
-                    app,
-                );
-            }
-        }
-
-        if !foreground_image_ids.is_empty() {
-            ctx.scene.start_layer(warpui::ClipBounds::ActiveLayer);
-            for image_placement in foreground_image_ids {
-                if let Some((image_metadata, image_placement_data)) = image_metadata
-                    .get(&image_placement.image_id)
-                    .zip(grid.get_image_placement_data(
-                        image_placement.image_id,
-                        image_placement.placement_id,
-                    ))
-                {
-                    let glyph_offset = cell_size
-                        * vec2f(
-                            image_placement.top_left.col as f32,
-                            image_placement.top_left.row as f32,
-                        );
-
-                    render_image(
-                        image_placement.image_id,
-                        image_metadata,
-                        image_placement_data,
-                        grid_origin,
-                        glyph_offset,
-                        ctx,
-                        app,
-                    );
-                }
-            }
-            ctx.scene.stop_layer();
-        }
-    }
-
-    for (offset, row_idx) in visible_rows.enumerate() {
-        let offset_row = start_row + offset;
-        let mut string_builder =
-            AttributedStringBuilder::new(font_family, font_family, grid.columns());
-
-        let Some(row) = grid.row(row_idx) else {
-            report_error!(
-                "grid_renderer should not try to render an out-of-bounds row",
-                extra: {
-                    "row_idx" => %row_idx,
-                    "total_rows" => %grid.total_rows(),
-                    "start_row" => %start_row,
-                    "end_row" => %end_row,
-                    "used_displayed_output_rows" => %used_displayed_output_rows,
-                    "use_ligature_rendering" => "true",
-                },
-                ReportErrorLogMode::OncePerRun
-            );
-            continue;
-        };
-
-        // Elide any empty cells at the end of the row, they don't need to be included in the text
-        // layout
-        let last_cell = match row[..]
-            .iter()
-            .enumerate()
-            .rev()
-            .find(|(_, cell)| !cell.is_empty())
-        {
-            Some((cell_index, _)) => cell_index,
-            None => {
-                // If there are no non-empty cells in the entire row, we can skip it entirely
-                if marked_text.peek().is_none() {
-                    if let Some(sampler) = bg_color_sampler.as_deref_mut() {
-                        // Empty ligature-rendered rows still represent the terminal's default
-                        // background. Keep them in the sampler so transient colored rows, such as
-                        // tmux's status line during startup, do not dominate the inferred
-                        // background used by surrounding UI.
-                        for _ in 0..grid.columns() {
-                            sampler.sample(ColorU::transparent_black());
-                        }
-                    }
-                    continue;
-                }
-                grid.columns() - 1
-            }
-        };
-
-        for col in 0..grid.columns() {
-            let cell = &row[col];
-            let mut cell_type = CellType::default();
-            let mut first_cell_in_link = false;
-            let mut first_cell_in_secret = FirstCellInSecret::No;
-
-            let current_point = Point::new(row_idx, col);
-
-            // Skip the cursor cell when CLI agent rich input is open
-            // AND the agent draws its own cursor (SHOW_CURSOR is off).
-            // When Warp draws the cursor (SHOW_CURSOR on), we keep the cell
-            // and only suppress the draw_cursor call.
-            if hide_cursor_cell
-                && visible_cursor_shape.is_none()
-                && current_point == grid.cursor_render_point()
-            {
-                continue;
-            }
-
-            // Determine if we need to override the cell to display the marked text.
-            if current_point >= grid.cursor_point() {
-                // Account for a wide char spacer cell if necessary.
-                if next_marked_text_cell_is_wide_char_spacer {
-                    next_marked_text_cell_is_wide_char_spacer = false;
-                    continue;
-                }
-
-                // Render the next marked text character.
-                if let Some(marked_text_character) = marked_text.next() {
-                    let mut marked_text_cell = Cell::default();
-                    marked_text_cell.c = marked_text_character;
-                    marked_text_cell.flags = Flags::UNDERLINE;
-                    let cell_type = CellType::marked_text_char();
-
-                    let cursor_color = (grid.cursor_render_point() == Point::new(offset_row, col)
-                        && visible_cursor_shape == Some(CursorShape::Block))
-                    .then(|| theme.cursor().into_solid());
-
-                    let cell_colors = cell_colors(
-                        &marked_text_cell,
-                        colors,
-                        override_colors,
-                        &cell_type,
-                        alpha,
-                        enforce_minimal_contrast,
-                        &mut minimal_contrast_cache,
-                        cursor_color,
-                        obfuscate_secrets,
-                    );
-
-                    cached_background_color = maybe_draw_background(
-                        cached_background_color,
-                        grid_origin,
-                        cell_size,
-                        col,
-                        offset_row,
-                        grid.columns() - 1,
-                        cell_colors.background_color,
-                        ctx,
-                    );
-
-                    if marked_text_character
-                        .width()
-                        .is_some_and(|width| width >= 2)
-                    {
-                        marked_text_cell.flags = marked_text_cell.flags.union(Flags::WIDE_CHAR);
-                        // Mark the next cell as a wide char spacer.
-                        next_marked_text_cell_is_wide_char_spacer = true;
-                    }
-
-                    let glyph_offset = cell_size * vec2f(col as f32, offset_row as f32);
-                    cell_decorations.extend(calculate_cell_decorations(
-                        &marked_text_cell,
-                        &cell_type,
-                        cell_size,
-                        grid_origin,
-                        glyph_offset,
-                        cell_colors.foreground_color,
-                        obfuscate_secrets,
-                    ));
-
-                    string_builder
-                        .update_style(marked_text_cell.flags.into(), cell_colors.foreground_color);
-                    string_builder.append_character(marked_text_character, col);
-
-                    continue;
-                }
-            }
-
-            find_match = ordered_matches
-                .as_mut()
-                .and_then(|iter| active_or_next_match(iter, find_match, &current_point));
-
-            if !focused_match_complete
-                && focused_match_range
-                    .is_some_and(|focused_match_range| focused_match_range.contains(&current_point))
-            {
-                cell_type.is_find_match = Some(IsFocused::Yes);
-                // Since there is only one focused match per terminal, mark the focused match as complete. This way,
-                // we don't keep checking for the focused match as we continue iterating through the grid.
-                focused_match_complete =
-                    focused_match_range.is_some_and(|range| *range.end() == current_point);
-            } else {
-                let cell_is_match =
-                    find_match.is_some_and(|find_match| find_match.contains(&current_point));
-                cell_type.is_find_match = cell_is_match.then_some(IsFocused::No);
-            }
-
-            if filter_matches_present {
-                let current_point = Point::new(row_idx, col);
-                current_filter_match = active_or_next_match(
-                    &mut filter_matches_iter,
-                    current_filter_match,
-                    &current_point,
-                );
-                if let Some(current_filter_match) = current_filter_match {
-                    cell_type.is_filter_match = current_filter_match.contains(&current_point);
-                }
-            }
-
-            if cell.flags().intersects(Flags::WIDE_CHAR_SPACER)
-                && !cell_type.is_find_match()
-                && !cell_type.is_filter_match()
-            {
-                continue;
-            }
-
-            if cell.is_empty() {
-                if let Some(sampler) = bg_color_sampler.as_deref_mut() {
-                    // If the cell is empty, that means the bg is is `NamedBackground.`
-                    //
-                    // `NamedBackground` is rendered with 0 alpha (transparent), as the terminal
-                    // background itself is rendered by the terminal view, not as part of grid
-                    // rendering.
-                    sampler.sample(ColorU::transparent_black());
-                }
-
-                if let Some(cached) = cached_background_color.take() {
-                    render_background(
-                        grid_origin,
-                        cached,
-                        cell_size,
-                        grid.columns().saturating_sub(1),
-                        ctx,
-                    );
-                }
-
-                if col > last_cell {
-                    continue;
-                }
-            }
-
-            if visible_url.is_some_and(|link| link.contains(Point::new(offset_row, col))) {
-                cell_type.is_url = true;
-            };
-
-            if visible_tool_tip.is_some_and(|link| link.contains(Point::new(offset_row, col))) {
-                cell_type.is_url = true;
-                first_cell_in_link = !has_seen_cell_in_link;
-                has_seen_cell_in_link = true;
-            }
-
-            if obfuscate_secrets.should_redact_secret()
-                && let Some((handle, secret)) =
-                    grid.secret_at_displayed_point(Point::new(offset_row, col))
-            {
-                let range = secret.range();
-                if row_idx == range.start().row && col == range.start().col {
-                    first_cell_in_secret = FirstCellInSecret::Yes { handle };
-                }
-                cell_type.secret = Some(Secret {
-                    hovered: hovered_secret_range
-                        .as_ref()
-                        .is_some_and(|r| r.contains(&Point::new(row_idx, col))),
-                    is_obfuscated: secret.is_obfuscated(),
-                });
-            }
-
-            // Don't apply cursor contrast colouring when hide_cursor_cell
-            // is active — the cursor itself won't be drawn, so the cell
-            // should render with its normal colours.
-            let cursor_color = (!hide_cursor_cell
-                && grid.cursor_point() == Point::new(offset_row, col)
-                && visible_cursor_shape == Some(CursorShape::Block))
-            .then(|| theme.cursor().into_solid());
-            let cell_colors = cell_colors(
-                cell,
-                colors,
-                override_colors,
-                &cell_type,
-                alpha,
-                enforce_minimal_contrast,
-                &mut minimal_contrast_cache,
-                cursor_color,
-                obfuscate_secrets,
-            );
-            if let Some(sampler) = bg_color_sampler.as_mut() {
-                sampler.sample(cell_colors.background_color);
-            }
-            cached_background_color = maybe_draw_background(
-                cached_background_color,
-                grid_origin,
-                cell_size,
-                col,
-                offset_row,
-                grid.columns() - 1,
-                cell_colors.background_color,
-                ctx,
-            );
-
-            let glyph_offset = cell_size * vec2f(col as f32, offset_row as f32);
-            if first_cell_in_link {
-                // We want this to be a bounding box to be around the cell, so we don't include baseline_position in the origin.
-                let cell_origin = grid_origin + glyph_offset;
-                ctx.position_cache.cache_position_indefinitely(
-                    "terminal_view:first_cell_in_link".to_owned(),
-                    RectF::new(cell_origin, cell_size),
-                );
-            }
-            cell_decorations.extend(calculate_cell_decorations(
-                cell,
-                &cell_type,
-                cell_size,
-                grid_origin,
-                glyph_offset,
-                cell_colors.foreground_color,
-                obfuscate_secrets,
-            ));
-
-            string_builder.update_style(
-                if cell_type.is_filter_match() {
-                    let mut flags = cell.flags;
-                    flags.insert(Flags::BOLD);
-                    flags.into()
-                } else {
-                    cell.flags.into()
-                },
-                cell_colors.foreground_color,
-            );
-
-            if !cell
-                .flags
-                .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
-            {
-                let actual_cell_size = if cell.flags.intersects(Flags::WIDE_CHAR) {
-                    cell_size * vec2f(2., 1.)
-                } else {
-                    cell_size
-                };
-                if let Some(secret_content) = handle_secret_redaction(
-                    cell,
-                    &cell_type,
-                    first_cell_in_secret,
-                    actual_cell_size,
-                    grid_origin,
-                    glyph_offset,
-                    obfuscate_secrets,
-                    ctx,
-                ) {
-                    string_builder.append_content(secret_content, col);
-                } else if let Some(glyph_type) = native_glyph_for_cell(cell) {
-                    native_glyphs_to_render.push(NativeGlyph {
-                        cell_bounds: RectF::new(grid_origin + glyph_offset, actual_cell_size),
-                        foreground_color: cell_colors.foreground_color,
-                        glyph_type,
-                    });
-                    string_builder.append_placeholder(col);
-                } else if cell.c == '\t' {
-                    // For a tab, the grid has already taken into account the extra spaces needed
-                    // to properly align the contents. We don't want the text layout engine to
-                    // attempt the same thing, so we replace it with a placeholder
-                    string_builder.append_placeholder(col);
-                } else {
-                    string_builder.append_content(cell.content_for_display(), col);
-                }
-            }
-        }
-
-        let string_data = string_builder.build();
-
-        let laid_out = ctx.text_layout_cache.layout_line(
-            &string_data.line,
-            LineStyle {
-                font_size,
-                line_height_ratio,
-                baseline_ratio: DEFAULT_TOP_BOTTOM_RATIO,
-                fixed_width_tab_size: None,
-            },
-            &string_data.style_runs,
-            cell_size.x() * grid.columns() as f32,
-            Default::default(),
-            &ctx.font_cache.text_layout_system(),
-        );
-        let line_origin =
-            grid_origin + vec2f(0., cell_size.y() * offset_row as f32) + baseline_position;
-        paint_line(
-            laid_out.as_ref(),
-            line_origin,
-            cell_size.x(),
-            &string_data.character_index_to_cell_map,
-            ctx.scene,
-        );
-
-        if grid.filter_has_context_lines() {
-            maybe_render_dotted_lines(
-                grid,
-                row_idx,
-                prev_row,
-                offset_row,
-                DottedLineInfo {
-                    cell_size,
-                    offset_row,
-                    grid_origin,
-                    dotted_line_color,
-                },
-                ctx,
-            );
-        }
-        prev_row = Some(row_idx);
-    }
-
-    if let Some(cached) = cached_background_color.take() {
-        render_background(
-            grid_origin,
-            cached,
-            cell_size,
-            grid.columns().saturating_sub(1),
-            ctx,
-        );
-    }
-
-    for native_glyph in native_glyphs_to_render {
-        render_native_glyph(native_glyph, ctx, app);
-    }
-    for data in cell_decorations {
-        ctx.scene
-            .draw_rect_without_hit_recording(RectF::new(data.origin, data.size))
-            .with_background(Fill::Solid(data.color));
-    }
-}
-
-fn paint_line(
-    line: &Line,
-    baseline: Vector2F,
-    cell_width: f32,
-    character_index_to_cell_map: &[usize],
-    scene: &mut Scene,
-) {
-    for run in &line.runs {
-        let glyph_color = run.styles.foreground_color.unwrap_or_default();
-
-        for glyph in &run.glyphs {
-            let glyph_x = character_index_to_cell_map[glyph.index] as f32 * cell_width;
-            let glyph_origin = baseline + vec2f(glyph_x, 0.);
-
-            scene.draw_glyph(
-                glyph_origin,
-                glyph.id,
-                run.font_id,
-                line.font_size,
-                glyph_color,
-            );
-        }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2032,7 +1399,6 @@ fn handle_secret_redaction<'a>(
         }
 
         if matches!(obfuscate_mode, ObfuscateSecrets::Yes) {
-            // Always use asterisks for secret redaction, regardless of ligature settings
             Some(CharOrStr::Char('*'))
         } else {
             // For strikethrough mode or when obfuscation is disabled, render the actual character
@@ -2443,8 +1809,14 @@ pub fn render_cursor(
         RectF::new(cursor_top_origin, cursor_block_size),
     );
 
-    let thickness =
-        CURSOR_THICKNESS_SCALE_FACTOR * grid_render_params.cell_size.x().round().max(1.);
+    let settings = AppEditorSettings::as_ref(app);
+    let color = settings.terminal_cursor_color().unwrap_or(color);
+    let thickness = settings
+        .terminal_cursor_thickness()
+        .map(f32::from)
+        .unwrap_or_else(|| {
+            CURSOR_THICKNESS_SCALE_FACTOR * grid_render_params.cell_size.x().round().max(1.)
+        });
     match cursor_style.shape {
         CursorShape::Block => {
             ctx.scene
@@ -2663,131 +2035,6 @@ pub fn render_selection_cursor(
 
 /// String builder that tracks information about styles and character index to cell mapping
 ///
-/// Used by ligature rendering to build the attributed string for laying out text and connecting
-/// the rendered glyphs back with their appropriate offsets.
-struct AttributedStringBuilder {
-    font_family: FamilyId,
-    current_style: StyleAndFont,
-    current_style_start_char_index: usize,
-    style_runs: Vec<(Range<usize>, StyleAndFont)>,
-    // Conceptually, this is a map from character index to cell index. However, since it is both
-    // dense and build in order, we can avoid the overhead of hashing by using a `Vec`
-    character_index_to_cell_map: Vec<usize>,
-    line: String,
-}
-
-impl AttributedStringBuilder {
-    fn new(font_family: FamilyId, default_font_family: FamilyId, columns: usize) -> Self {
-        Self {
-            font_family,
-            current_style: StyleAndFont::new(
-                default_font_family,
-                Properties::default(),
-                TextStyle::default(),
-            ),
-            current_style_start_char_index: 0,
-            style_runs: Vec::new(),
-            character_index_to_cell_map: Vec::with_capacity(columns),
-            line: String::with_capacity(columns),
-        }
-    }
-
-    fn next_character_index(&self) -> usize {
-        self.character_index_to_cell_map.len()
-    }
-
-    /// Flushes the currently cached style into the style runs list and update the current style
-    /// start index.
-    ///
-    /// Will only insert a value if the style would apply to at least one character.
-    fn flush_style_run(&mut self) {
-        let next_character_index = self.next_character_index();
-        if next_character_index > self.current_style_start_char_index {
-            self.style_runs.push((
-                self.current_style_start_char_index..next_character_index,
-                self.current_style,
-            ));
-        }
-
-        self.current_style_start_char_index = next_character_index;
-    }
-
-    /// Update the style information for the current position.
-    ///
-    /// This will flush the cached style into the style runs list whenever the style changes.
-    fn update_style(&mut self, font_style: FontStyle, foreground_color: ColorU) {
-        let cell_style = StyleAndFont {
-            font_family: self.font_family,
-            properties: font_style.to_properties(),
-            style: TextStyle {
-                foreground_color: Some(foreground_color),
-                // We don't need to include background color or text decorations in the data
-                // that we send to the text layout engine, as those are all handled by native
-                // drawing of rects within the grid (see `calculate_cell_decorations` above)
-                ..Default::default()
-            },
-        };
-
-        if cell_style != self.current_style {
-            self.flush_style_run();
-            self.current_style = cell_style;
-        }
-    }
-
-    /// Insert a placeholder character
-    ///
-    /// This should be used whenever we are rendering a cell using non-glyph methods (e.g. native
-    /// box drawing or secret obfuscation icons)
-    ///
-    /// The attributed string will be updated with a space character so that the text layout
-    /// doesn't result in erroneous ligatures connecting characters before and after the
-    /// placeholder
-    fn append_placeholder(&mut self, column: usize) {
-        self.append_character(' ', column);
-    }
-
-    /// Append a character to the attributed string at a specific grid column.
-    ///
-    /// This will update the mapping of cell indexes so that the character can be connected with
-    /// its expected grid position later.
-    fn append_character(&mut self, chr: char, column: usize) {
-        self.line.push(chr);
-        self.character_index_to_cell_map.push(column);
-    }
-
-    /// Append a cell's content to the attributed string at a specific grid column.
-    ///
-    /// This will update the mapping of cell indexes so that the character can be connected with
-    /// its expected grid position later.
-    fn append_content(&mut self, content: CharOrStr, column: usize) {
-        match content {
-            CharOrStr::Char(c) => self.append_character(c, column),
-            CharOrStr::Str(s) => {
-                for c in s.chars() {
-                    self.append_character(c, column);
-                }
-            }
-        }
-    }
-
-    /// Build the full attributed string data and return it so it can be used to lay out the text
-    fn build(mut self) -> AttributedStringData {
-        self.flush_style_run();
-
-        AttributedStringData {
-            line: self.line,
-            style_runs: self.style_runs,
-            character_index_to_cell_map: self.character_index_to_cell_map,
-        }
-    }
-}
-
-struct AttributedStringData {
-    line: String,
-    style_runs: Vec<(Range<usize>, StyleAndFont)>,
-    character_index_to_cell_map: Vec<usize>,
-}
-
 #[derive(Default)]
 enum FirstCellInSecret {
     Yes {

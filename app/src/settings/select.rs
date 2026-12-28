@@ -1,5 +1,3 @@
-use std::ops::Not;
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use settings::macros::define_settings_group;
@@ -61,19 +59,6 @@ define_settings_group!(SelectionSettings, settings: [
         toml_path: "system.linux_selection_clipboard",
         description: "Whether the Linux primary selection clipboard is used.",
     },
-    middle_click_paste_enabled: MiddleClickPasteEnabled {
-        type: bool,
-        default: true,
-        supported_platforms: SupportedPlatforms::OR(
-            SupportedPlatforms::WINDOWS.into(),
-            SupportedPlatforms::MAC.into()
-        ),
-        sync_to_cloud: SyncToCloud::PerPlatform(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "terminal.input.middle_click_paste_enabled",
-        description: "Whether middle-click pastes from the clipboard.",
-    },
     right_click_behavior: RightClickBehaviorSetting {
         type: RightClickBehavior,
         default: RightClickBehavior::ContextMenu,
@@ -128,28 +113,8 @@ impl SelectionSettings {
         }
     }
 
-    fn maybe_read_from_linux_selection_clipboard(
-        &self,
-        ctx: &mut AppContext,
-    ) -> Option<ClipboardContent> {
+    pub fn read_for_middle_click_paste(&self, ctx: &mut AppContext) -> Option<ClipboardContent> {
         self.linux_selection_clipboard_enabled()
             .then(|| ctx.clipboard().read_from_primary_clipboard())
-    }
-
-    /// Implements the correct middle-click paste behavior for the current platform.
-    ///
-    /// Linux has the "primary clipboard" to which it maps the middle mouse button. Other platforms
-    /// lack this separate clipboard, and so we map middle-click to the normal clipboard on those
-    /// platforms.
-    pub fn read_for_middle_click_paste(&self, ctx: &mut AppContext) -> Option<ClipboardContent> {
-        if cfg!(any(target_os = "linux", target_os = "freebsd")) {
-            return self.maybe_read_from_linux_selection_clipboard(ctx);
-        }
-        (self
-            .middle_click_paste_enabled
-            .is_supported_on_current_platform()
-            && *self.middle_click_paste_enabled.value())
-        .then(|| ctx.clipboard().read())
-        .filter(|content| content.is_empty().not())
     }
 }

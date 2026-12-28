@@ -53,7 +53,6 @@ use crate::ui_components::buttons::icon_button_with_color;
 use crate::ui_components::icon_with_status::render_icon_with_status;
 use crate::ui_components::{blended_colors, icons};
 use crate::util::bindings::keybinding_name_to_display_string;
-use crate::workspace::tab_settings::TabSettings;
 #[cfg(target_arch = "wasm32")]
 use crate::workspace::{WorkspaceAction, WorkspaceRegistry};
 
@@ -124,8 +123,7 @@ impl TerminalView {
         let selected_conversation_title = self.selected_conversation_display_title(ctx);
         let selected_cli_agent_title = self.selected_cli_agent_title_for_chrome(ctx);
 
-        // Prefer CLI agent session text before the terminal title,
-        // matching the vertical-tab behavior in terminal_primary_line_data().
+        // Prefer CLI agent session text before the terminal title.
         let new_pane_title = if let Some(cli_agent_title) = selected_cli_agent_title {
             self.is_using_conversation_for_pane_header_title = false;
             cli_agent_title
@@ -980,7 +978,7 @@ impl TerminalView {
     }
 
     /// Whether this pane should be treated as an ambient agent conversation for display
-    /// purposes (e.g. the ambient agent icon in the pane header and vertical tab). This is the
+    /// purposes (e.g. the ambient agent icon in the pane header). This is the
     /// single source of truth for that check; surfaces should call it rather than re-deriving
     /// the condition, so they can't drift apart.
     ///
@@ -1138,26 +1136,11 @@ impl TerminalView {
             .and_then(AIConversation::server_metadata)
     }
 
-    pub fn selected_conversation_latest_user_prompt_for_tab_name(
-        &self,
-        ctx: &AppContext,
-    ) -> Option<String> {
-        self.selected_conversation_for_user_facing_chrome(ctx)
-            .and_then(AIConversation::latest_user_query)
-    }
-
     fn selected_cli_agent_title_for_chrome(&self, ctx: &AppContext) -> Option<String> {
         let session = CLIAgentSessionsModel::for_terminal(self.view_id, ctx)
             .filter(|session| session.listener.is_some())?;
 
-        if *TabSettings::as_ref(ctx).use_latest_user_prompt_as_conversation_title_in_tab_names {
-            session
-                .session_context
-                .latest_user_prompt()
-                .or_else(|| session.session_context.title_like_text())
-        } else {
-            session.session_context.title_like_text()
-        }
+        session.session_context.title_like_text()
     }
 }
 

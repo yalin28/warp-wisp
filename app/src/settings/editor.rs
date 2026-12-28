@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 use settings::macros::define_settings_group;
 use settings::{RespectUserSyncSetting, Setting as _, SupportedPlatforms, SyncToCloud};
 use warpui::ModelContext;
+use warpui::color::ColorU;
+
+use crate::util::color::hex_color::coloru_from_hex_string;
 
 #[derive(
     Clone,
@@ -179,6 +182,26 @@ impl WarpPromptSeparator {
 }
 
 define_settings_group!(AppEditorSettings, settings: [
+    cursor_color: CursorColor {
+        type: Option<String>,
+        default: None,
+        supported_platforms: SupportedPlatforms::DESKTOP,
+        sync_to_cloud: SyncToCloud::Never,
+        surface: settings::SettingSurfaces::GUI,
+        private: false,
+        toml_path: "appearance.cursor.color",
+        description: "Terminal cursor color in #RRGGBB format. Omit to use the theme color.",
+    },
+    cursor_thickness: CursorThickness {
+        type: Option<u8>,
+        default: None,
+        supported_platforms: SupportedPlatforms::DESKTOP,
+        sync_to_cloud: SyncToCloud::Never,
+        surface: settings::SettingSurfaces::GUI,
+        private: false,
+        toml_path: "appearance.cursor.thickness",
+        description: "Terminal beam and underline thickness in logical pixels (1–4). Omit for automatic sizing.",
+    },
     cursor_blink: CursorBlinkEnabled {
         type: CursorBlink,
         default: CursorBlink::default(),
@@ -200,36 +223,6 @@ define_settings_group!(AppEditorSettings, settings: [
         storage_key: "CursorDisplayType",
         toml_path: "appearance.cursor.cursor_display_type",
         description: "The visual style of the cursor.",
-    },
-    vim_mode: VimModeEnabled {
-        type: bool,
-        default: false,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::ALL,
-        private: false,
-        toml_path: "text_editing.vim_mode_enabled",
-        description: "Whether Vim keybindings are enabled.",
-    },
-    vim_unnamed_system_clipboard: VimUnnamedSystemClipboard {
-        type: bool,
-        default: false,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "text_editing.vim_unnamed_system_clipboard",
-        description: "Whether the Vim unnamed register uses the system clipboard.",
-    },
-    vim_status_bar: VimStatusBar {
-        type: bool,
-        default: true,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "text_editing.vim_status_bar",
-        description: "Whether the Vim status bar is displayed.",
     },
     code_editor_line_number_mode: CodeEditorLineNumberModeSetting {
         type: CodeEditorLineNumberMode,
@@ -272,19 +265,34 @@ define_settings_group!(AppEditorSettings, settings: [
         toml_path: "terminal.input.autosuggestions.keybinding_hint",
         description: "Whether autosuggestion keybinding hints are displayed.",
     },
-    show_autosuggestion_ignore_button: ShowAutosuggestionIgnoreButton {
-        type: bool,
-        default: false,
-        supported_platforms: SupportedPlatforms::ALL,
-        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
-        private: false,
-        toml_path: "terminal.input.autosuggestions.show_ignore_button",
-        description: "Whether the ignore button is shown for autosuggestions.",
-    },
 ]);
 
+pub(crate) fn parse_cursor_color(value: &str) -> Option<ColorU> {
+    if value.len() != 7
+        || !value.starts_with('#')
+        || !value.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
+    {
+        return None;
+    }
+    coloru_from_hex_string(value).ok()
+}
+
+pub(crate) const CURSOR_THICKNESSES: std::ops::RangeInclusive<u8> = 1..=4;
+
 impl AppEditorSettings {
+    pub(crate) fn terminal_cursor_color(&self) -> Option<ColorU> {
+        self.cursor_color
+            .value()
+            .as_deref()
+            .and_then(parse_cursor_color)
+    }
+
+    pub(crate) fn terminal_cursor_thickness(&self) -> Option<u8> {
+        self.cursor_thickness
+            .value()
+            .filter(|value| CURSOR_THICKNESSES.contains(value))
+    }
+
     pub fn toggle_cursor_blink(&mut self, ctx: &mut ModelContext<Self>) {
         self.cursor_blink
             .set_value(self.cursor_blink.other_value(), ctx)
@@ -292,11 +300,11 @@ impl AppEditorSettings {
         ctx.notify();
     }
 
-    pub fn vim_mode_enabled(&self) -> bool {
-        *self.vim_mode.value()
-    }
-
     pub fn cursor_blink_enabled(&self) -> bool {
         *self.cursor_blink.value() == CursorBlink::Enabled
     }
 }
+
+#[cfg(test)]
+#[path = "editor_tests.rs"]
+mod tests;

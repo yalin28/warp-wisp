@@ -1,5 +1,4 @@
 pub mod accept_autosuggestion_keybinding_view;
-pub mod autosuggestion_ignore_view;
 mod soft_wrap;
 mod view;
 
@@ -15,7 +14,9 @@ pub use warpui::text::point::Point;
 
 // Re-exported for use by the `warp_tui` TUI front-end, which needs to
 // construct and subscribe to `CodeEditorModel` in char-cell mode.
-pub use crate::code::editor::model::{CodeEditorModel, CodeEditorModelEvent, LineBound};
+#[cfg(feature = "tui")]
+pub use crate::code::editor::model::LineBound;
+pub use crate::code::editor::model::{CodeEditorModel, CodeEditorModelEvent};
 
 pub fn init(app: &mut AppContext) {
     view::init(app);

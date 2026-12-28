@@ -65,17 +65,16 @@ fn dispatch_pty_input(
 }
 
 /// Builds a reporting policy with the given per-category flags.
-fn policy(buttons: bool, motion: bool, scroll: bool) -> MouseReportPolicy {
+fn policy(buttons: bool, motion: bool) -> MouseReportPolicy {
     MouseReportPolicy {
         report_buttons: buttons,
         report_motion: motion,
-        report_scroll: scroll,
     }
 }
 
 /// A policy allowing every report category.
 fn report_all() -> MouseReportPolicy {
-    policy(true, true, true)
+    policy(true, true)
 }
 
 /// Encodes `event` using the production TUI mouse-event adapter.
@@ -362,12 +361,12 @@ fn events_are_gated_by_their_policy_category() {
         is_synthetic: false,
     };
 
-    assert!(mouse_bytes(&left_down, area, policy(false, true, true)).is_none());
-    assert!(mouse_bytes(&left_down, area, policy(true, false, false)).is_some());
-    assert!(mouse_bytes(&left_dragged, area, policy(false, true, true)).is_none());
-    assert!(mouse_bytes(&left_dragged, area, policy(true, false, false)).is_some());
-    assert!(mouse_bytes(&moved, area, policy(true, false, true)).is_none());
-    assert!(mouse_bytes(&moved, area, policy(false, true, false)).is_some());
+    assert!(mouse_bytes(&left_down, area, policy(false, true)).is_none());
+    assert!(mouse_bytes(&left_down, area, policy(true, false)).is_some());
+    assert!(mouse_bytes(&left_dragged, area, policy(false, true)).is_none());
+    assert!(mouse_bytes(&left_dragged, area, policy(true, false)).is_some());
+    assert!(mouse_bytes(&moved, area, policy(true, false)).is_none());
+    assert!(mouse_bytes(&moved, area, policy(false, true)).is_some());
 }
 
 #[test]
@@ -381,18 +380,18 @@ fn scroll_uses_sgr_when_available_and_arrows_otherwise() {
     let area = bounds(0, 0, 10, 10);
 
     assert_eq!(
-        mouse_bytes(&scroll, area, policy(false, false, false)).as_deref(),
+        mouse_bytes(&scroll, area, policy(false, false)).as_deref(),
         Some(b"\x1bOA".as_slice())
     );
     assert_eq!(
-        mouse_bytes(&scroll, area, policy(false, false, true)).as_deref(),
+        mouse_bytes(&scroll, area, policy(true, false)).as_deref(),
         Some(b"\x1b[<64;3;4M".as_slice())
     );
     assert_eq!(
         mouse_event_to_pty_bytes(
             &scroll,
             area,
-            policy(false, false, false),
+            policy(false, false),
             false,
             &MouseModeProvider,
         ),

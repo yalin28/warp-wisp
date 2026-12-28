@@ -1,6 +1,5 @@
 mod accessibility;
 pub mod ai;
-mod alias_expansion;
 pub mod app_icon;
 pub mod app_installation_detection;
 mod block_visibility;
@@ -34,8 +33,9 @@ mod ssh;
 mod theme;
 mod tui_autoupdate;
 mod tui_theme;
+#[cfg(feature = "tui")]
+mod tui_vim;
 mod tui_zero_state;
-mod vim_banner;
 
 #[cfg(test)]
 #[path = "schema_validation_tests.rs"]
@@ -43,7 +43,6 @@ mod schema_validation_tests;
 
 pub use accessibility::*;
 pub use ai::*;
-pub use alias_expansion::*;
 pub use block_visibility::*;
 pub use cloud_preferences::*;
 pub use code::*;
@@ -71,8 +70,9 @@ pub use ssh::*;
 pub use theme::*;
 pub use tui_autoupdate::*;
 pub use tui_theme::*;
+#[cfg(feature = "tui")]
+pub use tui_vim::*;
 pub use tui_zero_state::*;
-pub use vim_banner::*;
 
 /// Describes errors encountered when loading settings from `settings.toml`.
 #[derive(Clone, Debug, PartialEq, Eq)]

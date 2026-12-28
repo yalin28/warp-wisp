@@ -154,7 +154,6 @@ use warp::integration_testing::{self, view_of_type};
 use warp::settings::{CtrlTabBehavior, INPUT_MODE, InputSettings, MonospaceFontSize, TabBehavior};
 use warp::settings_view::keybindings::KeybindingsView;
 use warp::settings_view::{FeaturesPageAction, SettingsAction, SettingsSection, SettingsView};
-use warp::terminal::alt_screen_reporting::AltScreenReporting;
 use warp::terminal::available_shells::AvailableShells;
 use warp::terminal::block_list_viewport::{InputMode, ScrollLines, ScrollPosition};
 use warp::terminal::find::TerminalFindModel;
@@ -167,9 +166,7 @@ use warp::terminal::model::grid::Dimensions;
 use warp::terminal::model::grid::grid_handler::TermMode;
 use warp::terminal::model::terminal_model::BlockIndex;
 use warp::terminal::session_settings::{HonorPS1, SessionSettings, StartupShellOverride};
-use warp::terminal::view::{
-    ALIAS_EXPANSION_BANNER_SEEN_KEY, BlockVisibilityMode, TerminalAction, TerminalViewState,
-};
+use warp::terminal::view::{BlockVisibilityMode, TerminalAction, TerminalViewState};
 use warp::terminal::{TerminalView, shell};
 use warp::util::bindings::CustomAction;
 use warp::workflows::categories::CategoriesView;
@@ -842,19 +839,11 @@ pub fn test_waterfall_input_alt_grid() -> Builder {
 // TODO(CORE-2721): Block count / index Failed b/c of in-band generators
 pub fn test_waterfall_input() -> Builder {
     new_builder()
-        .with_user_defaults(HashMap::from([
-            (
-                INPUT_MODE.to_owned(),
-                serde_json::to_string(&InputMode::Waterfall)
-                    .expect("input_mode value should convert to json string"),
-            ),
-            // Ensure the alias expansion doesn't appear (the use of "echo" could cause it to appear
-            // in Powershell since `echo` is an alias for `Write-Output`).
-            (
-                ALIAS_EXPANSION_BANNER_SEEN_KEY.to_owned(),
-                serde_json::to_string(&true).expect("bool should convert to JSON string"),
-            ),
-        ]))
+        .with_user_defaults(HashMap::from([(
+            INPUT_MODE.to_owned(),
+            serde_json::to_string(&InputMode::Waterfall)
+                .expect("input_mode value should convert to json string"),
+        )]))
         .with_step(
             wait_until_bootstrapped_single_pane_for_tab(0)
                 .add_assertion(assert_input_mode(InputMode::Waterfall)),
@@ -1044,19 +1033,11 @@ pub fn test_waterfall_input_text_selection() -> Builder {
 // TODO(CORE-2721): Block count / index Failed b/c of in-band generators
 pub fn test_waterfall_input_scrolling() -> Builder {
     let mut builder = new_builder()
-        .with_user_defaults(HashMap::from([
-            (
-                INPUT_MODE.to_owned(),
-                serde_json::to_string(&InputMode::Waterfall)
-                    .expect("input_mode value should convert to json string"),
-            ),
-            // Ensure the alias expansion doesn't appear (the use of "echo" could cause it to appear
-            // in Powershell since `echo` is an alias for `Write-Output`).
-            (
-                ALIAS_EXPANSION_BANNER_SEEN_KEY.to_owned(),
-                serde_json::to_string(&true).expect("bool should convert to JSON string"),
-            ),
-        ]))
+        .with_user_defaults(HashMap::from([(
+            INPUT_MODE.to_owned(),
+            serde_json::to_string(&InputMode::Waterfall)
+                .expect("input_mode value should convert to json string"),
+        )]))
         .with_step(
             wait_until_bootstrapped_single_pane_for_tab(0)
                 .add_assertion(assert_input_mode(InputMode::Waterfall)),
@@ -1879,8 +1860,8 @@ pub fn test_change_font_size() -> Builder {
     new_builder()
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
         .with_step(
-            new_step_with_default_assertions("Press alt-shift-> and verify font size increases")
-                .with_keystrokes(&["alt-shift->"])
+            new_step_with_default_assertions("Press cmdorctrl-= and verify font size increases")
+                .with_keystrokes(&["cmdorctrl-="])
                 .add_assertion(|app, window_id| {
                     let input_view = single_input_view_for_tab(app, window_id, 0);
                     input_view.read(app, |view, _ctx| {
@@ -1901,8 +1882,8 @@ pub fn test_change_font_size() -> Builder {
                 }),
         )
         .with_step(
-            new_step_with_default_assertions("Press alt-shift-< and verify font size decreases")
-                .with_keystrokes(&["alt-shift-<"])
+            new_step_with_default_assertions("Press cmdorctrl-- and verify font size decreases")
+                .with_keystrokes(&["cmdorctrl--"])
                 .add_assertion(|app, window_id| {
                     let input_view = single_input_view_for_tab(app, window_id, 0);
                     input_view.read(app, |view, _ctx| {
@@ -3503,8 +3484,7 @@ pub fn test_osc7_updates_current_working_directory() -> Builder {
                 })
                 // Locks in the fix for the user-visible regression Zach saw:
                 // the `WorkingDirectory` prompt chip text (read by
-                // `display_working_directory`, which feeds the vertical-tab
-                // subtitle) must be refreshed after OSC 7. Without
+                // `display_working_directory`) must be refreshed after OSC 7. Without
                 // `refresh_warp_prompt` in the `BlockWorkingDirectoryUpdated`
                 // path, the block's `pwd` updates but the chip text stays on
                 // the old CWD until the next `BlockCompleted`.
@@ -6366,20 +6346,8 @@ pub fn test_escape_sequences_sent_to_focused_terminal() -> Builder {
         )
 }
 
-fn alt_screen_mouse_test(enabled: bool) -> Builder {
-    new_builder()
-        .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
-        .with_step(
-            TestStep::new("Configure mouse reporting").with_action(move |app, _, _| {
-                AltScreenReporting::handle(app).update(app, |settings, ctx| {
-                    settings
-                        .mouse_reporting_enabled
-                        .set_value(enabled, ctx)
-                        .unwrap();
-                    assert_eq!(*settings.mouse_reporting_enabled.value(), enabled);
-                });
-            }),
-        )
+fn alt_screen_mouse_test() -> Builder {
+    new_builder().with_step(wait_until_bootstrapped_single_pane_for_tab(0))
 }
 
 fn right_click_terminal() -> TestStep {
@@ -6390,12 +6358,8 @@ fn right_click_terminal() -> TestStep {
     )
 }
 
-// When SGR_MOUSE is set, that means we'll only intercept the mouse event
-// if mouse reporting is disabled. Since it's enabled in this case, that means
-// we shouldn't intercept (vim should handle the right-click) so we don't want to
-// open the context-menu on right-click in this case.
-pub fn test_alt_screen_context_menu_with_sgr_with_mouse_reporting() -> Builder {
-    let mut builder = alt_screen_mouse_test(true);
+pub fn test_alt_screen_context_menu_with_sgr() -> Builder {
+    let mut builder = alt_screen_mouse_test();
 
     let exit_step = TestStep::new("Close vim")
         .with_keystrokes(&["escape"])
@@ -6419,71 +6383,10 @@ pub fn test_alt_screen_context_menu_with_sgr_with_mouse_reporting() -> Builder {
     builder
 }
 
-// When SGR_MOUSE is set, that means we'll only intercept the mouse event
-// if mouse reporting is disabled. Thus, we want to open the context-menu
-// on right-click in this case.
-pub fn test_alt_screen_context_menu_with_sgr_without_mouse_reporting() -> Builder {
-    let mut builder = alt_screen_mouse_test(false);
-
-    let exit_step = TestStep::new("Close vim")
-        .with_keystrokes(&["escape"])
-        .with_typed_characters(&[":q!"])
-        .with_keystrokes(&["enter"]);
-    let steps = run_alt_grid_program(
-        "vim",
-        0,
-        0,
-        exit_step,
-        vec![
-            TestStep::new("Turn SGR_MOUSE on for vim")
-                .with_typed_characters(&[":set mouse=a"])
-                .with_keystrokes(&["enter"])
-                .add_assertion(assert_model_term_mode(TermMode::SGR_MOUSE, true)),
-            right_click_terminal().add_assertion(assert_context_menu_is_open(true)),
-            TestStep::new("Close the menu with escape")
-                .with_keystrokes(&["escape"])
-                .add_assertion(assert_context_menu_is_open(false)),
-        ],
-    );
-
-    builder = builder.with_steps(steps);
-    builder
-}
-
 // When SGR_MOUSE is not set, we always intercept the mouse events
 // so we definitely want to open the context-menu on right-click.
-pub fn test_alt_screen_context_menu_without_sgr_with_mouse_reporting() -> Builder {
-    let mut builder = alt_screen_mouse_test(true);
-
-    let exit_step = TestStep::new("Close vim")
-        .with_keystrokes(&["escape"])
-        .with_typed_characters(&[":q!"])
-        .with_keystrokes(&["enter"]);
-    let steps = run_alt_grid_program(
-        "vim",
-        0,
-        0,
-        exit_step,
-        vec![
-            TestStep::new("Turn SGR_MOUSE off for vim")
-                .with_typed_characters(&[":set mouse="])
-                .with_keystrokes(&["enter"])
-                .add_assertion(assert_model_term_mode(TermMode::SGR_MOUSE, false)),
-            right_click_terminal().add_assertion(assert_context_menu_is_open(true)),
-            TestStep::new("Close the menu with escape")
-                .with_keystrokes(&["escape"])
-                .add_assertion(assert_context_menu_is_open(false)),
-        ],
-    );
-
-    builder = builder.with_steps(steps);
-    builder
-}
-
-// When SGR_MOUSE is not set, we always intercept the mouse events
-// so we definitely want to open the context-menu on right-click.
-pub fn test_alt_screen_context_menu_without_sgr_without_mouse_reporting() -> Builder {
-    let mut builder = alt_screen_mouse_test(false);
+pub fn test_alt_screen_context_menu_without_sgr() -> Builder {
+    let mut builder = alt_screen_mouse_test();
 
     let exit_step = TestStep::new("Close vim")
         .with_keystrokes(&["escape"])
@@ -6869,23 +6772,15 @@ pub fn test_undo_close_stack_timeout_cleanup() -> Builder {
 
 /// Manual macOS reference frames for the WarpWisp workspace.
 pub fn test_wisp_workspace_baseline() -> Builder {
-    use warp::workspace::tab_settings::TabSettings;
-
     FeatureFlag::WarpWisp.set_enabled(true);
-    FeatureFlag::VerticalTabs.set_enabled(true);
-    let tabs = |vertical| {
-        TestStep::new("Set tab orientation").with_action(move |app, _, _| {
-            assert!(FeatureFlag::WarpWisp.is_enabled());
-            TabSettings::handle(app).update(app, |settings, ctx| {
-                settings.use_vertical_tabs.set_value(vertical, ctx).unwrap();
-            });
-        })
-    };
     let capture = |file: &'static str| TestStep::new(file).with_take_screenshot(file);
     let mut builder = new_builder()
         .with_real_display()
         .with_step(wait_until_bootstrapped_single_pane_for_tab(0))
-        .with_step(tabs(false).add_assertion(assert_input_mode(InputMode::Waterfall)))
+        .with_step(
+            TestStep::new("Check terminal layout")
+                .add_assertion(assert_input_mode(InputMode::Waterfall)),
+        )
         .with_step(clear_blocklist_to_remove_bootstrapped_blocks())
         .with_step(warp::integration_testing::terminal::execute_echo_str(
             0, "WarpWisp",
@@ -6959,9 +6854,6 @@ pub fn test_wisp_workspace_baseline() -> Builder {
                     })
                 }),
         )
-        .with_step(tabs(true))
-        .with_step(TestStep::new("Refresh tabs").add_assertion(assert_tab_count(4)))
-        .with_step(capture("vertical.png"))
         .with_step(
             TestStep::new("Open settings")
                 .with_keystrokes(&["cmdorctrl-,"])

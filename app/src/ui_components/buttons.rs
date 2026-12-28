@@ -85,6 +85,7 @@ fn icon_button_styles(
     styles
 }
 
+#[cfg(not(feature = "warp_wisp"))]
 fn combo_inner_button_styles(warp_theme: &WarpTheme, state: ButtonState) -> UiComponentStyles {
     let background = match state {
         ButtonState::Default => None,
@@ -114,6 +115,7 @@ fn combo_inner_button_styles(warp_theme: &WarpTheme, state: ButtonState) -> UiCo
 /// TODO(CORE-2300): Evaluate whether or not this helper makes sense in this
 /// location, as it is only used in workspace/view.rs right now (it is here
 /// b/c of access to non-pub fields).
+#[cfg(not(feature = "warp_wisp"))]
 pub fn combo_inner_button(
     appearance: &Appearance,
     icon: Icon,

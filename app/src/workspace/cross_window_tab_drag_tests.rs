@@ -26,7 +26,6 @@ fn begin_multi_tab_drag(
         vec2f(800.0, 600.0),
         Vector2F::zero(),
         preview_window_id,
-        false,
         vec2f(120.0, 34.0),
     );
 }
@@ -94,7 +93,6 @@ fn single_tab_drag_never_collapses_a_slot() {
         Vector2F::zero(),
         vec2f(800.0, 600.0),
         Vector2F::zero(),
-        false,
         vec2f(120.0, 34.0),
     );
 

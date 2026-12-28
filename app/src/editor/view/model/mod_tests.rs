@@ -150,51 +150,6 @@ fn test_edit_update_buffer_ignoring_undo() {
 }
 
 #[test]
-fn test_edit_post_buffer_edit_change_selections() {
-    App::test((), |mut app| async move {
-        let model =
-            app.add_model(|ctx| EditorModel::new("".into(), 0, None, ValidInputType::All, ctx));
-
-        model.read(&app, |model, ctx| {
-            assert!(model.buffer_text(ctx).is_empty());
-
-            assert!(model.is_single_cursor_only(ctx));
-            let selection = model.first_selection(ctx);
-            assert_eq!(
-                model.selection_to_byte_offset(selection, ctx),
-                ByteOffset::from(0)..ByteOffset::from(0)
-            );
-        });
-
-        model.update(&mut app, |model, ctx| {
-            model.edit(
-                ctx,
-                Edits::new()
-                    .with_update_buffer(
-                        PlainTextEditorViewAction::ReplaceBuffer,
-                        EditOrigin::UserInitiated,
-                        |model, ctx| model.insert("hello", None, ctx),
-                    )
-                    .with_post_buffer_edit_change_selections(|buffer, ctx| {
-                        buffer.move_to_buffer_end(false, ctx);
-                    }),
-            )
-        });
-
-        model.read(&app, |model, ctx| {
-            assert_eq!(model.buffer_text(ctx), String::from("hello"));
-
-            assert!(model.is_single_cursor_only(ctx));
-            let selection = model.first_selection(ctx);
-            assert_eq!(
-                model.selection_to_byte_offset(selection, ctx),
-                ByteOffset::from(5)..ByteOffset::from(5)
-            );
-        });
-    })
-}
-
-#[test]
 fn test_edit_merge_selections() {
     App::test((), |mut app| async move {
         let model = app
@@ -635,7 +590,7 @@ fn test_restoring_invalid_selections() {
                                 ByteOffset::from(0)..ByteOffset::from(3),
                             )],
                         };
-                        model.restore_from_snapshot(snapshot, Vec::new(), ctx);
+                        model.restore_from_snapshot(snapshot, ctx);
                     },
                 ),
             )

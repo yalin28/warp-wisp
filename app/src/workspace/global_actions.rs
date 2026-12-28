@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use ::settings::ToggleableSetting;
 use warp_core::execution_mode::AppExecutionMode;
 use warp_errors::report_error;
 #[cfg(feature = "firebase_auth")]
@@ -17,7 +16,6 @@ use crate::persistence::ModelEvent;
 use crate::root_view::OpenPath;
 #[cfg(feature = "firebase_auth")]
 use crate::server::server_api::ServerApiProvider;
-use crate::terminal::alt_screen_reporting::AltScreenReporting;
 use crate::terminal::general_settings::GeneralSettings;
 use crate::undo_close::UndoCloseStack;
 use crate::workspace::cross_window_tab_drag::CrossWindowTabDrag;
@@ -82,9 +80,6 @@ pub struct ForkAIConversationParams {
 /// DEPRECATED. Global actions are being phased out.
 /// Do not add any more global actions; use typed actions instead.
 pub fn init_global_actions(app: &mut AppContext) {
-    app.add_global_action("workspace:toggle_mouse_reporting", toggle_mouse_reporting);
-    app.add_global_action("workspace:toggle_scroll_reporting", toggle_scroll_reporting);
-    app.add_global_action("workspace:toggle_focus_reporting", toggle_focus_reporting);
     app.add_global_action("workspace:save_app", save_app);
     app.add_global_action("workspace:fork_ai_conversation", fork_ai_conversation);
     app.add_global_action(
@@ -105,33 +100,6 @@ pub fn init_global_actions(app: &mut AppContext) {
 
     app.add_global_action("workspace:open_repository", open_repository);
     app.add_global_action("app:undo_close", undo_close);
-}
-
-fn toggle_mouse_reporting(_: &(), ctx: &mut AppContext) {
-    AltScreenReporting::handle(ctx).update(ctx, |reporting, ctx| {
-        reporting
-            .mouse_reporting_enabled
-            .toggle_and_save_value(ctx)
-            .expect("MouseReportingEnabled failed to serialize");
-    });
-}
-
-fn toggle_scroll_reporting(_: &(), ctx: &mut AppContext) {
-    AltScreenReporting::handle(ctx).update(ctx, |reporting, ctx| {
-        reporting
-            .scroll_reporting_enabled
-            .toggle_and_save_value(ctx)
-            .expect("ScrollReportingEnabled failed to serialize");
-    });
-}
-
-fn toggle_focus_reporting(_: &(), ctx: &mut AppContext) {
-    AltScreenReporting::handle(ctx).update(ctx, |reporting, ctx| {
-        reporting
-            .focus_reporting_enabled
-            .toggle_and_save_value(ctx)
-            .expect("FocusReportingEnabled failed to serialize");
-    });
 }
 
 fn save_app(_: &(), ctx: &mut AppContext) {

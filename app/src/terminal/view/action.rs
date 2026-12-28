@@ -15,10 +15,9 @@ use warpui::units::Lines;
 
 use super::inline_banner::{
     AwsBedrockLoginBannerAction, AwsCliNotInstalledBannerAction, OpenInWarpBannerAction,
-    VimModeBannerAction,
 };
 use super::{
-    AliasExpansionBannerAction, ContextMenuAction, GridHighlightedLink, InputContextMenuAction,
+    ContextMenuAction, GridHighlightedLink, InputContextMenuAction,
     NotificationsDiscoveryBannerAction, NotificationsErrorBannerAction, RichContentLink,
     TerminalEditor,
 };
@@ -230,7 +229,6 @@ pub enum TerminalAction {
     /// Starts a subshell in the active session.
     TriggerSubshellBootstrap,
     InsertMostRecentCommandCorrection,
-    AliasExpansionBanner(AliasExpansionBannerAction),
     OpenInWarpBanner(OpenInWarpBannerAction),
     OpenBlockFilterEditor(BlockIndex),
     StopSharingCurrentSession {
@@ -246,7 +244,6 @@ pub enum TerminalAction {
     CopySharedSessionLink {
         source: SharedSessionActionSource,
     },
-    VimModeBanner(VimModeBannerAction),
     ToggleSnackbarInActivePane,
     MakeAllParticipantsReaders {
         reason: RoleUpdateReason,
@@ -536,7 +533,6 @@ impl fmt::Debug for TerminalAction {
             OpenBlockListContextMenu => f.write_str("OpenBlockListContextMenu"),
             TriggerSubshellBootstrap => f.write_str("TriggerSubshellBootstrap"),
             InsertMostRecentCommandCorrection => f.write_str("InsertMostRecentCommandCorrection"),
-            AliasExpansionBanner(action) => write!(f, "AliasExpansionBanner({action:?}"),
             OpenInWarpBanner(action) => write!(f, "OpenInWarpBanner({action:?})"),
             OpenBlockFilterEditor(block_index) => {
                 write!(f, "OpenBlockFilterEditor({block_index:?})")
@@ -552,7 +548,6 @@ impl fmt::Debug for TerminalAction {
             }
             OpenShareSessionModal { source } => write!(f, "OpenShareSessionModal({source:?})"),
             CopySharedSessionLink { .. } => f.write_str("CopySharedSessionLink"),
-            VimModeBanner(action) => write!(f, "VimModeBanner({action:?})"),
             ToggleSnackbarInActivePane => write!(f, "ToggleSnackbarInActivePane"),
             MakeAllParticipantsReaders { reason } => {
                 write!(f, "MakeAllParticipantsReaders {{ reason: {reason:?} }}")

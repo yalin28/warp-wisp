@@ -220,6 +220,7 @@ impl SettingsPage {
 #[derive(PartialEq, Eq)]
 pub enum SettingsPageEvent {
     FocusModal,
+    VisibleRowsChanged,
 }
 
 /// Adds padding to the sub header
@@ -758,6 +759,22 @@ pub(super) fn value_row(
     settings_row(label, control)
 }
 
+pub(super) fn described_row(
+    label: &str,
+    description: &str,
+    control: Box<dyn Element>,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let title = render_dropdown_item_label(
+        label.to_owned(),
+        Some(description.to_owned()),
+        LocalOnlyIconState::Hidden,
+        None,
+        appearance,
+    );
+    settings_row(title, control)
+}
+
 pub(super) fn settings_row(label: Box<dyn Element>, control: Box<dyn Element>) -> Box<dyn Element> {
     ConstrainedBox::new(
         Flex::row()
@@ -789,7 +806,7 @@ pub fn build_toggle_element(
     description_text: Option<String>,
 ) -> Box<dyn Element> {
     if warp_wisp::is_active() {
-        let mut label = Flex::column().with_spacing(3.).with_child(name_element);
+        let mut label = Flex::column().with_spacing(4.).with_child(name_element);
         if let Some(description) = description_text {
             label.add_child(detail_text(&description, appearance));
         }
@@ -866,7 +883,7 @@ pub fn render_dropdown_item_label(
                 .into(),
         )
         .finish();
-        let mut label = Flex::column().with_spacing(3.).with_child(title);
+        let mut label = Flex::column().with_spacing(4.).with_child(title);
         if let Some(detail) = secondary_text {
             label.add_child(detail_text(&detail, appearance));
         }

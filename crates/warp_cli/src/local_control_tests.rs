@@ -462,18 +462,6 @@ fn retained_action_examples() -> Vec<(ActionKind, Vec<&'static str>)> {
             ActionKind::AppearanceFontSizeReset,
             vec!["warpctrl", "appearance", "font-size-reset"],
         ),
-        (
-            ActionKind::AppearanceZoomIncrease,
-            vec!["warpctrl", "appearance", "zoom-increase"],
-        ),
-        (
-            ActionKind::AppearanceZoomDecrease,
-            vec!["warpctrl", "appearance", "zoom-decrease"],
-        ),
-        (
-            ActionKind::AppearanceZoomReset,
-            vec!["warpctrl", "appearance", "zoom-reset"],
-        ),
         (ActionKind::SettingList, vec!["warpctrl", "setting", "list"]),
         (
             ActionKind::SettingGet,
@@ -562,14 +550,6 @@ fn retained_action_examples() -> Vec<(ActionKind, Vec<&'static str>)> {
             vec!["warpctrl", "surface", "right-panel", "toggle"],
         ),
         (
-            ActionKind::SurfaceVerticalTabsOpen,
-            vec!["warpctrl", "surface", "vertical-tabs", "open"],
-        ),
-        (
-            ActionKind::SurfaceVerticalTabsToggle,
-            vec!["warpctrl", "surface", "vertical-tabs", "toggle"],
-        ),
-        (
             ActionKind::FileOpen,
             vec!["warpctrl", "file", "open", "/tmp/example.txt"],
         ),
@@ -655,9 +635,6 @@ fn parsed_action_kind(command: &ControlCommand) -> Option<ActionKind> {
             AppearanceCommand::FontSizeIncrease(_) => Some(ActionKind::AppearanceFontSizeIncrease),
             AppearanceCommand::FontSizeDecrease(_) => Some(ActionKind::AppearanceFontSizeDecrease),
             AppearanceCommand::FontSizeReset(_) => Some(ActionKind::AppearanceFontSizeReset),
-            AppearanceCommand::ZoomIncrease(_) => Some(ActionKind::AppearanceZoomIncrease),
-            AppearanceCommand::ZoomDecrease(_) => Some(ActionKind::AppearanceZoomDecrease),
-            AppearanceCommand::ZoomReset(_) => Some(ActionKind::AppearanceZoomReset),
         },
         ControlCommand::Setting(command) => match command {
             SettingCommand::List(_) => Some(ActionKind::SettingList),
@@ -714,10 +691,6 @@ fn parsed_action_kind(command: &ControlCommand) -> Option<ActionKind> {
             },
             SurfaceCommand::RightPanel(command) => match command {
                 SurfaceToggleCommand::Toggle(_) => Some(ActionKind::SurfaceRightPanelToggle),
-            },
-            SurfaceCommand::VerticalTabs(command) => match command {
-                SurfaceOpenToggleCommand::Open(_) => Some(ActionKind::SurfaceVerticalTabsOpen),
-                SurfaceOpenToggleCommand::Toggle(_) => Some(ActionKind::SurfaceVerticalTabsToggle),
             },
         },
         ControlCommand::Completions { .. } => None,

@@ -298,10 +298,8 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_inline_model_selector_restores_prompt_on_model_selection);
     register_test!(test_inline_model_selector_restores_prompt_on_chip_toggle_close);
     register_test!(test_paste_and_type_characters_before_bootstrap);
-    register_test!(test_alt_screen_context_menu_with_sgr_with_mouse_reporting);
-    register_test!(test_alt_screen_context_menu_with_sgr_without_mouse_reporting);
-    register_test!(test_alt_screen_context_menu_without_sgr_with_mouse_reporting);
-    register_test!(test_alt_screen_context_menu_without_sgr_without_mouse_reporting);
+    register_test!(test_alt_screen_context_menu_with_sgr);
+    register_test!(test_alt_screen_context_menu_without_sgr);
     register_test!(test_pane_group_state_single_pane);
     register_test!(test_pane_group_state_multi_pane);
     register_test!(test_pane_group_state_close_pane);
@@ -358,10 +356,6 @@ fn register_tests() -> HashMap<&'static str, BoxedBuilderFn> {
     register_test!(test_cycle_active_tab_color_with_keybinding);
     register_test!(test_active_session_follows_focus);
     register_test!(test_tab_context_menu_copies_metadata);
-    register_test!(test_vertical_tab_context_menu_copies_metadata);
-    register_test!(test_vertical_pane_context_menu_copies_metadata);
-
-    register_test!(test_focus_panes_on_hover);
 
     register_test!(test_close_tab_with_long_running_process);
     register_test!(test_reorder_tabs_with_drag);

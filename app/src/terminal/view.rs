@@ -87,14 +87,12 @@ pub use init::{
 };
 use init::{INPUT_BOX_VISIBLE_KEY, TOGGLE_BLOCK_FILTER_KEYBINDING};
 use inline_banner::{
-    AliasExpansionBanner, AliasExpansionBannerAction, AwsBedrockLoginBannerAction,
-    AwsBedrockLoginBannerState, AwsCliNotInstalledBannerAction, AwsCliNotInstalledBannerState,
-    ByoLlmAuthBannerSessionState, OpenInWarpBannerState, VimModeBannerAction,
-    render_alias_expansion_banner, render_aws_bedrock_login_banner,
-    render_aws_cli_not_installed_banner, render_inline_notifications_discovery_banner,
-    render_inline_notifications_error_banner, render_inline_shared_session_ended_banner,
-    render_inline_shared_session_started_banner, render_open_in_warp_banner,
-    render_shell_process_terminated_banner, render_vim_mode_banner,
+    AwsBedrockLoginBannerAction, AwsBedrockLoginBannerState, AwsCliNotInstalledBannerAction,
+    AwsCliNotInstalledBannerState, ByoLlmAuthBannerSessionState, OpenInWarpBannerState,
+    render_aws_bedrock_login_banner, render_aws_cli_not_installed_banner,
+    render_inline_notifications_discovery_banner, render_inline_notifications_error_banner,
+    render_inline_shared_session_ended_banner, render_inline_shared_session_started_banner,
+    render_open_in_warp_banner, render_shell_process_terminated_banner,
 };
 pub use inline_banner::{NotificationsDiscoveryBannerAction, NotificationsErrorBannerAction};
 use instant::Instant;
@@ -340,20 +338,17 @@ use crate::session_management::{CommandContext, SessionNavigationPromptElements}
 use crate::settings::ai::FocusedTerminalInfo;
 #[cfg(feature = "local_fs")]
 use crate::settings::{
-    AISettings, AISettingsChangedEvent, AliasExpansionSettings, AppEditorSettings,
+    AISettings, AISettingsChangedEvent, AppEditorSettings, AppEditorSettingsChangedEvent,
     BlockVisibilitySettings, BlockVisibilitySettingsChangedEvent, CodeSettings, DebugSettings,
     DebugSettingsChangedEvent, EmacsBindingsSettings, FontSettings, FontSettingsChangedEvent,
     InputModeSettings, InputModeSettingsChangedEvent, InputSettings, PaneSettings,
     PaneSettingsChangedEvent, PrivacySettings, PrivacySettingsChangedEvent,
-    PrivacySettingsSnapshot, SelectionSettings, VimBannerSettings,
+    PrivacySettingsSnapshot, SelectionSettings,
 };
 use crate::settings_view::keybindings::KeybindingChangedNotifier;
 use crate::settings_view::{SettingsSection, flags};
 use crate::shell_indicator::ShellIndicatorType;
-use crate::terminal::alias::{AliasedCommand, check_for_alias_async};
 use crate::terminal::alt_screen::alt_screen_element::AltScreenElement;
-use crate::terminal::alt_screen::should_intercept_scroll;
-use crate::terminal::alt_screen_reporting::{AltScreenReporting, AltScreenReportingChangedEvent};
 use crate::terminal::block_filter::{
     BlockFilterEditor, BlockFilterEditorEvent, BlockFilterQuery, OpenedFromClick,
     filter_button_position_id,
@@ -396,7 +391,6 @@ use crate::terminal::input::{
     CommandExecutionSource, InputAction, InputEmptyStateChangeReason, InputState, MenuPositioning,
     MenuPositioningProvider,
 };
-use crate::terminal::ligature_settings::{LigatureSettings, should_use_ligature_rendering};
 use crate::terminal::links::should_directly_open_link;
 #[cfg(feature = "local_tty")]
 use crate::terminal::local_tty::get_shell_starter;
@@ -455,8 +449,8 @@ use crate::terminal::view::init_environment::mode_selector::{
 use crate::terminal::view::init_environment::{InitEnvironmentBlock, InitEnvironmentBlockEvent};
 use crate::terminal::view::inline_banner::{
     AgentModeSetupSpeedbumpBannerAction, AgentModeSetupSpeedbumpBannerState,
-    AliasExpansionBannerState, NotificationsDiscoveryBannerState, NotificationsErrorBannerState,
-    PromptSuggestionBannerState, VimModeBannerState, render_agent_mode_setup_banner,
+    NotificationsDiscoveryBannerState, NotificationsErrorBannerState, PromptSuggestionBannerState,
+    render_agent_mode_setup_banner,
 };
 use crate::terminal::view::passive_suggestions::PromptSuggestionResolution;
 pub use crate::terminal::view::rich_content::{
@@ -670,7 +664,6 @@ enum Osc52ClipboardBlockedType {
 }
 
 /// Key used in user defaults to save whether the user has seen the banner.
-pub const ALIAS_EXPANSION_BANNER_SEEN_KEY: &str = "AliasExpansionBannerSeen";
 
 /// Delay between receiving preexec hook for a command we want to auto-warpify
 /// and triggering the warpification (subshell bootstrapping).
@@ -983,12 +976,10 @@ pub enum InlineBannerType {
     NotificationsDiscovery,
     NotificationsError,
     PromptSuggestions,
-    AliasExpansion,
     SharedSessionStart,
     SharedSessionEnd,
     ShellProcessTerminated,
     OpenInWarp,
-    VimMode,
     CodebaseIndexSpeedbump,
     AgentModeSetup,
     AwsBedrockLogin,
@@ -1009,12 +1000,10 @@ impl InlineBannerType {
             // Terminal-context banners: hidden in agent view
             Self::NotificationsDiscovery
             | Self::NotificationsError
-            | Self::AliasExpansion
             | Self::SharedSessionStart
             | Self::SharedSessionEnd
             | Self::ShellProcessTerminated
-            | Self::OpenInWarp
-            | Self::VimMode => false,
+            | Self::OpenInWarp => false,
         }
     }
 }
@@ -1046,8 +1035,6 @@ struct InlineBannersState {
 
     prompt_suggestions_banner: Option<PromptSuggestionBannerState>,
 
-    alias_expansion_banner: AliasExpansionBanner,
-
     shared_session_banner_state: SharedSessionBanners,
 
     /// Information for a banner which notifies the user that the
@@ -1056,8 +1043,6 @@ struct InlineBannersState {
     shell_process_terminated_banner: Option<ShellProcessTerminatedBanner>,
 
     open_in_warp_banner: Option<OpenInWarpBannerState>,
-
-    vim_banner_state: Option<VimModeBannerState>,
 
     codebase_index_speedbump_banner: Option<CodebaseIndexSpeedbumpBannerState>,
 
@@ -3388,6 +3373,17 @@ impl TerminalView {
             },
         );
 
+        ctx.subscribe_to_model(&AppEditorSettings::handle(ctx), |_, _, event, ctx| {
+            if matches!(
+                event,
+                AppEditorSettingsChangedEvent::CursorColor { .. }
+                    | AppEditorSettingsChangedEvent::CursorThickness { .. }
+                    | AppEditorSettingsChangedEvent::CursorDisplayState { .. }
+            ) {
+                ctx.notify();
+            }
+        });
+
         ctx.subscribe_to_model(&FontSettings::handle(ctx), |_, _, event, ctx| {
             if matches!(
                 event,
@@ -3806,9 +3802,6 @@ impl TerminalView {
             }
         });
 
-        let ligature_handle = LigatureSettings::handle(ctx);
-        ctx.subscribe_to_model(&ligature_handle, |_, _, _, ctx| ctx.notify());
-
         let privacy_settings_handle = PrivacySettings::handle(ctx);
         ctx.subscribe_to_model(
             &privacy_settings_handle,
@@ -3851,16 +3844,10 @@ impl TerminalView {
         );
 
         let block_list_settings_handle = BlockListSettings::handle(ctx);
-        ctx.subscribe_to_model(&block_list_settings_handle, |me, _, evt, ctx| match evt {
+        ctx.subscribe_to_model(&block_list_settings_handle, |_, _, evt, ctx| match evt {
             BlockListSettingsChangedEvent::ShowJumpToBottomOfBlockButton { .. }
             | BlockListSettingsChangedEvent::SnackbarEnabled { .. }
             | BlockListSettingsChangedEvent::ShowBlockDividers { .. } => ctx.notify(),
-            BlockListSettingsChangedEvent::PreserveInputFocusOnBlockSelection { .. } => {
-                // Fires for every terminal view, so use the focus-gated variant to avoid
-                // stealing focus from another pane or Settings.
-                me.redetermine_terminal_focus(ctx);
-                ctx.notify();
-            }
         });
 
         ctx.subscribe_to_model(&SessionSettings::handle(ctx), move |me, _, evt, ctx| {
@@ -3870,10 +3857,6 @@ impl TerminalView {
         // changes (e.g. chips added/removed, input type toggled).
         ctx.subscribe_to_model(&Prompt::handle(ctx), |me, _, _, ctx| {
             me.update_git_status_subscription(ctx);
-        });
-
-        ctx.subscribe_to_model(&AltScreenReporting::handle(ctx), move |me, _, evt, ctx| {
-            me.handle_reporting_settings_event(evt, ctx);
         });
 
         let initial_title = model.lock().shell_launch_state().display_name().to_string();
@@ -7628,16 +7611,13 @@ impl TerminalView {
         &self.ssh_file_upload
     }
 
-    fn should_report_focus(&self, ctx: &mut ViewContext<Self>) -> bool {
+    fn should_report_focus(&self) -> bool {
         let model = self.model.lock();
-        let focus_reporting_enabled = *AltScreenReporting::as_ref(ctx)
-            .focus_reporting_enabled
-            .value();
-        focus_reporting_enabled && model.is_term_mode_set(TermMode::FOCUS_IN_OUT)
+        model.is_term_mode_set(TermMode::FOCUS_IN_OUT)
     }
 
     fn maybe_report_focus_in(&mut self, ctx: &mut ViewContext<Self>) {
-        if self.should_report_focus(ctx) && !self.is_focused_and_active {
+        if self.should_report_focus() && !self.is_focused_and_active {
             self.write_to_pty(EscCodes::FOCUS_IN, ctx);
         }
         self.is_focused_and_active = true;
@@ -7682,7 +7662,7 @@ impl TerminalView {
     }
 
     fn maybe_report_focus_out(&mut self, ctx: &mut ViewContext<Self>) {
-        if self.should_report_focus(ctx) && self.is_focused_and_active {
+        if self.should_report_focus() && self.is_focused_and_active {
             self.write_to_pty(EscCodes::FOCUS_OUT, ctx);
         }
         self.is_focused_and_active = false;
@@ -8806,7 +8786,7 @@ impl TerminalView {
     /// Forwards wheel movement on the alt screen to the PTY, as SGR mouse
     /// reports when the app requested them and arrow keys otherwise.
     fn alt_scroll(&mut self, lines_to_scroll: i32, point: Point, ctx: &mut ViewContext<Self>) {
-        let report_mouse = !should_intercept_scroll(&self.model.lock(), ctx);
+        let report_mouse = !super::alt_screen::should_intercept_mouse(&self.model.lock(), false);
         if !report_mouse {
             // Arrow-key scrolling can change the alt-screen grid content, so
             // any link highlights are no longer valid.
@@ -9181,47 +9161,6 @@ impl TerminalView {
         }
     }
 
-    fn alias_expansion_banner_action(
-        &mut self,
-        action: AliasExpansionBannerAction,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        use AliasExpansionBannerAction::*;
-
-        match action {
-            Enable => {
-                let mut should_dismiss_banner = true;
-                AliasExpansionSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    if let Err(e) = settings.alias_expansion_enabled.set_value(true, ctx) {
-                        should_dismiss_banner = false;
-                        log::warn!("Failed to enable alias expansion setting from banner: {e:#}");
-                    }
-                });
-                if should_dismiss_banner {
-                    self.dismiss_alias_expansion_banner(ctx);
-                    send_telemetry_from_ctx!(TelemetryEvent::EnableAliasExpansionFromBanner, ctx);
-                }
-            }
-            Dismiss => {
-                self.dismiss_alias_expansion_banner(ctx);
-                send_telemetry_from_ctx!(TelemetryEvent::DismissAliasExpansionBanner, ctx);
-            }
-        };
-    }
-
-    fn dismiss_alias_expansion_banner(&mut self, ctx: &mut ViewContext<Self>) {
-        if let AliasExpansionBanner::Open { state } =
-            &self.inline_banners_state.alias_expansion_banner
-        {
-            self.model
-                .lock()
-                .block_list_mut()
-                .remove_inline_banner(state.id);
-            self.inline_banners_state.alias_expansion_banner = AliasExpansionBanner::Closed;
-        }
-        ctx.notify();
-    }
-
     /// Inserts a notifications discovery banner into the block list.
     fn insert_notifications_discovery_banner(
         &mut self,
@@ -9528,95 +9467,7 @@ impl TerminalView {
         is_prompt_suggestions_enabled && is_setting_enabled && is_setting_toggleable
     }
 
-    fn insert_alias_expansion_banner(
-        &mut self,
-        aliased_command: AliasedCommand,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if let AliasExpansionBanner::Open { .. } = self.inline_banners_state.alias_expansion_banner
-        {
-            // We only show this banner once to the user.
-            log::warn!("Tried to insert more than one alias expansion banner");
-            return;
-        }
-        let banner_id = self.inline_banners_state.next_banner_id();
-        self.inline_banners_state.alias_expansion_banner = AliasExpansionBanner::Open {
-            state: AliasExpansionBannerState {
-                id: banner_id,
-                aliased_command,
-                yes_button_mouse_state: Default::default(),
-                no_button_mouse_state: Default::default(),
-            },
-        };
-
-        send_telemetry_from_ctx!(TelemetryEvent::ShowAliasExpansionBanner, ctx);
-
-        self.model
-            .lock()
-            .block_list_mut()
-            .append_inline_banner(InlineBannerItem::new(
-                banner_id,
-                InlineBannerType::AliasExpansion,
-            ));
-        ctx.notify();
-    }
-
     /// Inserts a vim keybinding banner into the blocklist.
-    fn insert_vim_mode_banner(&mut self, ctx: &mut ViewContext<Self>) {
-        let banner_id = self.inline_banners_state.next_banner_id();
-        self.inline_banners_state.vim_banner_state = Some(VimModeBannerState {
-            id: banner_id,
-            yes_button_mouse_state: Default::default(),
-            no_button_mouse_state: Default::default(),
-        });
-
-        self.model
-            .lock()
-            .block_list_mut()
-            .append_inline_banner(InlineBannerItem::new(banner_id, InlineBannerType::VimMode));
-
-        send_telemetry_from_ctx!(TelemetryEvent::ShowVimKeybindingsBanner, ctx);
-
-        ctx.notify();
-    }
-
-    fn remove_vim_mode_banner(&mut self, ctx: &mut ViewContext<Self>) {
-        if let Some(banner_state) = self.inline_banners_state.vim_banner_state.take() {
-            self.model
-                .lock()
-                .block_list_mut()
-                .remove_inline_banner(banner_state.id);
-        }
-        ctx.notify();
-    }
-
-    fn enable_vim_keybindings(&mut self, ctx: &mut ViewContext<Self>) {
-        AppEditorSettings::handle(ctx).update(ctx, |editor_settings, ctx| {
-            if editor_settings.vim_mode.set_value(true, ctx).is_ok() {
-                send_telemetry_from_ctx!(TelemetryEvent::EnableVimKeybindingsFromBanner, ctx);
-            }
-        });
-    }
-
-    fn handle_vim_banner_action(
-        &mut self,
-        action: VimModeBannerAction,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if action == VimModeBannerAction::Enable {
-            self.enable_vim_keybindings(ctx);
-        } else {
-            send_telemetry_from_ctx!(TelemetryEvent::DismissVimKeybindingsBanner, ctx);
-        }
-        self.remove_vim_mode_banner(ctx);
-        VimBannerSettings::handle(ctx).update(ctx, |banner_settings, model_ctx| {
-            report_if_error!(
-                banner_settings
-                    .vim_keybindings_banner_state
-                    .set_value(BannerState::Dismissed, model_ctx)
-            );
-        });
-    }
 
     fn agent_mode_setup_speedbump_banner_action(
         &mut self,
@@ -11481,10 +11332,6 @@ impl TerminalView {
                     if !block_completed.was_part_of_agent_interaction {
                         self.maybe_generate_command_suggestions(block_completed, ctx);
 
-                        if self.can_suggest_alias_expansion(ctx) {
-                            self.maybe_suggest_alias_expansion(block_completed, ctx);
-                        }
-
                         self.maybe_suggest_open_in_warp(block_completed, ctx);
                     }
 
@@ -11690,9 +11537,7 @@ impl TerminalView {
                     BlockMetadataUpdateSource::Osc7,
                     ctx,
                 );
-                // Recompute Warp-prompt chip values (notably the
-                // `WorkingDirectory` chip text that feeds the vertical-tab
-                // subtitle via `display_working_directory`). The chip
+                // Recompute Warp prompt chips, including the working directory. The chip
                 // generator reads from `CurrentPrompt::latest_context`, which
                 // is only refreshed through `refresh_warp_prompt` →
                 // `current_prompt.update_context`. In the normal precmd flow
@@ -12647,10 +12492,6 @@ impl TerminalView {
         self.is_login_shell_bootstrapped = true;
         self.hide_slow_bootstrap_banner(ctx);
 
-        if self.should_display_vim_banner(&session, ctx) {
-            self.insert_vim_mode_banner(ctx);
-        }
-
         // If we were waiting to share this session once it was bootstrapped,
         // we can now attempt to share it.
         let pending_share = match self.model.lock().shared_session_status() {
@@ -12845,43 +12686,6 @@ impl TerminalView {
             return path;
         }
         None
-    }
-
-    fn should_display_vim_banner(
-        &self,
-        session: &Arc<Session>,
-        ctx: &mut ViewContext<Self>,
-    ) -> bool {
-        // Is this the active session?
-        // We should only show the vim keybindings banner in one place at a time.
-        if !self.is_active_session(ctx) {
-            return false;
-        }
-
-        // Is the vim keybindings banner already open or dismissed?
-        let vim_banner_displayed = self.inline_banners_state.vim_banner_state.is_some()
-            || VimBannerSettings::handle(ctx).read(ctx, |banner_settings, _| {
-                *banner_settings.vim_keybindings_banner_state == BannerState::Dismissed
-            });
-
-        // Have we already enabled vim keybindings?
-        let vim_keybindings_enabled = AppEditorSettings::handle(ctx)
-            .read(ctx, |editor_settings, _| editor_settings.vim_mode_enabled());
-
-        if vim_banner_displayed || vim_keybindings_enabled {
-            return false;
-        }
-
-        // Have we detected that vim keybindings may be wanted?
-        let vi_mode_in_plugins = session.shell().plugins().contains("vi");
-        let vi_mode_in_opts = session
-            .shell()
-            .options()
-            .to_owned()
-            .unwrap_or_default()
-            .contains("vi_mode");
-
-        vi_mode_in_plugins || vi_mode_in_opts
     }
 
     /// Opens a folder that the user may or may not have opened in the past
@@ -14286,68 +14090,6 @@ impl TerminalView {
                 ),
                 Self::after_command_correction_generation,
             );
-        }
-    }
-
-    fn can_suggest_alias_expansion(&mut self, ctx: &mut ViewContext<TerminalView>) -> bool {
-        let has_user_seen_banner: bool = ctx
-            .private_user_preferences()
-            .read_value(ALIAS_EXPANSION_BANNER_SEEN_KEY)
-            .unwrap_or_default()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or(false);
-        let alias_expansion_settings = AliasExpansionSettings::as_ref(ctx);
-        let supported_on_current_platform = alias_expansion_settings
-            .alias_expansion_enabled
-            .is_supported_on_current_platform();
-        let is_fish_shell = self
-            .active_block_session_id()
-            .and_then(|id| self.sessions.as_ref(ctx).get(id))
-            .is_some_and(|s| s.shell().shell_type() == ShellType::Fish);
-
-        supported_on_current_platform
-            && !*alias_expansion_settings.alias_expansion_enabled
-            && !has_user_seen_banner
-            // We don't suggest alias expansions for fish since we already expand
-            // abbreviations by default.
-            && !is_fish_shell
-    }
-
-    fn maybe_suggest_alias_expansion(
-        &mut self,
-        block_completed: &UserBlockCompleted,
-        ctx: &mut ViewContext<TerminalView>,
-    ) {
-        if let Some(session) = self
-            .active_block_session_id()
-            .and_then(|id| self.sessions.as_ref(ctx).get(id))
-        {
-            let command = block_completed
-                .command
-                .get_with(|compute| {
-                    let model = self.model.lock();
-                    compute(model.block_list())
-                })
-                .to_owned();
-            ctx.spawn(
-                async move { check_for_alias_async(&command, session).await },
-                move |view, aliased_command, ctx| {
-                    view.suggest_alias_expansion(aliased_command, ctx);
-                },
-            );
-        }
-    }
-
-    fn suggest_alias_expansion(
-        &mut self,
-        aliased_command: Option<AliasedCommand>,
-        ctx: &mut ViewContext<TerminalView>,
-    ) {
-        if let Some(aliased_command) = aliased_command {
-            let _ = ctx
-                .private_user_preferences()
-                .write_value(ALIAS_EXPANSION_BANNER_SEEN_KEY, "true".to_owned());
-            self.insert_alias_expansion_banner(aliased_command, ctx);
         }
     }
 
@@ -18057,11 +17799,7 @@ impl TerminalView {
         // In AI input mode, block selection is used to attach blocks as context. To allow users to
         // submit queries quickly, we don't want to divert the focus away from the input box.
         //
-        // In shell mode, selecting a block should focus the terminal so blocklist navigation keeps
-        // working, unless the user has opted to preserve input focus on block selection.
-        let preserve_input_focus =
-            *BlockListSettings::as_ref(ctx).preserve_input_focus_on_block_selection;
-        if !self.ai_input_model.as_ref(ctx).is_ai_input_enabled() && !preserve_input_focus {
+        if !self.ai_input_model.as_ref(ctx).is_ai_input_enabled() {
             self.focus_terminal(ctx);
         }
 
@@ -19273,20 +19011,14 @@ impl TerminalView {
             // Leave the input box focused when selecting blocks or text as context in AI input
             // mode so users can quickly submit queries.
             //
-            // In shell mode, selected blocks/text should focus the terminal so blocklist
-            // navigation continues to work, unless the user has opted to preserve input focus.
-            let preserve_input_focus =
-                *BlockListSettings::as_ref(ctx).preserve_input_focus_on_block_selection;
             let selection_holds_focus = match selection_focus_policy {
                 SelectionFocusPolicy::HoldsFocus => true,
                 SelectionFocusPolicy::HoldsFocusOnlyWhileSelecting => {
                     self.is_selecting || self.mouse_down_block_index.is_some()
                 }
             };
-            let has_block_or_text_selection_in_shell_mode = is_shell_mode
-                && !preserve_input_focus
-                && (are_blocks_selected || is_text_selected)
-                && selection_holds_focus;
+            let has_block_or_text_selection_in_shell_mode =
+                is_shell_mode && (are_blocks_selected || is_text_selected) && selection_holds_focus;
 
             has_active_user_terminal_command || has_block_or_text_selection_in_shell_mode
         };
@@ -21395,14 +21127,6 @@ impl TerminalView {
         ctx.notify();
     }
 
-    fn handle_reporting_settings_event(
-        &mut self,
-        _evt: &AltScreenReportingChangedEvent,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        ctx.notify();
-    }
-
     fn handle_session_settings_event(
         &mut self,
         evt: &SessionSettingsChangedEvent,
@@ -22075,12 +21799,6 @@ impl TerminalView {
             );
         }
 
-        if let AliasExpansionBanner::Open { state } =
-            &self.inline_banners_state.alias_expansion_banner
-        {
-            inline_banners.insert(state.id, render_alias_expansion_banner(state, appearance));
-        }
-
         if let Some(ShellProcessTerminatedBanner {
             banner_id,
             was_premature_termination,
@@ -22149,13 +21867,6 @@ impl TerminalView {
             inline_banners.insert(
                 open_in_warp_banner.id,
                 render_open_in_warp_banner(open_in_warp_banner, self.view_id, appearance),
-            );
-        }
-
-        if let Some(vim_banner_state) = &self.inline_banners_state.vim_banner_state {
-            inline_banners.insert(
-                vim_banner_state.id,
-                render_vim_mode_banner(vim_banner_state, appearance),
             );
         }
 
@@ -22244,9 +21955,6 @@ impl TerminalView {
             None,
             active_cli_subagent_view.map(|view| ChildView::new(view).finish()),
         );
-        if should_use_ligature_rendering(app) {
-            alt_screen_element = alt_screen_element.with_ligature_rendering();
-        }
         if self.should_hide_cli_agent_cursor_cell(app) {
             alt_screen_element = alt_screen_element.with_hide_cursor_cell();
         }
@@ -22485,10 +22193,6 @@ impl TerminalView {
             self.inline_menu_positioner.clone(),
             None,
         );
-
-        if should_use_ligature_rendering(app) {
-            element = element.with_ligature_rendering();
-        }
 
         if self.should_hide_cli_agent_cursor_cell(app) {
             element = element.with_hide_cursor_cell();
@@ -24499,8 +24203,6 @@ impl TypedActionView for TerminalView {
             | ControlSequence(_)
             | TriggerSubshellBootstrap
             | OpenBlockListContextMenu
-            | AliasExpansionBanner(_)
-            | VimModeBanner(_)
             | InsertMostRecentCommandCorrection
             | StopSharingCurrentSession { .. }
             | RequestSharedSessionRole(_)
@@ -24957,12 +24659,10 @@ impl TypedActionView for TerminalView {
             OpenBlockListContextMenu => self.open_block_list_context_menu_via_keybinding(ctx),
             TriggerSubshellBootstrap => self.trigger_subshell_bootstrap(None, false, ctx),
             InsertMostRecentCommandCorrection => self.insert_most_recent_command_correction(ctx),
-            AliasExpansionBanner(action) => self.alias_expansion_banner_action(*action, ctx),
             OpenInWarpBanner(action) => self.handle_open_in_warp_banner_action(*action, ctx),
             OpenBlockFilterEditor(block_index) => {
                 self.open_block_filter_editor(*block_index, OpenedFromClick::Yes, ctx)
             }
-            VimModeBanner(action) => self.handle_vim_banner_action(*action, ctx),
             OpenShareSessionModal { source } => self.open_share_session_modal(*source, ctx),
             StopSharingCurrentSession { source } => self.stop_sharing_session(*source, ctx),
             ToggleBlockFilterOnSelectedOrLastBlock(source) => {

@@ -524,7 +524,7 @@ pub fn create_transferred_window(
             window_style,
             window_bounds,
             title: Some(WINDOW_TITLE.to_owned()),
-            background_blur_radius_pixels: Some(*window_settings.background_blur_radius),
+            background_blur_radius_pixels: Some(1),
             background_blur_texture: *window_settings.background_blur_texture,
             on_gpu_driver_selected: on_gpu_driver_selected_callback(),
             ..Default::default()
@@ -537,7 +537,6 @@ pub fn create_transferred_window(
                     tab_color: transferred_tab.color,
                     custom_title: transferred_tab.custom_title.clone(),
                     left_panel_open: transferred_tab.left_panel_open,
-                    vertical_tabs_panel_open: transferred_tab.vertical_tabs_panel_open,
                     right_panel_open: transferred_tab.right_panel_open,
                     is_right_panel_maximized: transferred_tab.is_right_panel_maximized,
                     is_tab_drag_preview,
@@ -590,10 +589,7 @@ fn open_from_restored(arg: &OpenFromRestoredArg, ctx: &mut AppContext) {
 
         let (background_blur_radius_pixels, background_blur_texture) = {
             let window_settings = WindowSettings::as_ref(ctx);
-            (
-                Some(*window_settings.background_blur_radius),
-                *window_settings.background_blur_texture,
-            )
+            (Some(1), *window_settings.background_blur_texture)
         };
 
         // Check whether user has enabled session restoration.
@@ -1078,7 +1074,7 @@ fn default_window_options(window_settings: &WindowSettings, ctx: &AppContext) ->
         window_style,
         window_bounds: next_bounds,
         title: Some("Warp".to_owned()),
-        background_blur_radius_pixels: Some(*window_settings.background_blur_radius),
+        background_blur_radius_pixels: Some(1),
         background_blur_texture: *window_settings.background_blur_texture,
         on_gpu_driver_selected: on_gpu_driver_selected_callback(),
         ..Default::default()
@@ -1263,7 +1259,7 @@ fn toggle_quake_mode_window(global_resource_handles: &GlobalResourceHandles, ctx
                     window_style: WindowStyle::Pin,
                     window_bounds: WindowBounds::ExactPosition(config.window_bounds),
                     title: Some("Warp".to_owned()),
-                    background_blur_radius_pixels: Some(*window_settings.background_blur_radius),
+                    background_blur_radius_pixels: Some(1),
                     background_blur_texture: *window_settings.background_blur_texture,
                     // Ignore the quake window for positioning the next window
                     anchor_new_windows_from_closed_position:
@@ -1415,7 +1411,6 @@ pub enum NewWorkspaceSource {
         /// Whether the left panel was open in the source tab
         left_panel_open: bool,
         /// Captured from the source window so detached tabs inherit the panel state.
-        vertical_tabs_panel_open: bool,
         /// Whether the right panel was open in the source tab
         right_panel_open: bool,
         /// Whether the right panel was maximized in the source tab

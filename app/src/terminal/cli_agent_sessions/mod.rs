@@ -110,14 +110,6 @@ pub enum CLIAgentInputEntrypoint {
 }
 
 impl CLIAgentSessionContext {
-    pub(crate) fn latest_user_prompt(&self) -> Option<String> {
-        self.query
-            .as_deref()
-            .map(str::trim)
-            .filter(|query| !query.is_empty())
-            .map(str::to_owned)
-    }
-
     /// Returns summary text suitable as a fallback title when no user prompt is available.
     pub(crate) fn title_like_text(&self) -> Option<String> {
         self.summary

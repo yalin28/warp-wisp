@@ -6,7 +6,6 @@ use super::OneTimeModalModel;
 use crate::appearance::Appearance;
 use crate::pane_group::PaneId;
 use crate::terminal::TerminalView;
-use crate::window_settings::WindowSettings;
 use crate::workspace::Workspace;
 use crate::workspace::tab_group::TabGroupId;
 
@@ -35,7 +34,6 @@ pub(super) struct WorkspaceMouseStates {
     pub(super) header_dimming: MouseStateHandle,
     #[cfg(not(feature = "warp_wisp"))]
     pub(super) right_panel_icon: MouseStateHandle,
-    pub(super) tools_panel_icon: MouseStateHandle,
     pub(super) command_palette: MouseStateHandle,
     #[cfg(target_family = "wasm")]
     pub(super) warp_logo: MouseStateHandle,
@@ -355,27 +353,10 @@ pub fn get_context_target_terminal_view(
         })
 }
 
-pub fn get_terminal_background_fill(
-    window_id: WindowId,
-    app: &AppContext,
-) -> warpui::elements::Fill {
+pub fn get_terminal_background_fill(app: &AppContext) -> warpui::elements::Fill {
     let theme = Appearance::as_ref(app).theme();
-    let terminal_opacity = get_terminal_background_opacity(window_id, app);
-    theme.background().with_opacity(terminal_opacity).into()
-}
-
-fn get_terminal_background_opacity(window_id: WindowId, app: &AppContext) -> u8 {
-    let theme = Appearance::as_ref(app).theme();
-    let background_opacity = WindowSettings::as_ref(app)
-        .background_opacity
-        .effective_opacity(window_id, app);
-
-    match theme.background_image() {
-        Some(img) => {
-            let opacity_ratio = background_opacity as f32 / 100.;
-            // Scale the overlay opacity with the background opacity ratio.
-            (((100 - img.opacity) as f32) * opacity_ratio) as u8
-        }
-        _ => background_opacity,
-    }
+    let opacity = theme
+        .background_image()
+        .map_or(100, |image| 100 - image.opacity);
+    theme.background().with_opacity(opacity).into()
 }

@@ -41,7 +41,6 @@ use crate::ui_components::icons;
 use crate::ui_components::window_focus_dimming::WindowFocusDimming;
 use crate::user_config::{WarpConfig, WarpConfigUpdateEvent, load_theme_configs, themes_dir};
 use crate::util::traffic_lights::{TrafficLightData, TrafficLightSide, traffic_light_data};
-use crate::window_settings::WindowSettings;
 use crate::workspace::PANEL_HEADER_HEIGHT;
 
 // All units in px
@@ -556,11 +555,10 @@ impl ThemeChooser {
     ) -> Box<dyn Element> {
         let mut margin_left = 16.;
 
-        let zoom_factor = WindowSettings::as_ref(app).zoom_level.as_zoom_factor();
         // Since this panel is always on the left, only account for left-side traffic lights.
         if let Some(width) = traffic_light_data
             .filter(|data| data.side == TrafficLightSide::Left)
-            .map(|data| data.width(zoom_factor))
+            .map(|data| data.width(1.))
         {
             margin_left += width;
         }

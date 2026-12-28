@@ -9,7 +9,6 @@ use warpui::elements::{
 use warpui::fonts::Weight;
 use warpui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use warpui::ui_components::slider::{Slider, SliderStateHandle};
 use warpui::ui_components::switch::{Switch, SwitchStateHandle};
 use warpui::ui_components::text_input::TextInput;
 use warpui::{AppContext, SingletonEntity, ViewContext, ViewHandle};
@@ -85,18 +84,6 @@ pub(super) fn action_button(
             .with_inner_padding(4.),
         )
         .build()
-}
-
-pub(super) fn settings_slider(appearance: &Appearance, handle: SliderStateHandle) -> Slider {
-    let slider = appearance.ui_builder().slider(handle);
-    if !warp_wisp::is_active() {
-        return slider;
-    }
-    let theme = appearance.theme();
-    slider
-        .with_thumb_size(14.)
-        .with_thumb_fill(theme.accent().into())
-        .with_track_fill(theme.foreground().with_opacity(15).into())
 }
 
 fn settings_menu() -> Menu<DropdownAction> {

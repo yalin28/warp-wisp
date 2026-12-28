@@ -41,8 +41,8 @@ use crate::ai::blocklist::{
 };
 use crate::appearance::Appearance;
 use crate::editor::{
-    EditorOptions, EditorView, Event as EditorEvent, PropagateAndNoOpEscapeKey,
-    PropagateAndNoOpNavigationKeys, PropagateHorizontalNavigationKeys, TextOptions,
+    EditorOptions, EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys,
+    PropagateHorizontalNavigationKeys, TextOptions,
 };
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::TelemetryEvent;
@@ -971,11 +971,11 @@ fn build_edit_editor(ctx: &mut ViewContext<QueuedPromptsPanelView>) -> ViewHandl
             autogrow: true,
             soft_wrap: true,
             text: text_options,
-            propagate_and_no_op_escape_key: PropagateAndNoOpEscapeKey::PropagateFirst,
+
             // Keep up/down inside the inline editor so they move the cursor between lines.
             propagate_and_no_op_vertical_navigation_keys: PropagateAndNoOpNavigationKeys::Never,
             propagate_horizontal_navigation_keys: PropagateHorizontalNavigationKeys::AtBoundary,
-            supports_vim_mode: true,
+
             ..Default::default()
         };
         EditorView::new(options, ctx)

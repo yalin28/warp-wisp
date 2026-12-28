@@ -115,8 +115,6 @@ impl LocalControlBridge {
             | ActionKind::SurfaceConversationListOpen
             | ActionKind::SurfaceLeftPanelToggle
             | ActionKind::SurfaceRightPanelToggle
-            | ActionKind::SurfaceVerticalTabsOpen
-            | ActionKind::SurfaceVerticalTabsToggle
             | ActionKind::FileOpen => app_state::handle(
                 &self.instance_id,
                 request.action.kind,
@@ -169,10 +167,7 @@ impl LocalControlBridge {
             ActionKind::AppearanceGet => settings_surfaces::appearance_get(ctx),
             ActionKind::AppearanceFontSizeIncrease
             | ActionKind::AppearanceFontSizeDecrease
-            | ActionKind::AppearanceFontSizeReset
-            | ActionKind::AppearanceZoomIncrease
-            | ActionKind::AppearanceZoomDecrease
-            | ActionKind::AppearanceZoomReset => {
+            | ActionKind::AppearanceFontSizeReset => {
                 metadata_config::appearance_mutation(&self.instance_id, request.action.kind, ctx)
             }
             ActionKind::SettingList => settings_surfaces::setting_list(&request.action, ctx),

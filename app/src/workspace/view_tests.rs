@@ -208,7 +208,6 @@ pub(crate) fn initialize_app(app: &mut App) {
 
     #[cfg(feature = "local_tty")]
     terminal::available_shells::register(app);
-    AltScreenReporting::register(app);
 
     #[cfg(enable_crash_recovery)]
     crate::crash_recovery::CrashRecovery::register_for_test(app);
@@ -261,54 +260,10 @@ pub(crate) fn mock_workspace(app: &mut App) -> ViewHandle<Workspace> {
     workspace
 }
 
-fn restored_workspace(
-    app: &mut App,
-    window_snapshot: crate::app_state::WindowSnapshot,
-) -> ViewHandle<Workspace> {
-    let global_resource_handles = GlobalResourceHandles::mock(app);
-    let (_, workspace) = app.add_window(WindowStyle::NotStealFocus, |ctx| {
-        Workspace::new(
-            global_resource_handles,
-            None,
-            NewWorkspaceSource::Restored {
-                window_snapshot,
-                block_lists: Arc::new(HashMap::new()),
-            },
-            ctx,
-        )
-    });
-    workspace
-}
-
-fn transferred_tab_workspace(
-    app: &mut App,
-    vertical_tabs_panel_open: bool,
-) -> ViewHandle<Workspace> {
-    let global_resource_handles = GlobalResourceHandles::mock(app);
-    let (_, workspace) = app.add_window(WindowStyle::NotStealFocus, |ctx| {
-        Workspace::new(
-            global_resource_handles,
-            None,
-            NewWorkspaceSource::TransferredTab {
-                source_window_id: ctx.window_id(),
-                tab_color: None,
-                custom_title: None,
-                left_panel_open: false,
-                vertical_tabs_panel_open,
-                right_panel_open: false,
-                is_right_panel_maximized: false,
-                is_tab_drag_preview: false,
-            },
-            ctx,
-        )
-    });
-    workspace
-}
-
 #[test]
 fn test_tab_bar_traffic_light_space_regression_for_resource_center_overlap() {
     // Regression for #10139: the Resource Center/right panel can be open on
-    // Windows/Linux, but vertical-tabs and right-panel state should not decide
+    // Windows/Linux, but right-panel state should not decide
     // whether the tab bar reserves space for titlebar controls.
     let cases = [
         (TrafficLightSide::Left, false),
@@ -513,61 +468,6 @@ fn test_tools_panel_preferences_activate_after_signup_and_ai_enablement() {
     });
 }
 
-fn assert_vertical_tabs_tools_panel_preserves_padding(config: HeaderToolbarChipSelection) {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-                report_if_error!(
-                    settings
-                        .header_toolbar_chip_selection
-                        .set_value(config, ctx)
-                );
-            });
-        });
-
-        let workspace = mock_workspace(&mut app);
-        workspace.update(&mut app, |workspace, ctx| {
-            let closed_padding = workspace.compute_tab_bar_left_padding(ctx);
-            assert!(
-                closed_padding > 0.,
-                "Vertical tabs should reserve traffic light padding"
-            );
-
-            workspace.open_left_panel(ctx);
-            assert_eq!(
-                workspace.compute_tab_bar_left_padding(ctx),
-                closed_padding,
-                "An open tools panel should still reserve traffic light padding in vertical tabs"
-            );
-        });
-    });
-}
-
-#[test]
-fn test_tools_panel_does_not_suppress_vertical_tab_bar_traffic_light_padding() {
-    let _vertical_tabs_guard = FeatureFlag::VerticalTabs.override_enabled(true);
-    for config in [
-        HeaderToolbarChipSelection::Custom {
-            left: vec![],
-            right: vec![
-                HeaderToolbarItemKind::TabsPanel,
-                HeaderToolbarItemKind::ToolsPanel,
-                HeaderToolbarItemKind::CodeReview,
-            ],
-        },
-        HeaderToolbarChipSelection::Custom {
-            left: vec![
-                HeaderToolbarItemKind::TabsPanel,
-                HeaderToolbarItemKind::ToolsPanel,
-            ],
-            right: vec![HeaderToolbarItemKind::CodeReview],
-        },
-    ] {
-        assert_vertical_tabs_tools_panel_preserves_padding(config);
-    }
-}
 /// Regression test for the handoff model carry-over: the copy must preserve
 /// the source pane's explicit selection M even when M equals the destination
 /// pane's current profile default — the case where re-normalizing the resolved
@@ -1703,14 +1603,8 @@ fn test_close_tab_confirmation_dialog() {
 
 #[test]
 fn test_close_active_horizontal_tab_activates_tab_to_right() {
-    let _vertical_tabs_guard = FeatureFlag::VerticalTabs.override_enabled(true);
     App::test((), |mut app| async move {
         initialize_app(&mut app);
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(false, ctx));
-            });
-        });
 
         let workspace = mock_workspace(&mut app);
 
@@ -1731,14 +1625,8 @@ fn test_close_active_horizontal_tab_activates_tab_to_right() {
 
 #[test]
 fn test_close_last_horizontal_tab_activates_tab_to_left() {
-    let _vertical_tabs_guard = FeatureFlag::VerticalTabs.override_enabled(true);
     App::test((), |mut app| async move {
         initialize_app(&mut app);
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(false, ctx));
-            });
-        });
 
         let workspace = mock_workspace(&mut app);
 
@@ -1753,62 +1641,6 @@ fn test_close_last_horizontal_tab_activates_tab_to_left() {
             assert_eq!(workspace.tab_count(), 2);
             assert_eq!(workspace.active_tab_index(), 1);
             assert_eq!(workspace.active_tab_pane_group().id(), tab_to_left_id);
-        });
-    });
-}
-
-#[test]
-fn test_close_active_vertical_tab_activates_tab_below() {
-    let _vertical_tabs_guard = FeatureFlag::VerticalTabs.override_enabled(true);
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-            });
-        });
-
-        let workspace = mock_workspace(&mut app);
-
-        workspace.update(&mut app, |workspace, ctx| {
-            workspace.add_terminal_tab(false, ctx);
-            workspace.add_terminal_tab(false, ctx);
-            let tab_below_id = workspace.get_pane_group_view(2).unwrap().id();
-
-            workspace.activate_tab(1, ctx);
-            workspace.close_tab(1, true, true, ctx);
-
-            assert_eq!(workspace.tab_count(), 2);
-            assert_eq!(workspace.active_tab_index(), 1);
-            assert_eq!(workspace.active_tab_pane_group().id(), tab_below_id);
-        });
-    });
-}
-
-#[test]
-fn test_close_last_vertical_tab_activates_tab_above() {
-    let _vertical_tabs_guard = FeatureFlag::VerticalTabs.override_enabled(true);
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-            });
-        });
-
-        let workspace = mock_workspace(&mut app);
-
-        workspace.update(&mut app, |workspace, ctx| {
-            workspace.add_terminal_tab(false, ctx);
-            workspace.add_terminal_tab(false, ctx);
-            let tab_above_id = workspace.get_pane_group_view(1).unwrap().id();
-
-            workspace.activate_tab(2, ctx);
-            workspace.close_tab(2, true, true, ctx);
-
-            assert_eq!(workspace.tab_count(), 2);
-            assert_eq!(workspace.active_tab_index(), 1);
-            assert_eq!(workspace.active_tab_pane_group().id(), tab_above_id);
         });
     });
 }
@@ -2518,7 +2350,7 @@ fn add_get_started_tab(workspace: &mut Workspace, ctx: &mut ViewContext<Workspac
     workspace.add_tab_with_pane_layout(
         PanesLayout::Snapshot(Box::new(PaneNodeSnapshot::Leaf(LeafSnapshot {
             is_focused: true,
-            custom_vertical_tabs_title: None,
+            custom_pane_title: None,
             contents: LeafContents::GetStarted,
         }))),
         Arc::new(HashMap::<PaneUuid, Vec<SerializedBlockListItem>>::new()),
@@ -2740,270 +2572,6 @@ fn test_left_panel_window_scoped_disabled_keeps_per_tab_state() {
     });
 }
 
-fn enable_vertical_tabs_for_test() -> impl Drop {
-    // Mockito must initialize its runtime before workspace background tasks start.
-    drop(ChannelState::mock_server());
-    FeatureFlag::VerticalTabs.override_enabled(true)
-}
-
-#[test]
-fn test_vertical_tabs_panel_visibility_restores_from_window_snapshot() {
-    let _vertical_tabs_guard = enable_vertical_tabs_for_test();
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-            });
-        });
-
-        let workspace = mock_workspace(&mut app);
-
-        let closed_snapshot = workspace.update(&mut app, |workspace, ctx| {
-            workspace.vertical_tabs_panel_open = false;
-            workspace.snapshot(ctx.window_id(), false, ctx)
-        });
-        let open_snapshot = workspace.update(&mut app, |workspace, ctx| {
-            workspace.vertical_tabs_panel_open = true;
-            workspace.snapshot(ctx.window_id(), false, ctx)
-        });
-
-        let restored_closed = restored_workspace(&mut app, closed_snapshot);
-        let restored_open = restored_workspace(&mut app, open_snapshot);
-
-        restored_closed.read(&app, |workspace, _| {
-            assert!(!workspace.vertical_tabs_panel_open);
-        });
-        restored_open.read(&app, |workspace, _| {
-            assert!(workspace.vertical_tabs_panel_open);
-        });
-    });
-}
-
-#[test]
-fn test_open_vertical_tabs_panel_is_idempotent() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        let workspace = mock_workspace(&mut app);
-
-        workspace.update(&mut app, |workspace, ctx| {
-            workspace.vertical_tabs_panel_open = false;
-            workspace.handle_action(&WorkspaceAction::OpenVerticalTabsPanel, ctx);
-            assert!(workspace.vertical_tabs_panel_open);
-
-            workspace.handle_action(&WorkspaceAction::OpenVerticalTabsPanel, ctx);
-            assert!(workspace.vertical_tabs_panel_open);
-        });
-    });
-}
-
-#[test]
-fn test_vertical_tabs_panel_restored_open_when_show_in_restored_windows_enabled() {
-    let _vertical_tabs_guard = enable_vertical_tabs_for_test();
-
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-                report_if_error!(
-                    settings
-                        .show_vertical_tab_panel_in_restored_windows
-                        .set_value(true, ctx)
-                );
-            });
-        });
-
-        let workspace = mock_workspace(&mut app);
-
-        let closed_snapshot = workspace.update(&mut app, |workspace, ctx| {
-            workspace.vertical_tabs_panel_open = false;
-            workspace.snapshot(ctx.window_id(), false, ctx)
-        });
-
-        let restored = restored_workspace(&mut app, closed_snapshot);
-        restored.read(&app, |workspace, _| {
-            assert!(workspace.vertical_tabs_panel_open);
-        });
-    });
-}
-
-#[test]
-fn test_vertical_tabs_panel_closed_when_disabled_even_if_persisted_open() {
-    // Regression for #9505: when `vertical_tabs_panel_open=true` is persisted
-    // and the user then disables vertical tabs, restoring the workspace must
-    // not honor the stale snapshot — otherwise a dismiss underlay paints over
-    // the window and silently swallows every click.
-    let _vertical_tabs_guard = enable_vertical_tabs_for_test();
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        // Snapshot the workspace with the panel open while vertical tabs are enabled.
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-            });
-        });
-        let workspace = mock_workspace(&mut app);
-        let open_snapshot = workspace.update(&mut app, |workspace, ctx| {
-            workspace.vertical_tabs_panel_open = true;
-            workspace.snapshot(ctx.window_id(), false, ctx)
-        });
-
-        // Disable vertical tabs, then restore. The panel must stay closed.
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(false, ctx));
-            });
-        });
-        let transferred = transferred_tab_workspace(&mut app, true);
-        transferred.read(&app, |workspace, _| {
-            assert!(!workspace.vertical_tabs_panel_open);
-        });
-        let restored = restored_workspace(&mut app, open_snapshot);
-        restored.read(&app, |workspace, _| {
-            assert!(!workspace.vertical_tabs_panel_open);
-        });
-    });
-}
-
-#[test]
-fn test_vertical_tabs_panel_defaults_open_for_new_window_when_vertical_tabs_enabled() {
-    let _vertical_tabs_guard = enable_vertical_tabs_for_test();
-
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-            });
-        });
-
-        let workspace = mock_workspace(&mut app);
-
-        workspace.read(&app, |workspace, _| {
-            assert!(workspace.vertical_tabs_panel_open);
-        });
-    });
-}
-
-#[test]
-fn test_vertical_tabs_panel_inherits_transferred_tab_source_window_state() {
-    let _vertical_tabs_guard = enable_vertical_tabs_for_test();
-
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-            });
-        });
-
-        let transferred_closed = transferred_tab_workspace(&mut app, false);
-        let transferred_open = transferred_tab_workspace(&mut app, true);
-
-        transferred_closed.read(&app, |workspace, _| {
-            assert!(!workspace.vertical_tabs_panel_open);
-        });
-        transferred_open.read(&app, |workspace, _| {
-            assert!(workspace.vertical_tabs_panel_open);
-        });
-    });
-}
-
-#[test]
-fn test_vertical_tabs_panel_auto_shows_when_setting_enabled() {
-    let _vertical_tabs_guard = enable_vertical_tabs_for_test();
-
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let workspace = mock_workspace(&mut app);
-
-        workspace.read(&app, |workspace, _| {
-            assert!(!workspace.vertical_tabs_panel_open);
-        });
-
-        // Enabling vertical tabs should auto-open the panel.
-        workspace.update(&mut app, |_, ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-            });
-        });
-        workspace.read(&app, |workspace, _| {
-            assert!(workspace.vertical_tabs_panel_open);
-        });
-
-        // Disabling vertical tabs should auto-close the panel.
-        workspace.update(&mut app, |_, ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(false, ctx));
-            });
-        });
-        workspace.read(&app, |workspace, _| {
-            assert!(!workspace.vertical_tabs_panel_open);
-        });
-    });
-}
-
-#[test]
-fn test_active_tab_bar_position_id_tracks_layout() {
-    // Cross-window drag hit-testing (`tab_bar_rects_for_window`) targets only
-    // the active tab presentation. Regression guard for the bug where the
-    // inactive horizontal bar registered as a drop zone while vertical tabs
-    // were enabled, lighting up a spurious placeholder over the top bar.
-    let _vertical_tabs_guard = FeatureFlag::VerticalTabs.override_enabled(true);
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        // Horizontal tabs (setting off): the horizontal bar is the drop zone.
-        app.read(|ctx| {
-            assert_eq!(active_tab_bar_position_id(ctx), TAB_BAR_POSITION_ID);
-        });
-
-        // Vertical tabs (setting on): only the vertical panel is the drop zone,
-        // so the horizontal bar no longer registers as a cross-window target.
-        app.update(|ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-            });
-        });
-        app.read(|ctx| {
-            assert_eq!(
-                active_tab_bar_position_id(ctx),
-                VERTICAL_TABS_PANEL_POSITION_ID
-            );
-        });
-    });
-}
-
-#[test]
-fn test_toggle_tab_configs_menu_opens_vertical_tabs_panel_and_menu() {
-    let _vertical_tabs_guard = FeatureFlag::VerticalTabs.override_enabled(true);
-
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let workspace = mock_workspace(&mut app);
-
-        workspace.update(&mut app, |workspace, ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-            });
-            workspace.vertical_tabs_panel_open = true;
-        });
-        workspace.update(&mut app, |workspace, ctx| {
-            workspace.vertical_tabs_panel_open = false;
-            workspace.show_new_session_dropdown_menu = None;
-
-            workspace.handle_action(&WorkspaceAction::ToggleTabConfigsMenu, ctx);
-
-            assert!(workspace.vertical_tabs_panel_open);
-            assert!(workspace.show_new_session_dropdown_menu.is_some());
-        });
-    });
-}
-
 #[test]
 fn test_toggle_tab_configs_menu_keyboard_shortcut_selects_top_item() {
     let _tab_configs_guard = FeatureFlag::TabConfigs.override_enabled(true);
@@ -3184,29 +2752,6 @@ fn test_open_tab_config_with_params_uses_explicit_title_template() {
                     .custom_title(ctx),
                 Some("mesa-coyote".to_string())
             );
-        });
-    });
-}
-#[test]
-fn test_toggle_tab_configs_menu_does_not_change_vertical_tabs_panel_in_horizontal_mode() {
-    let _vertical_tabs_guard = FeatureFlag::VerticalTabs.override_enabled(true);
-
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let workspace = mock_workspace(&mut app);
-
-        workspace.update(&mut app, |workspace, ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(settings.use_vertical_tabs.set_value(false, ctx));
-            });
-            workspace.vertical_tabs_panel_open = true;
-            workspace.show_new_session_dropdown_menu = None;
-
-            workspace.handle_action(&WorkspaceAction::ToggleTabConfigsMenu, ctx);
-
-            assert!(workspace.vertical_tabs_panel_open);
-            assert!(workspace.show_new_session_dropdown_menu.is_some());
         });
     });
 }
@@ -3480,35 +3025,6 @@ fn test_worktree_sidecar_hides_linked_worktrees_from_repo_list() {
 }
 
 #[test]
-fn test_vertical_tabs_context_menu_does_not_show_hover_only_tab_bar() {
-    let _full_screen_zen_mode_guard = FeatureFlag::FullScreenZenMode.override_enabled(true);
-    let _vertical_tabs_guard = FeatureFlag::VerticalTabs.override_enabled(true);
-
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let workspace = mock_workspace(&mut app);
-
-        workspace.update(&mut app, |workspace, ctx| {
-            TabSettings::handle(ctx).update(ctx, |settings, ctx| {
-                report_if_error!(
-                    settings
-                        .workspace_decoration_visibility
-                        .set_value(WorkspaceDecorationVisibility::OnHover, ctx)
-                );
-                report_if_error!(settings.use_vertical_tabs.set_value(true, ctx));
-            });
-            workspace.vertical_tabs_panel_open = true;
-
-            workspace.show_tab_right_click_menu =
-                Some((0, TabContextMenuAnchor::Pointer(Vector2F::zero())));
-
-            assert_eq!(workspace.tab_bar_mode(ctx), ShowTabBar::Hidden);
-        });
-    });
-}
-
-#[test]
 fn test_standard_tab_context_menu_shows_hover_only_tab_bar() {
     let _full_screen_zen_mode_guard = FeatureFlag::FullScreenZenMode.override_enabled(true);
 
@@ -3525,8 +3041,7 @@ fn test_standard_tab_context_menu_shows_hover_only_tab_bar() {
                         .set_value(WorkspaceDecorationVisibility::OnHover, ctx)
                 );
             });
-            workspace.show_tab_right_click_menu =
-                Some((0, TabContextMenuAnchor::Pointer(Vector2F::zero())));
+            workspace.show_tab_right_click_menu = Some((0, Vector2F::zero()));
 
             assert_eq!(workspace.tab_bar_mode(ctx), ShowTabBar::Stacked);
         });

@@ -98,7 +98,6 @@ fn wisp_schema_only_advertises_local_controls() {
         "/properties/system/properties/linux_selection_clipboard",
         #[cfg(target_os = "macos")]
         "/properties/system/properties/preferred_graphics_backend",
-        "/properties/appearance/properties/vertical_tabs/properties/hide_title_bar_search_bar",
         "/properties/appearance/properties/tabs/properties/header_toolbar_chip_selection",
         "/properties/code/properties/editor/properties/show_code_review_button",
         "/properties/code/properties/editor/properties/show_code_review_diff_stats",
@@ -118,6 +117,8 @@ fn wisp_schema_only_advertises_local_controls() {
         assert!(wisp.pointer(pointer).is_none(), "{pointer}");
     }
     for pointer in [
+        "/properties/appearance/properties/cursor/properties/color",
+        "/properties/appearance/properties/cursor/properties/thickness",
         "/properties/general/properties/language",
         "/properties/appearance/properties/tabs/properties/show_indicators_button",
         "/properties/terminal/properties/input/properties/autosuggestions",
@@ -162,5 +163,34 @@ fn surface_annotation_matches_setting_schema_entry_metadata() {
             "unexpected surface annotation for {}",
             entry.storage_key
         );
+    }
+}
+
+#[test]
+fn retired_controls_are_absent_from_desktop_settings() {
+    let json = settings_schema_json(|flag| flag == FeatureFlag::WarpWisp).unwrap();
+    let schema: serde_json::Value = serde_json::from_str(&json).unwrap();
+    for key in [
+        "appearance.panes.focus_pane_on_hover",
+        "appearance.tabs.preserve_active_tab_color",
+        "appearance.tabs.tab_close_button_position",
+        "appearance.text.ligature_rendering_enabled",
+        "appearance.vertical_tabs",
+        "appearance.window.override_blur",
+        "appearance.window.override_opacity",
+        "appearance.window.zoom_level",
+        "general.preserve_input_focus_on_block_selection",
+        "terminal.focus_reporting_enabled",
+        "terminal.input.alias_expansion_enabled",
+        "terminal.input.autosuggestions.show_ignore_button",
+        "terminal.input.middle_click_paste_enabled",
+        "terminal.mouse_reporting_enabled",
+        "terminal.scroll_reporting_enabled",
+        "text_editing.vim_mode_enabled",
+        "text_editing.vim_status_bar",
+        "text_editing.vim_unnamed_system_clipboard",
+    ] {
+        let path = format!("/properties/{}", key.replace('.', "/properties/"));
+        assert!(schema.pointer(&path).is_none(), "{key}");
     }
 }

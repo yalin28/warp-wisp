@@ -26,7 +26,6 @@ use crate::localization;
 use crate::root_view::OpenLaunchConfigArg;
 use crate::server::telemetry::LaunchConfigUiLocation;
 use crate::settings::{BlockVisibilitySettings, DebugSettings, SelectionSettings};
-use crate::terminal::alt_screen_reporting::AltScreenReporting;
 use crate::terminal::session_settings::SessionSettings;
 use crate::terminal::settings::{SpacingMode, TerminalSettings};
 use crate::undo_close::UndoCloseStack;
@@ -404,53 +403,6 @@ fn make_new_view_menu(ctx: &AppContext) -> Menu {
         updateable_custom_item_without_checkmark(CustomAction::History, ctx),
         updateable_custom_item_without_checkmark(CustomAction::CommandSearch, ctx),
         updateable_custom_item_without_checkmark(CustomAction::Workflows, ctx),
-        MenuItem::Separator,
-        MenuItem::Custom(CustomMenuItem::new(
-            &menu_text("Toggle Mouse Reporting"),
-            move |ctx| {
-                ctx.dispatch_global_action("workspace:toggle_mouse_reporting", &());
-            },
-            move |_props, ctx| {
-                let mouse_reporting_enabled = AltScreenReporting::handle(ctx)
-                    .as_ref(ctx)
-                    .mouse_reporting_enabled
-                    .value();
-                MenuItemPropertyChanges {
-                    checked: Some(*mouse_reporting_enabled),
-                    ..Default::default()
-                }
-            },
-            None,
-        )),
-        MenuItem::Custom(CustomMenuItem::new(
-            &menu_text("Toggle Scroll Reporting"),
-            move |ctx| {
-                ctx.dispatch_global_action("workspace:toggle_scroll_reporting", &());
-            },
-            move |_props, ctx| {
-                let reporting = AltScreenReporting::handle(ctx).as_ref(ctx);
-                MenuItemPropertyChanges {
-                    disabled: Some(!*reporting.mouse_reporting_enabled.value()),
-                    checked: Some(*reporting.scroll_reporting_enabled.value()),
-                    ..Default::default()
-                }
-            },
-            None,
-        )),
-        MenuItem::Custom(CustomMenuItem::new(
-            &menu_text("Toggle Focus Reporting"),
-            move |ctx| {
-                ctx.dispatch_global_action("workspace:toggle_focus_reporting", &());
-            },
-            move |_props, ctx| {
-                let reporting = AltScreenReporting::handle(ctx).as_ref(ctx);
-                MenuItemPropertyChanges {
-                    checked: Some(*reporting.focus_reporting_enabled.value()),
-                    ..Default::default()
-                }
-            },
-            None,
-        )),
     ]);
 
     let is_compact_mode = matches!(
@@ -484,19 +436,11 @@ fn make_new_view_menu(ctx: &AppContext) -> Menu {
         MenuItem::Separator,
     ]);
 
-    if FeatureFlag::UIZoom.is_enabled() {
-        items.extend([
-            updateable_custom_item_without_checkmark(CustomAction::IncreaseZoom, ctx),
-            updateable_custom_item_without_checkmark(CustomAction::DecreaseZoom, ctx),
-            updateable_custom_item_without_checkmark(CustomAction::ResetZoom, ctx),
-        ]);
-    } else {
-        items.extend([
-            updateable_custom_item_without_checkmark(CustomAction::IncreaseFontSize, ctx),
-            updateable_custom_item_without_checkmark(CustomAction::DecreaseFontSize, ctx),
-            updateable_custom_item_without_checkmark(CustomAction::ResetFontSize, ctx),
-        ]);
-    }
+    items.extend([
+        updateable_custom_item_without_checkmark(CustomAction::IncreaseFontSize, ctx),
+        updateable_custom_item_without_checkmark(CustomAction::DecreaseFontSize, ctx),
+        updateable_custom_item_without_checkmark(CustomAction::ResetFontSize, ctx),
+    ]);
 
     Menu::new(menu_text("View"), items)
 }

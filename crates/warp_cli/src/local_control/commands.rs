@@ -107,20 +107,6 @@ pub(super) fn run_surface_command(
         SurfaceCommand::RightPanel(command) => {
             run_surface_toggle_command(command, ActionKind::SurfaceRightPanelToggle, output_format)
         }
-        SurfaceCommand::VerticalTabs(command) => match command {
-            SurfaceOpenToggleCommand::Open(args) => run_action_with_params(
-                args,
-                ActionKind::SurfaceVerticalTabsOpen,
-                EmptyParams {},
-                output_format,
-            ),
-            SurfaceOpenToggleCommand::Toggle(args) => run_action_with_params(
-                args,
-                ActionKind::SurfaceVerticalTabsToggle,
-                EmptyParams {},
-                output_format,
-            ),
-        },
     }
 }
 
@@ -597,15 +583,6 @@ pub(super) fn run_appearance_command(
         }
         AppearanceCommand::FontSizeReset(args) => {
             run_action(args, ActionKind::AppearanceFontSizeReset, output_format)
-        }
-        AppearanceCommand::ZoomIncrease(args) => {
-            run_action(args, ActionKind::AppearanceZoomIncrease, output_format)
-        }
-        AppearanceCommand::ZoomDecrease(args) => {
-            run_action(args, ActionKind::AppearanceZoomDecrease, output_format)
-        }
-        AppearanceCommand::ZoomReset(args) => {
-            run_action(args, ActionKind::AppearanceZoomReset, output_format)
         }
     }
 }

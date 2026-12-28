@@ -18,7 +18,6 @@ mod block_list_settings;
 
 mod alias;
 pub(crate) mod alt_screen;
-pub mod alt_screen_reporting;
 mod audible_bell;
 pub use audible_bell::AudibleBell;
 pub mod available_shells;
@@ -44,7 +43,6 @@ pub mod history;
 pub mod input;
 pub mod keys;
 pub mod keys_settings;
-pub mod ligature_settings;
 mod line_editor_status;
 pub mod links;
 #[cfg(all(not(target_family = "wasm"), feature = "local_tty"))]

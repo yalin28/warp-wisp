@@ -436,10 +436,6 @@ pub enum SurfaceCommand {
     /// Toggle the right panel.
     #[command(subcommand)]
     RightPanel(SurfaceToggleCommand),
-
-    /// Open or toggle vertical tabs.
-    #[command(subcommand)]
-    VerticalTabs(SurfaceOpenToggleCommand),
 }
 
 #[derive(Debug, Clone, Subcommand)]
@@ -509,15 +505,6 @@ pub enum AppearanceCommand {
 
     /// Reset terminal font size.
     FontSizeReset(TargetArgs),
-
-    /// Increase UI zoom.
-    ZoomIncrease(TargetArgs),
-
-    /// Decrease UI zoom.
-    ZoomDecrease(TargetArgs),
-
-    /// Reset UI zoom.
-    ZoomReset(TargetArgs),
 }
 
 #[derive(Debug, Clone, Subcommand)]

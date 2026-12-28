@@ -5,11 +5,9 @@ use std::time::Duration;
 use std::{cmp, mem};
 
 use instant::Instant;
-use itertools::Itertools;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{Vector2F, vec2f};
 use smallvec::SmallVec;
-use vim::vim::{MotionType, VimMode};
 use warp_core::features::FeatureFlag;
 use warp_core::ui::appearance::DEFAULT_UI_FONT_SIZE;
 use warp_errors::report_error;
@@ -44,10 +42,9 @@ use crate::appearance::Appearance;
 use crate::editor::accept_autosuggestion_keybinding_view::{
     AUTOSUGGESTION_HINT_MINIMUM_HEIGHT, AcceptAutosuggestionKeybinding,
 };
-use crate::editor::autosuggestion_ignore_view::AutosuggestionIgnore;
 use crate::editor::position_id_for_first_cursor;
 use crate::editor::view::AutosuggestionLocation;
-use crate::settings::CursorDisplayType;
+use crate::settings::{AppEditorSettings, CursorDisplayType};
 use crate::themes::theme::Fill;
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
@@ -153,8 +150,6 @@ pub struct EditorDecoratorElements {
 /// The origin and width of the cursor vary based on its position in the buffer.
 struct CursorData {
     origin: Vector2F,
-    /// The block cursor is used in Vim's normal mode and visual mode. The cursor should take on
-    /// the exact width of the glyph it's on, so it may vary per-cursor.
     block_cursor_width: f32,
     color: Fill,
     /// Used to map the cursor data to its corresponding selections.
@@ -187,7 +182,7 @@ pub struct EditorElement {
     layout: Option<LayoutState>,
     paint: Option<PaintState>,
     mouse_state: CommandXRayMouseStateHandle,
-    preferred_cursor_type: CursorDisplayType,
+    preferred_cursor_type: Option<CursorDisplayType>,
     soft_wrap: bool,
     /// Whether the placeholder text should soft wrap
     placeholder_soft_wrap: bool,
@@ -196,10 +191,8 @@ pub struct EditorElement {
     /// or without soft wrapping).
     soft_wrap_state: SoftWrapState,
     autosuggestion_shortcut_icon: Option<Box<dyn Element>>,
-    autosuggestion_ignore_icon: Option<Box<dyn Element>>,
     cycle_next_command_hint: Option<Box<dyn Element>>,
 
-    vim_mode: Option<VimMode>,
     text_colors: TextColors,
     editor_decorator_elements: EditorDecoratorElements,
     local_selection_data: LocalDrawableSelectionData,
@@ -216,7 +209,6 @@ impl EditorElement {
         soft_wrap: bool,
         soft_wrap_state: SoftWrapState,
         placeholder_soft_wrap: bool,
-        vim_mode: Option<VimMode>,
         text_colors: TextColors,
         editor_decorator_elements: EditorDecoratorElements,
         local_selection_data: LocalDrawableSelectionData,
@@ -242,13 +234,11 @@ impl EditorElement {
             placeholder_soft_wrap,
             soft_wrap_state,
             autosuggestion_shortcut_icon: None,
-            autosuggestion_ignore_icon: None,
-            vim_mode,
             text_colors,
             editor_decorator_elements,
             local_selection_data,
             remote_selections_data,
-            preferred_cursor_type: cursor_display_type.unwrap_or_default(),
+            preferred_cursor_type: cursor_display_type,
             cycle_next_command_hint: None,
         }
     }
@@ -573,11 +563,7 @@ impl EditorElement {
 
     fn typed_characters(&self, chars: &str, ctx: &mut EventContext) -> bool {
         if self.view_snapshot.is_focused {
-            if self.vim_mode.is_some() {
-                ctx.dispatch_typed_action(EditorAction::VimUserInsert(UserInput::new(chars)));
-            } else {
-                ctx.dispatch_typed_action(EditorAction::UserInsert(UserInput::new(chars)));
-            }
+            ctx.dispatch_typed_action(EditorAction::UserInsert(UserInput::new(chars)));
 
             return true;
         }
@@ -779,6 +765,7 @@ impl EditorElement {
     /// Draws cursors and avatars for local and remote peers.
     fn draw_cursors(
         cursor_display_type: CursorDisplayType,
+        thickness: Option<f32>,
         cursors: SmallVec<[CursorData; 32]>,
         view_snapshot: &ViewSnapshot,
         remote_selections_data: &mut HashMap<ReplicaId, RemoteDrawableSelectionData>,
@@ -799,12 +786,17 @@ impl EditorElement {
                     cursor.block_cursor_width
                 }
                 _ if !is_local => REMOTE_BEAM_CURSOR_WIDTH_PX,
-                _ => BEAM_CURSOR_WIDTH_PX,
+                _ => thickness.unwrap_or(BEAM_CURSOR_WIDTH_PX),
             };
             let mut cursor_rect = RectF::new(cursor.origin, vec2f(cursor_width, cursor_height));
 
             if cursor_display_type == CursorDisplayType::Underline {
-                cursor_rect.set_origin_y(cursor_rect.origin_y() + view_snapshot.font_size);
+                let height = if is_local { thickness } else { None }
+                    .unwrap_or((cursor_height - view_snapshot.font_size).max(1.));
+                cursor_rect = RectF::new(
+                    cursor.origin + vec2f(0., cursor_height - height),
+                    vec2f(cursor_width, height),
+                );
             };
 
             ctx.scene
@@ -885,7 +877,6 @@ impl EditorElement {
         let scroll_top = self.scroll_position().y() * line_parameters.line_height;
         let visible_end_row =
             ((scroll_top + bounds.height()) / line_parameters.line_height).ceil() as u32;
-        let vim_visual_tails = view_snapshot.vim_visual_tails(app).collect_vec();
 
         let mut cursors = SmallVec::<[CursorData; 32]>::new();
 
@@ -1063,81 +1054,6 @@ impl EditorElement {
                                 first_visible_row,
                                 colors.selection,
                                 &selection_to_draw,
-                                line_parameters.line_height,
-                                line_layout,
-                                layout,
-                                ctx,
-                            );
-                        }
-                    }
-                } else if let Some(VimMode::Visual(motion_type)) = self.vim_mode {
-                    // If we're in Vim visual mode, render the visual mode selection which isn't
-                    // the same as the [`crate::editor::view::Selection`].
-                    let Some(visual_tail) = vim_visual_tails.get(i) else {
-                        continue;
-                    };
-                    let Some(visual_tail) = layout
-                        .frame_layouts
-                        .to_soft_wrap_point(*visual_tail, clamp_direction)
-                    else {
-                        continue;
-                    };
-                    let mut visual_range = visual_tail..selection.end;
-                    if visual_range.start > visual_range.end {
-                        mem::swap(&mut visual_range.start, &mut visual_range.end)
-                    }
-                    match motion_type {
-                        // In charwise visual mode, add 1 to account for the fact that the char
-                        // under the block cursor gets included in the selection range.
-                        MotionType::Charwise => *visual_range.end.column_mut() += 1,
-                        // In linewise visual mode, extend the start and end points to the start
-                        // and end of the line respectively.
-                        MotionType::Linewise => {
-                            // This calculation must be done in "DisplayPoint-space" since visual
-                            // line mode doesn't respect soft wrap in Vim.
-                            let mut start =
-                                layout.frame_layouts.to_display_point(visual_range.start);
-                            let mut end = layout.frame_layouts.to_display_point(visual_range.end);
-
-                            // Move the start to the beginning of the line, always column 0.
-                            *start.point.column_mut() = 0;
-
-                            // Moving to the line end is the same as setting the column to the
-                            // "line length" value.
-                            let buffer = self.view_snapshot.editor_model.as_ref(app).buffer(app);
-                            if let Ok(len) = buffer.line_len(end.point.row()) {
-                                *end.point.column_mut() = len;
-                            }
-
-                            // Back to "soft-wrap-space" for the visual range painting.
-                            if let Some(start) = layout
-                                .frame_layouts
-                                .to_soft_wrap_point(start.point, start.clamp_direction)
-                                && let Some(end) = layout
-                                    .frame_layouts
-                                    .to_soft_wrap_point(end.point, end.clamp_direction)
-                            {
-                                visual_range = start..end;
-                            }
-                        }
-                    }
-
-                    let visible_selection_range = Self::visible_selection_range(
-                        &mut visual_range,
-                        visible_start,
-                        visible_end,
-                    );
-                    for row in visible_selection_range {
-                        let Some(line_layout) = layout.frame_layouts.get_line(row as usize) else {
-                            continue;
-                        };
-                        if marked_text_state == MarkedTextState::Inactive {
-                            self.draw_selection(
-                                content_origin,
-                                row,
-                                first_visible_row,
-                                colors.selection,
-                                &visual_range,
                                 line_parameters.line_height,
                                 line_layout,
                                 layout,
@@ -1396,9 +1312,7 @@ impl EditorElement {
     pub fn with_input_editor_icons(
         mut self,
         accept_autosuggestion_keybinding: &ViewHandle<AcceptAutosuggestionKeybinding>,
-        autosuggestion_ignore: &ViewHandle<AutosuggestionIgnore>,
         show_autosuggestion_keybinding_hint: bool,
-        show_autosuggestion_ignore_button: bool,
         is_cycling: bool,
         ctx: &AppContext,
     ) -> Self {
@@ -1411,12 +1325,6 @@ impl EditorElement {
             if show_autosuggestion_keybinding_hint {
                 self.autosuggestion_shortcut_icon =
                     Some(ChildView::new(accept_autosuggestion_keybinding).finish());
-            }
-            if show_autosuggestion_ignore_button
-                && FeatureFlag::AllowIgnoringInputSuggestions.is_enabled()
-            {
-                self.autosuggestion_ignore_icon =
-                    Some(ChildView::new(autosuggestion_ignore).finish());
             }
         }
         // If the input buffer is empty, down arrow cycles suggestions.
@@ -1461,15 +1369,8 @@ impl EditorElement {
             .finish()
     }
 
-    /// Takes into account whether or not we're in Vim mode to determine the cursor type.
     fn get_cursor_type(&self) -> CursorDisplayType {
-        self.vim_mode
-            .map(|vim_mode| match vim_mode {
-                VimMode::Normal | VimMode::Visual(_) => CursorDisplayType::Block,
-                VimMode::Replace => CursorDisplayType::Underline,
-                VimMode::Insert => CursorDisplayType::Bar,
-            })
-            .unwrap_or(self.preferred_cursor_type)
+        self.preferred_cursor_type.unwrap_or_default()
     }
 }
 
@@ -1631,12 +1532,8 @@ impl Element for EditorElement {
             if let Some(element) = self.autosuggestion_shortcut_icon.as_mut() {
                 element.layout(constraint, ctx, app);
             }
-            if let Some(element) = self.autosuggestion_ignore_icon.as_mut() {
-                element.layout(constraint, ctx, app);
-            }
         } else {
             self.autosuggestion_shortcut_icon = None;
-            self.autosuggestion_ignore_icon = None;
         }
 
         // The first line of the suggestion lines is rendered on the same line as the last line
@@ -1655,14 +1552,6 @@ impl Element for EditorElement {
                 // Add width for the padding and the icon width.
                 width_with_icons += AUTOSUGGESTION_HINT_PADDING
                     + autosuggestion_shortcut_icon
-                        .size()
-                        .expect("should have size")
-                        .x();
-            }
-            if let Some(autosuggestion_ignore_icon) = self.autosuggestion_ignore_icon.as_ref() {
-                // Add width for the padding and the ignore icon width.
-                width_with_icons += AUTOSUGGESTION_HINT_PADDING
-                    + autosuggestion_ignore_icon
                         .size()
                         .expect("should have size")
                         .x();
@@ -1802,8 +1691,13 @@ impl Element for EditorElement {
                 app,
             );
 
+            let thickness = self
+                .preferred_cursor_type
+                .and_then(|_| AppEditorSettings::as_ref(app).terminal_cursor_thickness())
+                .map(f32::from);
             Self::draw_cursors(
                 self.get_cursor_type(),
+                thickness,
                 cursors,
                 view_snapshot,
                 &mut self.remote_selections_data,
@@ -1904,24 +1798,10 @@ impl Element for EditorElement {
                     )
                 });
 
-            let mut current_icon_x_offset = 0.;
             if let Some((position, element)) =
                 next_icon_origin_without_padding.zip(self.autosuggestion_shortcut_icon.as_mut())
             {
                 element.paint(position + vec2f(AUTOSUGGESTION_HINT_PADDING, 0.), ctx, app);
-                current_icon_x_offset +=
-                    AUTOSUGGESTION_HINT_PADDING + element.size().expect("should have size").x();
-            }
-
-            // Paint the ignore button after the keybinding hint (if it exists)
-            if let Some((position, ignore_element)) =
-                next_icon_origin_without_padding.zip(self.autosuggestion_ignore_icon.as_mut())
-            {
-                ignore_element.paint(
-                    position + vec2f(current_icon_x_offset + AUTOSUGGESTION_HINT_PADDING, 0.),
-                    ctx,
-                    app,
-                );
             }
 
             if let Some(cycle_next_command_hint) = self.cycle_next_command_hint.as_mut() {
@@ -1997,13 +1877,6 @@ impl Element for EditorElement {
         if let Some(icon) = &mut self.autosuggestion_shortcut_icon
             && icon.bounds().is_some()
             && icon.dispatch_event(event, ctx, app)
-        {
-            return true;
-        }
-
-        if let Some(ignore_icon) = &mut self.autosuggestion_ignore_icon
-            && ignore_icon.bounds().is_some()
-            && ignore_icon.dispatch_event(event, ctx, app)
         {
             return true;
         }

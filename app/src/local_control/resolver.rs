@@ -11,7 +11,7 @@ use warpui::{AppContext, ModelContext, TypedActionView, ViewHandle, WindowId};
 
 use crate::local_control::LocalControlBridge;
 use crate::local_control::handlers::metadata::action_metadata_for_name;
-use crate::pane_group::{ActivationReason, PaneGroup, PaneGroupAction, PaneId};
+use crate::pane_group::{PaneGroup, PaneGroupAction, PaneId};
 use crate::workspace::{Workspace, WorkspaceAction};
 
 pub(crate) fn validate_tab_create_target(target: &TargetSelector) -> Result<(), ControlError> {
@@ -311,10 +311,7 @@ pub(crate) fn activate_target(
         let pane_group = target_pane_group(action, target, ctx)?;
         let pane_id = target_session_pane_id(action, target, &pane_group, ctx)?;
         pane_group.update(ctx, |pane_group, ctx| {
-            pane_group.handle_action(
-                &PaneGroupAction::Activate(pane_id, ActivationReason::Click),
-                ctx,
-            );
+            pane_group.handle_action(&PaneGroupAction::Activate(pane_id), ctx);
         });
     } else if target.pane.is_some() {
         let pane_group = target_pane_group(action, target, ctx)?;
@@ -334,10 +331,7 @@ pub(crate) fn focus_explicit_pane_target(
     }
     let pane_id = target_pane_id(action, target, pane_group, ctx)?;
     pane_group.update(ctx, |pane_group, ctx| {
-        pane_group.handle_action(
-            &PaneGroupAction::Activate(pane_id, ActivationReason::Click),
-            ctx,
-        );
+        pane_group.handle_action(&PaneGroupAction::Activate(pane_id), ctx);
     });
     Ok(())
 }

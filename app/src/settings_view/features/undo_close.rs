@@ -195,7 +195,10 @@ impl View for UndoCloseView {
                         ctx.dispatch_typed_action(Action::ToggleUndoCloseEnabled);
                     })
                     .finish(),
-                None,
+                Some(
+                    "Reopen a closed tab or pane within the grace period to resume its session."
+                        .into(),
+                ),
             ));
 
         if enabled {

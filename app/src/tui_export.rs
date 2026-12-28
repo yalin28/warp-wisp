@@ -172,7 +172,7 @@ pub use crate::server::server_api::ai::{
 };
 pub use crate::server::telemetry::{SlashMenuSource, TelemetryEvent};
 pub use crate::settings::{AISettingsChangedEvent, InputSettings};
-pub use crate::terminal::alt_screen::{should_intercept_mouse, should_intercept_scroll};
+pub use crate::terminal::alt_screen::should_intercept_mouse;
 pub use crate::terminal::color::{Colors as TerminalColors, List as TerminalColorList};
 pub use crate::terminal::conversation_restoration::{
     ConversationBlockRestorationPlan, RestoredConversationExchange,

@@ -5821,22 +5821,22 @@ fn vim_mode_slash_command_is_registered_in_command_registry() {
 }
 
 /// Executing the `/vim-mode` slash command must toggle and persist the
-/// `AppEditorSettings::vim_mode` setting on each invocation.
+/// `TuiVimSettings::vim_mode` setting on each invocation.
 #[test]
 fn vim_mode_slash_command_persists_toggle() {
     App::test((), |mut app| async move {
-        use warp::settings::AppEditorSettings;
+        use warp::settings::TuiVimSettings;
         use warpui::SingletonEntity as _;
 
         let fixture = focus_test_fixture(&mut app);
         let (view, _) = add_focus_test_session(&mut app, &fixture, true);
-        // AppEditorSettings is not included in the standard TUI test fixture;
+        // TuiVimSettings is not included in the standard TUI test fixture;
         // register it explicitly (mirrors the `enable_vim_mode` helper in
         // view_tests.rs).
-        app.update(AppEditorSettings::register);
+        app.update(TuiVimSettings::register);
 
         assert!(
-            !app.read(|ctx| AppEditorSettings::as_ref(ctx).vim_mode_enabled()),
+            !app.read(|ctx| TuiVimSettings::as_ref(ctx).vim_mode_enabled()),
             "vim mode should start disabled"
         );
 
@@ -5845,7 +5845,7 @@ fn vim_mode_slash_command_persists_toggle() {
             view.execute_tui_slash_command(&slash_commands::VIM_MODE, None, ctx);
         });
         assert!(
-            app.read(|ctx| AppEditorSettings::as_ref(ctx).vim_mode_enabled()),
+            app.read(|ctx| TuiVimSettings::as_ref(ctx).vim_mode_enabled()),
             "/vim-mode should enable vim mode on the first toggle"
         );
         assert_eq!(
@@ -5863,7 +5863,7 @@ fn vim_mode_slash_command_persists_toggle() {
             view.execute_tui_slash_command(&slash_commands::VIM_MODE, None, ctx);
         });
         assert!(
-            !app.read(|ctx| AppEditorSettings::as_ref(ctx).vim_mode_enabled()),
+            !app.read(|ctx| TuiVimSettings::as_ref(ctx).vim_mode_enabled()),
             "/vim-mode should disable vim mode on the second toggle"
         );
         assert_eq!(
@@ -5958,12 +5958,12 @@ fn copy_debugging_id_footer_hint_renders_in_session() {
 #[test]
 fn vim_mode_indicator_shown_only_when_vim_mode_is_enabled() {
     App::test((), |mut app| async move {
-        use warp::settings::AppEditorSettings;
+        use warp::settings::TuiVimSettings;
         use warpui::SingletonEntity as _;
 
         let fixture = focus_test_fixture(&mut app);
         let (view, _) = add_focus_test_session(&mut app, &fixture, true);
-        app.update(AppEditorSettings::register);
+        app.update(TuiVimSettings::register);
 
         // Vim mode off: vim_mode_indicator returns None regardless of mode.
         app.read(|ctx| {
@@ -5977,7 +5977,7 @@ fn vim_mode_indicator_shown_only_when_vim_mode_is_enabled() {
         // Enable vim mode. The FSA starts in Insert mode, so the indicator
         // shows "INS", matching the GUI Vim status indicator.
         app.update(|ctx| {
-            AppEditorSettings::handle(ctx).update(ctx, |settings, ctx| {
+            TuiVimSettings::handle(ctx).update(ctx, |settings, ctx| {
                 settings
                     .vim_mode
                     .set_value(true, ctx)
@@ -6037,7 +6037,7 @@ fn vim_mode_indicator_shown_only_when_vim_mode_is_enabled() {
 
         // Disable vim mode: indicator → None again.
         app.update(|ctx| {
-            AppEditorSettings::handle(ctx).update(ctx, |settings, ctx| {
+            TuiVimSettings::handle(ctx).update(ctx, |settings, ctx| {
                 settings
                     .vim_mode
                     .set_value(false, ctx)

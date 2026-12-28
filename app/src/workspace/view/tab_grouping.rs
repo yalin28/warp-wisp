@@ -7,7 +7,7 @@ use warpui::{EntityId, UpdateView, ViewContext};
 use super::{Workspace, group_member_indices};
 use crate::menu::{MenuItem, MenuItemFields};
 use crate::tab::{MOVE_TO_GROUP_LABEL, TabData};
-use crate::workspace::action::{TabContextMenuAnchor, WorkspaceAction};
+use crate::workspace::action::WorkspaceAction;
 use crate::workspace::tab_group::{TabGroup, TabGroupId};
 use crate::workspace::util::PaneViewLocator;
 
@@ -60,7 +60,7 @@ impl Workspace {
         ctx.notify();
     }
 
-    /// Shift-click on a vertical tab row: selects every tab between the
+    /// Shift-click on a tab: selects every tab between the
     /// active tab and `locator` (inclusive).
     pub(super) fn shift_select_tab_range(
         &mut self,
@@ -495,7 +495,7 @@ impl Workspace {
     pub fn toggle_tab_selection_right_click_menu(
         &mut self,
         tab_index: usize,
-        anchor: TabContextMenuAnchor,
+        anchor: warpui::geometry::vector::Vector2F,
         ctx: &mut ViewContext<Self>,
     ) {
         if self.show_tab_selection_right_click_menu.is_some() {

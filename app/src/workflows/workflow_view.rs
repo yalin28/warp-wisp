@@ -348,7 +348,6 @@ impl WorkflowView {
             Some(header_font_size),
             Some(ui_font_family),
             Some(TITLE_PLACEHOLDER_TEXT),
-            false,
             true,
             true,
         );
@@ -359,7 +358,6 @@ impl WorkflowView {
             Some(ui_font_family),
             Some(DESCRIPTION_PLACEHOLDER_TEXT),
             false,
-            false,
             true,
         );
 
@@ -368,7 +366,6 @@ impl WorkflowView {
             Some(EDITOR_FONT_SIZE),
             Some(monospace_font_family),
             Some(COMMAND_PLACEHOLDER_TEXT),
-            true,
             false,
             true,
         );
@@ -378,7 +375,6 @@ impl WorkflowView {
             Some(EDITOR_FONT_SIZE),
             Some(monospace_font_family),
             Some(COMMAND_PLACEHOLDER_TEXT),
-            true,
             false,
             true,
         );
@@ -2465,7 +2461,7 @@ impl WorkflowView {
         font_size_override: Option<f32>,
         font_family_override: Option<FamilyId>,
         placeholder_text: Option<&str>,
-        supports_vim_mode: bool,
+
         single_line: bool,
         soft_wrap: bool,
     ) -> ViewHandle<EditorView> {
@@ -2496,7 +2492,6 @@ impl WorkflowView {
                         placeholder_soft_wrap: soft_wrap,
                         propagate_and_no_op_vertical_navigation_keys:
                             PropagateAndNoOpNavigationKeys::Always,
-                        supports_vim_mode,
                         single_line,
                         enter_settings: EnterSettings {
                             enter: EnterAction::InsertNewLineIfMultiLine,

@@ -23,8 +23,8 @@ use crate::ai::harness_availability::{HarnessAvailabilityEvent, HarnessAvailabil
 use crate::ai::harness_display::icon_for as harness_icon_for;
 use crate::ai::llms::{LLMId, LLMPreferences, LLMPreferencesEvent};
 use crate::editor::{
-    EditorView, Event as EditorEvent, PropagateAndNoOpEscapeKey, PropagateAndNoOpNavigationKeys,
-    SingleLineEditorOptions, TextOptions,
+    EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
+    TextOptions,
 };
 use crate::menu::{Event as MenuEvent, Menu, MenuItem, MenuItemFields, MenuVariant};
 use crate::terminal::input::{MenuPositioning, MenuPositioningProvider};
@@ -132,7 +132,7 @@ impl ModelSelector {
                     clear_selections_on_blur: true,
                     propagate_and_no_op_vertical_navigation_keys:
                         PropagateAndNoOpNavigationKeys::Always,
-                    propagate_and_no_op_escape_key: PropagateAndNoOpEscapeKey::PropagateFirst,
+
                     ..Default::default()
                 },
                 ctx,

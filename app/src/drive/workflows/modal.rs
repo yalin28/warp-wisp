@@ -201,8 +201,7 @@ impl WorkflowModal {
             Some(header_font_size),
             Some(ui_font_family),
             Some(TITLE_PLACEHOLDER_TEXT),
-            false, /* vim_keybindings */
-            true,  /* single_line */
+            true, /* single_line */
         );
 
         ctx.subscribe_to_view(&title_editor, |me, _, event, ctx| {
@@ -214,7 +213,6 @@ impl WorkflowModal {
             Some(DESCRIPTION_FONT_SIZE),
             Some(ui_font_family),
             Some(DESCRIPTION_PLACEHOLDER_TEXT),
-            false, /* vim_keybindings */
             false, /* single_line */
         );
 
@@ -227,7 +225,6 @@ impl WorkflowModal {
             Some(CONTENT_EDITOR_FONT_SIZE),
             None,
             Some(COMMAND_EDITOR_PLACEHOLDER_TEXT),
-            true,  /* vim_keybindings */
             false, /* single_line */
         );
 
@@ -339,7 +336,7 @@ impl WorkflowModal {
         font_size_override: Option<f32>,
         font_family_override: Option<FamilyId>,
         placeholder_text: Option<&str>,
-        vim_keybindings: bool,
+
         single_line: bool,
     ) -> ViewHandle<EditorView> {
         ctx.add_typed_action_view(|ctx| {
@@ -360,7 +357,7 @@ impl WorkflowModal {
                     // PropagateAndNoOpNavigationKeys::Never.
                     propagate_and_no_op_vertical_navigation_keys:
                         PropagateAndNoOpNavigationKeys::Always,
-                    supports_vim_mode: vim_keybindings,
+
                     single_line,
                     enter_settings: EnterSettings {
                         enter: EnterAction::InsertNewLineIfMultiLine,
@@ -1156,7 +1153,6 @@ impl WorkflowModal {
                                 Some(ARGUMENT_EDITOR_FONT_SIZE),
                                 Some(ui_font_family),
                                 Some(ARGUMENT_DESCRIPTION_PLACEHOLDER_TEXT),
-                                false, /* vim_keybindings */
                                 false,
                             );
 
@@ -1172,7 +1168,6 @@ impl WorkflowModal {
                                 Some(ARGUMENT_EDITOR_FONT_SIZE),
                                 Some(ui_font_family),
                                 Some(ARGUMENT_DEFAULT_VALUE_PLACEHOLDER_TEXT),
-                                false, /* vim_keybindings */
                                 false,
                             );
 

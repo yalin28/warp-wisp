@@ -1051,7 +1051,7 @@ fn save_app_state(conn: &mut SqliteConnection, app_state: &AppState) -> Result<(
                 universal_search_width: window.universal_search_width,
                 voltron_width: window.voltron_width,
                 left_panel_open: Some(window.left_panel_open),
-                vertical_tabs_panel_open: Some(window.vertical_tabs_panel_open),
+                vertical_tabs_panel_open: None,
                 fullscreen_state: window.fullscreen_state as i32,
                 team_uid: window.team_uid.map(Into::into),
             };
@@ -1296,7 +1296,7 @@ fn save_pane_state(
         pane_node_id: id,
         kind: kind.into(),
         is_focused: snapshot.is_focused,
-        custom_vertical_tabs_title: snapshot.custom_vertical_tabs_title.clone(),
+        custom_vertical_tabs_title: snapshot.custom_pane_title.clone(),
     };
 
     diesel::insert_into(schema::pane_leaves::dsl::pane_leaves)
@@ -2508,7 +2508,7 @@ fn read_node(
 
             Ok(Some(PaneNodeSnapshot::Leaf(LeafSnapshot {
                 is_focused: pane.is_focused,
-                custom_vertical_tabs_title: pane.custom_vertical_tabs_title,
+                custom_pane_title: pane.custom_vertical_tabs_title,
                 contents,
             })))
         }
@@ -2808,7 +2808,6 @@ fn read_sqlite_data(
                         universal_search_width: window.universal_search_width,
                         voltron_width: window.voltron_width,
                         left_panel_open: window_left_panel_open,
-                        vertical_tabs_panel_open: window.vertical_tabs_panel_open.unwrap_or(false),
                         fullscreen_state: fullscreen_state_val,
                         left_panel_width,
                         right_panel_width,

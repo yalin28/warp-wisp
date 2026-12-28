@@ -105,7 +105,7 @@ fn surface_list_result_serializes_stable_availability_shape() {
                 unavailable_reason: None,
             },
             SurfaceSummary {
-                name: "vertical_tabs".to_owned(),
+                name: "project_explorer".to_owned(),
                 is_available: false,
                 unavailable_reason: Some("vertical tabs are disabled".to_owned()),
             },
@@ -121,7 +121,7 @@ fn surface_list_result_serializes_stable_availability_shape() {
                     "is_available": true
                 },
                 {
-                    "name": "vertical_tabs",
+                    "name": "project_explorer",
                     "is_available": false,
                     "unavailable_reason": "vertical tabs are disabled"
                 }
@@ -134,6 +134,11 @@ fn surface_list_result_serializes_stable_availability_shape() {
 fn malformed_and_removed_action_names_are_not_deserialized() {
     for action in [
         "tab.create.extra",
+        "appearance.zoom.increase",
+        "appearance.zoom.decrease",
+        "appearance.zoom.reset",
+        "surface.vertical_tabs.open",
+        "surface.vertical_tabs.toggle",
         "auth.status",
         "auth.login",
         "block.list",
@@ -163,8 +168,8 @@ fn malformed_and_removed_action_names_are_not_deserialized() {
 }
 
 #[test]
-fn catalog_has_exactly_82_retained_actions() {
-    assert_eq!(ActionKind::ALL.len(), 82);
+fn catalog_has_exactly_77_retained_actions() {
+    assert_eq!(ActionKind::ALL.len(), 77);
 }
 
 #[test]
@@ -193,10 +198,6 @@ fn direct_surface_actions_have_stable_names() {
     assert_eq!(
         ActionKind::SurfaceConversationListOpen.as_str(),
         "surface.conversation_list.open"
-    );
-    assert_eq!(
-        ActionKind::SurfaceVerticalTabsOpen.as_str(),
-        "surface.vertical_tabs.open"
     );
 }
 

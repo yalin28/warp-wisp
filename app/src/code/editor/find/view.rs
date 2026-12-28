@@ -27,10 +27,8 @@ use crate::editor::{
     EditorView, Event as EditorEvent, InteractionState, PropagateAndNoOpNavigationKeys,
     SingleLineEditorOptions, TextOptions,
 };
-use crate::features::FeatureFlag;
 use crate::send_telemetry_from_ctx;
 use crate::server::telemetry::{FindOption, TelemetryEvent};
-use crate::settings::AppEditorSettings;
 use crate::themes::theme::Fill;
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
@@ -73,7 +71,6 @@ pub enum Event {
     SelectAll,
     ReplaceSelected,
     ReplaceAll,
-    VimEnterAndFocusEditor,
 }
 
 pub struct CodeEditorFind {
@@ -81,9 +78,6 @@ pub struct CodeEditorFind {
     replace_editor: ViewHandle<EditorView>,
     searcher: ModelHandle<Searcher>,
     button_mouse_states: ButtonMouseStates,
-    find_editor_mouse_state: MouseStateHandle,
-    /// Save position of the find input, so its bounds can be resolved for mouse events.
-    find_editor_position_id: String,
     preserve_case_enabled: bool,
     is_open: bool,
     is_replace_open: bool,
@@ -104,8 +98,6 @@ pub enum FindAction {
     ToggleReplaceOpen,
     ReplaceAll,
     TogglePreserveCase,
-    /// The find input was clicked, so it should become editable and take focus again.
-    FocusFindInput,
 }
 
 pub fn init(app: &mut AppContext) {
@@ -234,8 +226,6 @@ impl CodeEditorFind {
             replace_editor,
             searcher,
             button_mouse_states: Default::default(),
-            find_editor_mouse_state: Default::default(),
-            find_editor_position_id: format!("code_editor_find_query_{}", ctx.view_id()),
             preserve_case_enabled: false,
             is_open: false,
             is_replace_open: false,
@@ -270,23 +260,6 @@ impl CodeEditorFind {
         });
     }
 
-    /// Returns true if the find input is currently editable.
-    pub fn is_find_input_editable(&self, app: &AppContext) -> bool {
-        self.find_editor.as_ref(app).can_edit(app)
-    }
-
-    /// Enable or disable the find input editor's interactivity.
-    pub fn set_find_input_editable(&self, ctx: &mut ViewContext<Self>, is_editable: bool) {
-        self.find_editor.update(ctx, |editor, ctx| {
-            let state = if is_editable {
-                InteractionState::Editable
-            } else {
-                InteractionState::Disabled
-            };
-            editor.set_interaction_state(state, ctx);
-        });
-    }
-
     /// Makes the find input editable, selects its current query, and focuses it.
     fn activate_find_input(&mut self, ctx: &mut ViewContext<Self>) {
         self.find_editor.update(ctx, |editor, ctx| {
@@ -312,26 +285,10 @@ impl CodeEditorFind {
                 ctx.notify();
             }
             EditorEvent::Enter => {
-                let vim_enabled = FeatureFlag::VimCodeEditor.is_enabled()
-                    && AppEditorSettings::as_ref(ctx).vim_mode_enabled();
-
-                if !vim_enabled {
-                    self.focus_next_match(FindDirection::Down, ctx);
-                } else {
-                    // Vim: treat "enter" as ending the search query entry and shift focus back to the editor
-                    self.find_editor.update(ctx, |editor, ctx| {
-                        editor.clear_selections(ctx);
-                        editor.set_interaction_state(InteractionState::Disabled, ctx);
-                    });
-                    ctx.emit(Event::VimEnterAndFocusEditor);
-                }
+                self.focus_next_match(FindDirection::Down, ctx);
             }
             EditorEvent::ShiftEnter | EditorEvent::AltEnter => {
-                let vim_enabled = FeatureFlag::VimCodeEditor.is_enabled()
-                    && AppEditorSettings::as_ref(ctx).vim_mode_enabled();
-                if !vim_enabled {
-                    self.focus_next_match(FindDirection::Up, ctx);
-                }
+                self.focus_next_match(FindDirection::Up, ctx);
             }
             EditorEvent::Escape => {
                 self.close_find_bar(ctx);
@@ -783,21 +740,10 @@ impl CodeEditorFind {
         )
         .finish();
 
-        let find_editor = Hoverable::new(self.find_editor_mouse_state.clone(), |_| {
-            SavePosition::new(
-                ConstrainedBox::new(
-                    Clipped::new(ChildView::new(&self.find_editor).finish()).finish(),
-                )
+        let find_editor =
+            ConstrainedBox::new(Clipped::new(ChildView::new(&self.find_editor).finish()).finish())
                 .with_height(editor_height)
-                .finish(),
-                &self.find_editor_position_id,
-            )
-            .finish()
-        })
-        .on_mouse_down(|ctx, _, _| {
-            ctx.dispatch_typed_action(FindAction::FocusFindInput);
-        })
-        .finish();
+                .finish();
 
         let mut query_editor_row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -914,17 +860,6 @@ impl CodeEditorFind {
     }
 }
 
-#[cfg(test)]
-impl CodeEditorFind {
-    pub fn find_editor_for_test(&self) -> ViewHandle<EditorView> {
-        self.find_editor.clone()
-    }
-
-    pub fn find_editor_position_id_for_test(&self) -> &str {
-        &self.find_editor_position_id
-    }
-}
-
 impl Entity for CodeEditorFind {
     type Event = Event;
 }
@@ -948,15 +883,6 @@ impl TypedActionView for CodeEditorFind {
             FindAction::TogglePreserveCase => {
                 self.preserve_case_enabled = !self.preserve_case_enabled;
                 ctx.notify();
-            }
-            FindAction::FocusFindInput => {
-                // While Vim owns the editor caret the find input is disabled, so the editor
-                // element ignores mouse events and the click can only be handled here. When the
-                // input is already editable the editor element handles the click itself, placing
-                // the caret where the user clicked.
-                if !self.is_find_input_editable(ctx) {
-                    self.activate_find_input(ctx);
-                }
             }
         }
     }
@@ -1016,14 +942,8 @@ impl View for CodeEditorFind {
         .any(|entity_id| focused_view_id == Some(*entity_id));
 
         // On blur, should clear selected result and disable auto-select.
-        // Exception: in vim mode, Enter moves focus back to the editor while the find bar stays
-        // open as a status indicator; we want to preserve the selected match so it stays
-        // highlighted and n/N can cycle from it.
-        let vim_enabled = FeatureFlag::VimCodeEditor.is_enabled()
-            && AppEditorSettings::as_ref(ctx).vim_mode_enabled();
-        let keep_selection_for_vim = vim_enabled && self.is_open;
 
-        if !is_focus_within_find_bar && !keep_selection_for_vim {
+        if !is_focus_within_find_bar {
             self.searcher.update(ctx, |searcher, ctx| {
                 searcher.clear_selected_result(ctx);
                 searcher.set_auto_select(false);

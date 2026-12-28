@@ -57,7 +57,6 @@ use session_sharing_protocol::common::{AgentAttachment, ParticipantId, ServerCon
 use settings::{Setting as _, ToggleableSetting};
 use string_offset::{ByteOffset, CharOffset};
 use vec1::Vec1;
-use vim::vim::{VimHandler, VimMode};
 #[cfg(any(test, feature = "warp_managed_secrets"))]
 use warp_cli::agent::Harness;
 use warp_completer::completer::{
@@ -65,8 +64,7 @@ use warp_completer::completer::{
     ExplicitTabCompletion, MatchStrategy, MatchType, PathSeparators, PreparedSuggestion,
     SuggestionResults,
 };
-use warp_completer::meta::{HasSpan, Spanned};
-use warp_completer::parsers::LiteCommand;
+use warp_completer::meta::HasSpan;
 use warp_completer::parsers::simple::command_at_cursor_position;
 use warp_completer::signatures::CommandRegistry;
 use warp_completer::util::parse_current_commands_and_tokens;
@@ -109,10 +107,8 @@ use warpui::{
 
 use self::decorations::InputBackgroundJobOptions;
 pub use self::handoff_compose::{HandoffComposeState, HandoffComposeStateEvent};
-use super::alias::is_expandable_alias;
 use super::block_list_viewport::InputMode;
 use super::event::{BlockCompletedEvent, BlockType, UserBlockCompleted};
-use super::ligature_settings::LigatureSettings;
 use super::model::block::{
     AgentInteractionMetadata, BlockId, BlockMetadata, BlocklistEnvVarMetadata,
 };
@@ -125,7 +121,7 @@ use super::safe_mode_settings::{
     SafeModeSettings, SafeModeSettingsChangedEvent, get_secret_obfuscation_mode,
 };
 use super::session_settings::{SessionSettings, SessionSettingsChangedEvent};
-use super::settings::{SpacingMode, TerminalSettings, TerminalSettingsChangedEvent};
+use super::settings::{TerminalSettings, TerminalSettingsChangedEvent};
 use super::shared_session::SharedSessionStatus;
 use super::shared_session::presence_manager::PresenceManager;
 use super::shared_session::viewer::history_model::SharedSessionHistoryModel;
@@ -220,9 +216,9 @@ use crate::editor::{
     DisplayPoint, EditOrigin, EditorAction, EditorDecoratorElements, EditorOptions, EditorSnapshot,
     EditorView, Event as EditorEvent, ImageContextOptions, InteractionState,
     MAX_IMAGES_PER_CONVERSATION, PathTransformerFn, PlainTextEditorViewAction,
-    Point as BufferPoint, PropagateAndNoOpEscapeKey, PropagateAndNoOpNavigationKeys,
-    PropagateHorizontalNavigationKeys, ReplicaId, TextColors, TextRun, default_cursor_colors,
-    position_id_for_cached_point, position_id_for_cursor, position_id_for_first_cursor,
+    Point as BufferPoint, PropagateAndNoOpNavigationKeys, PropagateHorizontalNavigationKeys,
+    ReplicaId, TextColors, TextRun, default_cursor_colors, position_id_for_cached_point,
+    position_id_for_cursor, position_id_for_first_cursor,
 };
 use crate::env_vars::EnvVarCollectionExt;
 use crate::features::FeatureFlag;
@@ -262,8 +258,8 @@ use crate::server::telemetry::{
 };
 use crate::session_management::SessionNavigationPromptElements;
 use crate::settings::{
-    AISettings, AISettingsChangedEvent, AliasExpansionSettings, AppEditorSettings,
-    AppEditorSettingsChangedEvent, InputModeSettings, InputSettings, InputSettingsChangedEvent,
+    AISettings, AISettingsChangedEvent, AppEditorSettings, AppEditorSettingsChangedEvent,
+    InputModeSettings, InputSettings, InputSettingsChangedEvent,
     MAX_TIMES_TO_SHOW_AUTOSUGGESTION_HINT, PrivacySettings,
 };
 use crate::settings_view::{SettingsSection, flags};
@@ -352,7 +348,7 @@ use crate::workflows::workflow_enum::EnumVariants;
 use crate::workflows::{self, WorkflowSelectionSource, WorkflowSource, WorkflowType};
 use crate::workspace::sync_inputs::SyncedInputState;
 use crate::workspace::{
-    CommandSearchOptions, ForkFromExchange, ForkedConversationDestination, InitContent,
+    CommandSearchOptions, ForkFromExchange, ForkedConversationDestination,
     RestoreConversationLayout, ToastStack, WorkspaceAction,
 };
 use crate::workspaces::user_workspaces::{UserWorkspaces, UserWorkspacesEvent};
@@ -526,8 +522,6 @@ enum InputPrefixMode {
     Shell,
     CloudHandoff,
 }
-
-const VIM_STATUS_BAR_BOTTOM_PADDING: f32 = 20.;
 
 const DYNAMIC_ENUM_GENERATE_MESSAGE: &str = "Run the following command to generate variants:";
 const DYNAMIC_ENUM_RUN_MESSAGE: &str = "Run command";
@@ -1347,16 +1341,6 @@ pub enum CommandMatchesWorkflowTemplate {
     No,
 }
 
-/// Helper struct for performing alias expansion.
-struct ExpansionInfo {
-    /// The expanded text to replace the alias with.
-    alias_value: String,
-    /// The buffer text to replace the alias in.
-    buffer_text: String,
-    /// The byte indices that should be replaced with the alias_value.
-    byte_range: Range<usize>,
-}
-
 /// For inserting last word of last command in history - by default, this is the last command but consecutive
 /// inserts fetch further in history. Represents reverse index of history command to reference.
 /// (insert_command_from_history_index=0 for most recent, 1 for command before it, etc.) See self.update_last_word_insertion_state()
@@ -2029,15 +2013,7 @@ pub fn init(app: &mut AppContext) {
             "Command Search",
             WorkspaceAction::ShowCommandSearch(Default::default()),
         )
-        // Only show command search if none of the input-related panels are open, and if we aren't
-        // in Vim normal mode. Command Search is ctrl-r by default, and so is Redo in Vim (in
-        // normal mode). So, the child should be allowed to handle this action first. Child views
-        // normally do get first precedence to handle keybindings, but this is _not_ the case when
-        // a parent view binds a CustomAction, which is what is happening here in the Input view.
-        // Therefore, this binding is guarded with !id!("VimNormalMode"). Note that although there
-        // is usually a conflict between these, that isn't always the case if the user has
-        // re-mapped CommandSearch to something else. However, we don't account for that here.
-        .with_context_predicate(id!("Input") & !id!("VoltronActive") & !id!("VimNormalMode"))
+        .with_context_predicate(id!("Input") & !id!("VoltronActive"))
         .with_custom_action(CustomAction::CommandSearch),
         EditableBinding::new(
             "input:search_command_history",
@@ -2949,9 +2925,7 @@ impl Input {
                         PropagateAndNoOpNavigationKeys::Always,
                     propagate_horizontal_navigation_keys:
                         PropagateHorizontalNavigationKeys::AtBoundary,
-                    propagate_and_no_op_escape_key: PropagateAndNoOpEscapeKey::PropagateFirst,
                     soft_wrap: true,
-                    supports_vim_mode: true,
                     use_settings_line_height_ratio: true,
                     render_decorator_elements: Some(Box::new(
                         move |app| -> EditorDecoratorElements {
@@ -3050,7 +3024,13 @@ impl Input {
                                 selection: selection_color.into(),
                             }
                         } else {
-                            default_cursor_colors(app)
+                            let mut colors = default_cursor_colors(app);
+                            if let Some(color) =
+                                AppEditorSettings::as_ref(app).terminal_cursor_color()
+                            {
+                                colors.cursor = color.into();
+                            }
+                            colors
                         }
                     }),
                     baseline_position_computation_method: BaselinePositionComputationMethod::Grid,
@@ -3273,12 +3253,9 @@ impl Input {
         });
 
         let editor_settings_handle = &AppEditorSettings::handle(ctx);
-        ctx.subscribe_to_model(
-            editor_settings_handle,
-            Self::handle_app_editor_settings_event,
-        );
-
-        ctx.subscribe_to_model(&LigatureSettings::handle(ctx), |_, _, _, ctx| ctx.notify());
+        ctx.subscribe_to_model(editor_settings_handle, |me, _, event, ctx| {
+            me.handle_app_editor_settings_event(event, ctx)
+        });
 
         let workflows_state = WorkflowsState {
             selected_workflow_state: None,
@@ -3389,9 +3366,7 @@ impl Input {
         // Re-render the input's placeholder/hint text when any history event that could
         // change `selected_conversation_status_for_hint` fires — the selected conversation
         // swapping, its status changing, its title being set/unset, it becoming non-empty,
-        // or its being cleared. Mirrors the set used by
-        // `agent_conversation_event_affects_vertical_tabs` in `workspace/view.rs` that keeps
-        // vertical tab progress indicators in sync.
+        // or its being cleared.
         if !crate::warp_wisp::is_active() {
             ctx.subscribe_to_model(
                 &BlocklistAIHistoryModel::handle(ctx),
@@ -4876,7 +4851,7 @@ impl Input {
                 != Some('@')
             {
                 self.editor.update(ctx, |editor, ctx| {
-                    editor.insert_char('@', ctx);
+                    editor.user_insert("@", ctx);
                 });
             }
 
@@ -7604,7 +7579,6 @@ impl Input {
 
     fn handle_app_editor_settings_event(
         &mut self,
-        settings: ModelHandle<AppEditorSettings>,
         evt: &AppEditorSettingsChangedEvent,
         ctx: &mut ViewContext<Self>,
     ) {
@@ -7623,19 +7597,12 @@ impl Input {
             self.enable_autosuggestions_setting = next_enable_autosuggestions_setting;
         }
 
-        // The cursor and status bar may change appearance when vim mode is enabled or disabled.
-        if let AppEditorSettingsChangedEvent::VimModeEnabled { .. } = evt {
-            ctx.notify();
-        }
-
-        if let AppEditorSettingsChangedEvent::CursorDisplayState { .. } = evt {
-            ctx.notify();
-        }
-
-        // The vim status bar should be shown and hidden immediately upon toggling.
-        if settings.as_ref(ctx).vim_mode_enabled()
-            && let AppEditorSettingsChangedEvent::VimStatusBar { .. } = evt
-        {
+        if matches!(
+            evt,
+            AppEditorSettingsChangedEvent::CursorDisplayState { .. }
+                | AppEditorSettingsChangedEvent::CursorColor { .. }
+                | AppEditorSettingsChangedEvent::CursorThickness { .. }
+        ) {
             ctx.notify();
         }
     }
@@ -9072,26 +9039,12 @@ impl Input {
         if crate::warp_wisp::is_active() {
             self.cancel_pending_completions();
         }
-        let vim_mode = self.editor.as_ref(ctx).vim_mode(ctx);
         let has_attached_context = {
             let context_model = self.ai_context_model.as_ref(ctx);
             !context_model.pending_context_block_ids().is_empty()
                 || context_model.pending_context_selected_text().is_some()
         };
-        let should_escape_vim_before_dismissing = (vim_mode == Some(VimMode::Insert)
-            && (self.suggestions_mode_model.as_ref(ctx).is_history_up()
-                || self
-                    .suggestions_mode_model
-                    .as_ref(ctx)
-                    .is_inline_history_menu()))
-            || (vim_mode == Some(VimMode::Insert)
-                && self.prefix_mode(ctx) == InputPrefixMode::CloudHandoff);
-
-        if should_escape_vim_before_dismissing {
-            self.editor.update(ctx, |editor, editor_ctx| {
-                editor.handle_action(&EditorAction::VimEscape, editor_ctx);
-            });
-        } else if self.suggestions_mode_model.as_ref(ctx).is_ai_context_menu() {
+        if self.suggestions_mode_model.as_ref(ctx).is_ai_context_menu() {
             // Handle AI context menu escape specifically to ensure proper state reset
             self.close_ai_context_menu(ctx);
         } else if self.suggestions_mode_model.as_ref(ctx).is_slash_commands() {
@@ -9129,10 +9082,6 @@ impl Input {
                 });
         } else if self.workflows_state.selected_workflow_state.is_some() {
             self.clear_current_workflow(ctx);
-        } else if !matches!(vim_mode, None | Some(VimMode::Normal)) {
-            self.editor.update(ctx, |editor, editor_ctx| {
-                editor.handle_action(&EditorAction::VimEscape, editor_ctx);
-            });
         } else if FeatureFlag::AgentView.is_enabled()
             && self.agent_view_controller.as_ref(ctx).is_active()
             && has_attached_context
@@ -9609,133 +9558,33 @@ impl Input {
         self.set_autosuggestion_future(abort_handle);
     }
 
-    fn is_potential_expansion(
-        token: &Spanned<String>,
-        cursor_pos: usize,
-        executing: Executing,
-    ) -> bool {
-        match executing {
-            // Expansion was triggered by user entering the command to be executed.
-            // To expand, cursor must be exactly at the end of the token.
-            Executing::Yes => token.span().end() == cursor_pos,
-            // Expansion was triggered by user pressing Space at the end of a token.
-            // To expand, cursor must be one index after the end of the token.
-            Executing::No => token.span().end() + 1 == cursor_pos,
-        }
-    }
-
-    /// Gets the abbreviation and abbreviation value, or alias and alias value, given
-    /// a command, if they exist. Will return None if the conditions for alias
-    /// expansion are not met.
-    fn get_valid_abbreviation_or_alias_for_expansion<'a>(
-        &self,
-        command: Option<&'a LiteCommand>,
-        cursor_pos: usize,
-        executing: Executing,
-        session_context: &'a SessionContext,
-        ctx: &mut ViewContext<Self>,
-    ) -> Option<(&'a Spanned<String>, &'a str)> {
-        // An alias must be the first token of a command
-        let first_token = command?.parts.first()?;
-
-        if !Self::is_potential_expansion(first_token, cursor_pos, executing) {
-            return None;
-        }
-
-        // If there is an abbreviation, we expand it as long as we aren't executing.
-        // In fish, an alias formatted like `ls=echo Hello && ls` would get expanded
-        // twice if we also performed expansion on enter.
-        if matches!(executing, Executing::No)
-            && let Some(abbr_value) = session_context
-                .session
-                .abbreviation_value(&first_token.item)
-        {
-            return Some((first_token, abbr_value));
-        }
-
-        // We only expand aliases if the user has turned the setting on.
-        if self.should_expand_aliases(ctx) {
-            let alias_value = session_context.session.alias_value(&first_token.item)?;
-            if !is_expandable_alias(&first_token.item, alias_value) {
-                return None;
-            }
-
-            return Some((first_token, alias_value));
-        }
-        None
-    }
-
-    /// Function to check whether the previous token was a valid command abbreviation
-    /// or alias and handle expansion. This should only be called after the user has
-    /// entered a space into the input editor.
     fn run_expansion_on_space(&mut self, ctx: &mut ViewContext<Self>) {
-        if let Some(expansion_info) = self.run_expansion_internal(Executing::No, ctx) {
-            self.expand_alias(expansion_info.byte_range, &expansion_info.alias_value, ctx);
-        }
-    }
-
-    /// Function that checks whether the current token was a valid command abbreviation
-    /// or alias, and returns a String representing the input buffer with the expanded
-    /// text. This should be called after the user has pressed Enter to execute the
-    /// command.
-    fn get_expanded_command_on_execute(&mut self, ctx: &mut ViewContext<Self>) -> Option<String> {
-        self.run_expansion_internal(Executing::Yes, ctx)
-            .and_then(|expansion_info| {
-                let mut text = expansion_info.buffer_text;
-                let is_valid_byte_range = text.is_char_boundary(expansion_info.byte_range.start)
-                    && text.is_char_boundary(expansion_info.byte_range.end);
-                is_valid_byte_range.then(|| {
-                    text.replace_range(expansion_info.byte_range, &expansion_info.alias_value);
-                    text
-                })
-            })
-    }
-
-    /// Helper function that handles whether there is a valid expansion based on
-    /// the current input buffer and cursor position. Returns info needed to
-    /// perform the expansion.
-    fn run_expansion_internal(
-        &mut self,
-        executing: Executing,
-        ctx: &mut ViewContext<Self>,
-    ) -> Option<ExpansionInfo> {
-        let session_context = self.completion_session_context(ctx)?;
+        let Some(session) = self.completion_session_context(ctx) else {
+            return;
+        };
         let editor = self.editor.as_ref(ctx);
-        editor.single_cursor_to_point(ctx)?;
-        let buffer_text = editor.buffer_text(ctx);
-        let cursor_pos = editor.end_byte_index_of_last_selection(ctx);
-        let command = command_at_cursor_position(
-            buffer_text.as_str(),
-            session_context.escape_char(),
-            cursor_pos,
-        );
-
-        self.get_valid_abbreviation_or_alias_for_expansion(
-            command.as_ref(),
-            cursor_pos.as_usize(),
-            executing,
-            &session_context,
-            ctx,
-        )
-        .map(|(alias, alias_value)| ExpansionInfo {
-            alias_value: alias_value.into(),
-            buffer_text,
-            byte_range: alias.span().start()..cursor_pos.as_usize(),
-        })
-    }
-
-    fn expand_alias(
-        &mut self,
-        replacement_range: Range<usize>,
-        alias_value: &str,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        let alias_value_with_space = format!("{alias_value} ");
+        if editor.single_cursor_to_point(ctx).is_none() {
+            return;
+        }
+        let buffer = editor.buffer_text(ctx);
+        let cursor = editor.end_byte_index_of_last_selection(ctx);
+        let Some(command) = command_at_cursor_position(&buffer, session.escape_char(), cursor)
+        else {
+            return;
+        };
+        let Some(first) = command.parts.first() else {
+            return;
+        };
+        if first.span().end() + 1 != cursor.as_usize() {
+            return;
+        }
+        let Some(value) = session.session.abbreviation_value(&first.item) else {
+            return;
+        };
         self.editor.update(ctx, |input, ctx| {
             input.select_and_replace(
-                &alias_value_with_space,
-                [ByteOffset::from(replacement_range.start)
-                    ..ByteOffset::from(replacement_range.end)],
+                &format!("{value} "),
+                [ByteOffset::from(first.span().start())..cursor],
                 PlainTextEditorViewAction::ExpandAlias,
                 ctx,
             );
@@ -9952,7 +9801,7 @@ impl Input {
                 let is_ai_input_enabled =
                     !wisp && self.ai_input_model.as_ref(ctx).is_ai_input_enabled();
                 let last_action = self.editor.as_ref(ctx).get_last_action(ctx);
-                let check_alias_expansion = last_action == Some(PlainTextEditorViewAction::Space)
+                let check_abbreviation = last_action == Some(PlainTextEditorViewAction::Space)
                     && *edit_origin == EditOrigin::UserTyped;
                 let short_circuit_highlighting =
                     SHORT_CIRCUIT_HIGHLIGHTING_ACTIONS.contains(&last_action);
@@ -10026,7 +9875,7 @@ impl Input {
                     }
                 }
 
-                if check_alias_expansion {
+                if check_abbreviation {
                     self.run_expansion_on_space(ctx);
                 }
 
@@ -10761,23 +10610,6 @@ impl Input {
                 }
             }
             EditorEvent::InsertLastWordPrevCommand => self.insert_last_word_previous_command(ctx),
-            // For this particular view, the terminal Input, we ignore search direction because in
-            // this context, search means search through History which isn't actually sensitive to
-            // left/right direction.
-            EditorEvent::Search { term, .. } => {
-                ctx.emit(Event::ShowCommandSearch(CommandSearchOptions {
-                    filter: Some(QueryFilter::History),
-                    init_content: InitContent::Custom(term.clone().unwrap_or("".to_owned())),
-                }));
-            }
-            // For this view, the terminal Input, we do not support ex-commands. The closest
-            // analogy we have in this view would be workflows. So, open command search with the
-            // workflows filter to handle this event.
-            EditorEvent::ExCommand => ctx.emit(Event::ShowCommandSearch(CommandSearchOptions {
-                filter: Some(QueryFilter::Workflows),
-                init_content: InitContent::Custom("".to_owned()),
-            })),
-            EditorEvent::VimStatusUpdate => ctx.notify(),
             EditorEvent::BackspaceOnEmptyBuffer | EditorEvent::BackspaceAtBeginningOfBuffer => {
                 self.handle_backspace_at_buffer_boundary(ctx);
             }
@@ -10949,19 +10781,6 @@ impl Input {
                         editor.user_insert(&paths_str, ctx);
                     });
                 }
-            }
-            EditorEvent::IgnoreAutosuggestion { suggestion } => {
-                IgnoredSuggestionsModel::handle(ctx).update(ctx, |model, ctx| {
-                    model.add_ignored_suggestion(
-                        suggestion.clone(),
-                        SuggestionType::ShellCommand,
-                        ctx,
-                    );
-                });
-
-                self.editor.update(ctx, |editor, ctx| {
-                    editor.clear_autosuggestion(ctx);
-                });
             }
             _ => {}
         }
@@ -11609,7 +11428,7 @@ impl Input {
         ctx: &mut ViewContext<Self>,
     ) -> bool {
         let editor = self.editor.as_ref(ctx);
-        editor.single_cursor_at_buffer_end(false /* respect_line_cap */, ctx)
+        editor.single_cursor_at_buffer_end(ctx)
     }
 
     fn should_show_completions_while_typing(&self, ctx: &mut ViewContext<Self>) -> bool {
@@ -11669,7 +11488,6 @@ impl Input {
                 &buffer_text,
                 cursor_position - 1,
                 editor.shell_family().unwrap_or(ShellFamily::Posix),
-                self.should_expand_aliases(ctx),
                 self.completion_session_context(ctx).as_ref(),
             );
 
@@ -11680,16 +11498,6 @@ impl Input {
         (FeatureFlag::ClassicCompletions.is_enabled()
             && *InputSettings::as_ref(ctx).classic_completions_mode)
             || FeatureFlag::ForceClassicCompletions.is_enabled()
-    }
-
-    fn should_expand_aliases(&self, ctx: &mut ViewContext<Self>) -> bool {
-        // Never expand aliases when in AI input mode, regardless of the setting.
-        if self.ai_input_model.as_ref(ctx).input_type().is_ai() {
-            return false;
-        }
-        *AliasExpansionSettings::as_ref(ctx)
-            .alias_expansion_enabled
-            .value()
     }
 
     fn open_completion_suggestions(
@@ -14317,10 +14125,6 @@ impl Input {
     }
 
     fn get_command(&mut self, ctx: &mut ViewContext<Self>) -> String {
-        // Expand valid abbreviations or aliases, if any
-        if let Some(expanded_command) = self.get_expanded_command_on_execute(ctx) {
-            return expanded_command;
-        }
         self.editor.as_ref(ctx).buffer_text(ctx)
     }
 
@@ -15060,12 +14864,7 @@ impl Input {
         }
     }
 
-    fn render_input_box(
-        &self,
-        show_vim_status: bool,
-        appearance: &Appearance,
-        app: &AppContext,
-    ) -> Box<dyn Element> {
+    fn render_input_box(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
         // Set editor height to be half of the terminal view height
         let editor_height = self.size_info(app).pane_height_px() / 2.0.into_pixels();
 
@@ -15087,15 +14886,6 @@ impl Input {
         // regardless of terminal/agent mode or prompt setting.
         let is_udi_style_spacing =
             self.should_show_universal_developer_input(app) || FeatureFlag::AgentView.is_enabled();
-
-        let is_compact_mode =
-            matches!(terminal_settings.spacing_mode.value(), SpacingMode::Compact)
-                && !is_udi_style_spacing;
-
-        // In compact mode, allocate some extra padding for the Vim status bar.
-        if is_compact_mode && show_vim_status {
-            bottom_padding = VIM_STATUS_BAR_BOTTOM_PADDING;
-        }
 
         if is_udi_style_spacing {
             bottom_padding = terminal_spacing.editor_bottom_padding - 4.;
@@ -15623,14 +15413,6 @@ impl View for Input {
                 .any(|conversation| conversation.initial_user_query().is_some())
         {
             ctx.set.insert("ActiveAIConversationHasHistory");
-        }
-
-        if AppEditorSettings::as_ref(app).vim_mode_enabled() {
-            ctx.set.insert("VimModeEnabled");
-        }
-
-        if let Some(VimMode::Normal) = self.editor.as_ref(app).vim_mode(app) {
-            ctx.set.insert("VimNormalMode");
         }
 
         if matches!(

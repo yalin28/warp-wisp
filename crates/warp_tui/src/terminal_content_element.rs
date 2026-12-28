@@ -22,7 +22,6 @@ use async_channel::Sender;
 use parking_lot::FairMutex;
 use warp::tui_export::{
     KeystrokeWithDetails, TermMode, TerminalModel, ToEscapeSequence as _, should_intercept_mouse,
-    should_intercept_scroll,
 };
 use warp_terminal::model::Point;
 use warp_terminal::model::escape_sequences::{
@@ -39,24 +38,21 @@ use warpui_core::elements::tui::{
 use warpui_core::event::KeyState;
 
 use crate::terminal_session_view::TuiTerminalSessionAction;
-/// Which terminal mouse reports the active process and user settings allow.
+
+/// Mouse reports requested by the foreground process.
 #[derive(Clone, Copy)]
 struct MouseReportPolicy {
-    /// Clicks, releases, and drags.
+    /// Clicks, releases, drags, and wheel events.
     report_buttons: bool,
     /// Hover motion.
     report_motion: bool,
-    /// Wheel events as SGR reports.
-    report_scroll: bool,
 }
 
 impl MouseReportPolicy {
-    /// Derives the current reporting policy from terminal state and settings.
-    fn current(model: &TerminalModel, app: &AppContext) -> Self {
+    fn current(model: &TerminalModel) -> Self {
         Self {
-            report_buttons: !should_intercept_mouse(model, false, app),
+            report_buttons: !should_intercept_mouse(model, false),
             report_motion: model.is_term_mode_set(TermMode::MOUSE_MOTION),
-            report_scroll: !should_intercept_scroll(model, app),
         }
     }
 }
@@ -189,12 +185,7 @@ impl TuiElement for TuiTerminalContentElement {
                             .origin()
                             .zip(self.child.size())
                             .and_then(|(origin, size)| {
-                                pointer_pty_bytes(
-                                    event,
-                                    TuiScreenRect::new(origin, size),
-                                    model,
-                                    app,
-                                )
+                                pointer_pty_bytes(event, TuiScreenRect::new(origin, size), model)
                             });
                     if let Some(bytes) = bytes {
                         event_ctx.dispatch_typed_action(
@@ -279,13 +270,12 @@ fn pointer_pty_bytes(
     event: &TuiEvent,
     bounds: TuiScreenRect,
     model: &Arc<FairMutex<TerminalModel>>,
-    app: &AppContext,
 ) -> Option<Vec<u8>> {
     let model = model.lock();
     mouse_event_to_pty_bytes(
         event,
         bounds,
-        MouseReportPolicy::current(model.deref(), app),
+        MouseReportPolicy::current(model.deref()),
         model.is_alt_screen_active(),
         model.deref(),
     )
@@ -305,13 +295,13 @@ fn mouse_event_to_pty_bytes<T: ModeProvider>(
         TuiEvent::ScrollWheel {
             delta: (_, rows), ..
         } => {
-            if !policy.report_scroll && !allow_arrow_fallback {
+            if !policy.report_buttons && !allow_arrow_fallback {
                 return None;
             }
             return alt_screen_scroll_to_pty_bytes(
                 i32::try_from(*rows).ok()?,
                 point,
-                policy.report_scroll,
+                policy.report_buttons,
                 mode_provider,
             );
         }

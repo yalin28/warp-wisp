@@ -55,9 +55,6 @@ pub enum CustomAction {
     IncreaseFontSize,
     DecreaseFontSize,
     ResetFontSize,
-    IncreaseZoom,
-    DecreaseZoom,
-    ResetZoom,
     RenameTab,
     SplitPaneRight,
     SplitPaneLeft,
@@ -290,9 +287,6 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
         CustomAction::IncreaseFontSize => Keystroke::parse("shift-cmdorctrl-+").ok(),
         CustomAction::DecreaseFontSize => Keystroke::parse("shift-cmdorctrl-_").ok(),
         CustomAction::ResetFontSize => Keystroke::parse("cmdorctrl-0").ok(),
-        CustomAction::IncreaseZoom => Keystroke::parse("cmdorctrl-=").ok(),
-        CustomAction::DecreaseZoom => Keystroke::parse("cmdorctrl--").ok(),
-        CustomAction::ResetZoom => Keystroke::parse("cmdorctrl-0").ok(),
         CustomAction::SplitPaneRight => Keystroke::parse(cmd_or_ctrl_shift("d")).ok(),
         CustomAction::SplitPaneDown => {
             if OperatingSystem::get().is_mac() {

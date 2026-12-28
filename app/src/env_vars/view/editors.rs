@@ -60,7 +60,7 @@ impl EnvVarCollectionView {
                         autogrow: true,
                         propagate_and_no_op_vertical_navigation_keys:
                             PropagateAndNoOpNavigationKeys::Always,
-                        supports_vim_mode: false,
+
                         single_line: false,
                         ..Default::default()
                     },

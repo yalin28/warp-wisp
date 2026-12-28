@@ -44,7 +44,6 @@ pub struct WindowSnapshot {
     pub universal_search_width: Option<f32>,
     pub voltron_width: Option<f32>,
     pub left_panel_open: bool,
-    pub vertical_tabs_panel_open: bool,
     pub left_panel_width: Option<f32>,
     pub right_panel_width: Option<f32>,
     /// Tab groups defined in this window. Group order is implicit from
@@ -118,7 +117,7 @@ pub struct BranchSnapshot {
 #[derive(Clone, Debug, PartialEq)]
 pub struct LeafSnapshot {
     pub is_focused: bool,
-    pub custom_vertical_tabs_title: Option<String>,
+    pub custom_pane_title: Option<String>,
     pub contents: LeafContents,
 }
 

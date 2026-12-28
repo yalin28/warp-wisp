@@ -49,13 +49,11 @@ use crate::code_review::comments::{
 use crate::context_chips::prompt::Prompt;
 use crate::editor::{AutosuggestionLocation, AutosuggestionType, CrdtOperation};
 use crate::features::FeatureFlag;
-use crate::pane_group::focus_state::PaneGroupFocusState;
 use crate::pane_group::pane::PaneStack;
-use crate::pane_group::{BackingView, TerminalPaneId};
 use crate::server::ids::{ClientId, SyncId};
 use crate::server::server_api::ServerApiProvider;
 use crate::server::server_api::ai::SpawnAgentRequest;
-use crate::settings::{AISettings, AppEditorSettings, RightClickBehavior, WarpPromptSeparator};
+use crate::settings::{AISettings, RightClickBehavior, WarpPromptSeparator};
 use crate::terminal::alt_screen::should_intercept_mouse;
 use crate::terminal::block_list_element::{SnackbarPoint, SnackbarTranslationMode};
 use crate::terminal::block_list_viewport::{ClampingMode, ScrollLines};
@@ -713,7 +711,7 @@ fn focus_reporting_writes_focus_events_in_normal_screen() {
             ansi::Handler::set_mode(&mut *model, ansi::Mode::ReportFocusInOut);
             assert!(model.is_term_mode_set(TermMode::FOCUS_IN_OUT));
             drop(model);
-            assert!(view.should_report_focus(ctx));
+            assert!(view.should_report_focus());
 
             view.maybe_report_focus_out(ctx);
             view.maybe_report_focus_in(ctx);
@@ -781,14 +779,14 @@ fn block_list_right_click_forwards_to_pty_when_long_running_block_owns_mouse() {
         };
         let presenter = Rc::new(RefCell::new(Presenter::new(window_id)));
 
-        let size_info = terminal.update(&mut app, |view, ctx| {
+        let size_info = terminal.update(&mut app, |view, _| {
             let mut model = view.model.lock();
             model.simulate_long_running_block("cmd", "output");
             model.set_mode(ansi::Mode::SgrMouse);
             model.set_mode(ansi::Mode::ReportMouseClicks);
             assert!(!model.is_alt_screen_active());
             assert!(
-                !should_intercept_mouse(&model, false, ctx),
+                !should_intercept_mouse(&model, false),
                 "the running command should own the mouse with SGR reporting enabled"
             );
             *view.size_info
@@ -888,13 +886,13 @@ fn block_list_shift_right_click_opens_context_menu_when_right_click_pastes() {
         };
         let presenter = Rc::new(RefCell::new(Presenter::new(window_id)));
 
-        let size_info = terminal.update(&mut app, |view, ctx| {
+        let size_info = terminal.update(&mut app, |view, _| {
             let mut model = view.model.lock();
             model.simulate_long_running_block("cmd", "output");
             assert!(!model.is_alt_screen_active());
             // No mouse reporting is enabled, so Warp -- not the running command -- owns this
             // right-click regardless of Shift.
-            assert!(should_intercept_mouse(&model, false, ctx));
+            assert!(should_intercept_mouse(&model, false));
             *view.size_info
         });
 
@@ -988,7 +986,7 @@ fn alt_screen_shift_right_click_opens_context_menu_when_right_click_pastes() {
         };
         let presenter = Rc::new(RefCell::new(Presenter::new(window_id)));
 
-        let size_info = terminal.update(&mut app, |view, ctx| {
+        let size_info = terminal.update(&mut app, |view, _| {
             let mut model = view.model.lock();
             model.set_mode(ansi::Mode::SwapScreen {
                 save_cursor_and_clear_screen: true,
@@ -996,8 +994,8 @@ fn alt_screen_shift_right_click_opens_context_menu_when_right_click_pastes() {
             assert!(model.is_alt_screen_active());
             // No mouse reporting is enabled, so Warp -- not the alt-screen application -- owns
             // this right-click, with or without Shift.
-            assert!(should_intercept_mouse(&model, false, ctx));
-            assert!(should_intercept_mouse(&model, true, ctx));
+            assert!(should_intercept_mouse(&model, false));
+            assert!(should_intercept_mouse(&model, true));
             *view.size_info
         });
 
@@ -4428,7 +4426,7 @@ fn test_alt_screen_select_with_sgr_mouse() {
 
         let semantic_selection = SemanticSelection::mock(true, "");
 
-        let size_info = terminal.update(&mut app, |view, ctx| {
+        let size_info = terminal.update(&mut app, |view, _| {
             {
                 // Enter alt screen and enable SGR Mouse
                 let mut model = view.model.lock();
@@ -4437,8 +4435,8 @@ fn test_alt_screen_select_with_sgr_mouse() {
                 });
                 model.set_mode(ansi::Mode::SgrMouse);
                 assert!(model.is_alt_screen_active());
-                assert!(!should_intercept_mouse(&model, false, ctx));
-                assert!(should_intercept_mouse(&model, true, ctx));
+                assert!(!should_intercept_mouse(&model, false));
+                assert!(should_intercept_mouse(&model, true));
 
                 // Write a bunch of characters into the alt screen.
                 // ABCDEFG
@@ -6174,388 +6172,6 @@ fn test_control_master_banner_suppressed_does_not_reopen() {
             view.control_master_error_banner_suppressed = true;
             assert!(!view.should_open_control_master_banner(false));
         });
-    })
-}
-
-#[test]
-fn test_bash_vim_banner_already_shown() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // The banner has already been shown and dismissed.
-        VimBannerSettings::handle(&app).update(&mut app, |banner_settings, ctx| {
-            let _ = banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::Dismissed, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are off.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(false, ctx);
-        });
-
-        // Bootstrap a bash session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "bash".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "bash".to_owned(),
-                shell_options: Some(HashSet::from(["vi_mode".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // Since the user already dismissed the banner, it should not
-            // be shown again.
-            terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_none()
-            }),
-            "Banner should not have opened"
-        );
-    })
-}
-
-#[test]
-fn test_bash_vim_banner_on() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure the banner has never been shown.
-        VimBannerSettings::handle(&app).update(&mut app, |banner_settings, ctx| {
-            let _ = banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::NotDismissed, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are off.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(false, ctx);
-        });
-
-        // Bootstrap a bash session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "bash".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "bash".to_owned(),
-                shell_options: Some(HashSet::from(["vi_mode".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should display.
-            200 => terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_some()
-            }),
-            "Banner did not open in time"
-        );
-    })
-}
-
-#[test]
-fn test_bash_vim_banner_off() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure the banner has never been shown.
-        VimBannerSettings::handle(&app).update(&mut app, |banner_settings, ctx| {
-            let _ = banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::NotDismissed, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are on.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(true, ctx);
-        });
-
-        // Bootstrap a bash session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "bash".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "bash".to_owned(),
-                shell_options: Some(HashSet::from(["vi_mode".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should NOT display
-            // because the user already has vim keybindings turned on.
-            terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_none()
-            }),
-            "Banner should not have opened"
-        );
-    })
-}
-
-#[test]
-fn test_zsh_vim_banner_on() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure the banner has never been shown.
-        VimBannerSettings::handle(&app).update(&mut app, |banner_settings, ctx| {
-            let _ = banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::NotDismissed, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are off.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(false, ctx);
-        });
-
-        // Bootstrap a zsh session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "zsh".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "zsh".to_owned(),
-                shell_plugins: Some(HashSet::from(["vi".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should display.
-            200 => terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_some()
-            }),
-            "Banner did not open in time"
-        );
-    })
-}
-
-#[test]
-fn test_zsh_vim_banner_off() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure the banner has never been shown.
-        VimBannerSettings::handle(&app).update(&mut app, |banner_settings, ctx| {
-            let _ = banner_settings
-                .vim_keybindings_banner_state
-                .set_value(BannerState::NotDismissed, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are on.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(true, ctx);
-        });
-
-        // Bootstrap a zsh session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "zsh".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "zsh".to_owned(),
-                shell_plugins: Some(HashSet::from(["vi".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should NOT display
-            // because the user already has vim keybindings turned on.
-            terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_none()
-            }),
-            "Banner should not have opened"
-        );
-    })
-}
-
-#[test]
-fn test_fish_vim_banner_on() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are off.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(false, ctx);
-        });
-
-        // Bootstrap a fish session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "fish".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "fish".to_owned(),
-                shell_options: Some(HashSet::from(["vi_mode".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should display.
-            200 => terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_some()
-            }),
-            "Banner did not open in time"
-        );
-    })
-}
-
-#[test]
-fn test_fish_vim_banner_off() {
-    App::test((), |mut app| async move {
-        initialize_app_for_terminal_view(&mut app);
-        let terminal =
-            MockTerminalManager::create_new_terminal_view_window_for_test(&mut app, None);
-
-        // Ensure the terminal is the active session.
-        terminal.update(&mut app, |view, ctx| {
-            let terminal_pane_id = TerminalPaneId::dummy_terminal_pane_id();
-            let focus_state = ctx.add_model(|_| {
-                PaneGroupFocusState::new(terminal_pane_id.into(), Some(terminal_pane_id), false)
-            });
-            let focus_handle = PaneFocusHandle::new(terminal_pane_id.into(), focus_state);
-            view.set_focus_handle(focus_handle, ctx);
-        });
-
-        // Ensure Warp's vim keybindings are on.
-        AppEditorSettings::handle(&app).update(&mut app, |editor_settings, ctx| {
-            let _ = editor_settings.vim_mode.set_value(true, ctx);
-        });
-
-        // Bootstrap a fish session with vi mode enabled.
-        terminal.update(&mut app, |view, _ctx| {
-            let mut model = view.model.lock();
-            model.init_shell(InitShellValue {
-                session_id: 0.into(),
-                shell: "fish".to_owned(),
-                ..Default::default()
-            });
-            model.bootstrapped(BootstrappedValue {
-                shell: "fish".to_owned(),
-                shell_options: Some(HashSet::from(["vi_mode".to_string()])),
-                ..Default::default()
-            });
-        });
-
-        // This is asynchronous because we're waiting for the bootstrap event
-        // to be sent from the terminal model to the terminal view.
-        assert_eventually!(
-            // The vim keybinding banner should NOT display
-            // because the user already has vim keybindings turned on.
-            terminal.read(&app, |terminal, _terminal_ctx| {
-                terminal.inline_banners_state.vim_banner_state.is_none()
-            }),
-            "Banner should not have opened"
-        );
     })
 }
 

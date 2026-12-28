@@ -53,7 +53,6 @@ impl BlockGridElement {
                     obfuscate_secrets,
                     size_info,
                     cell_size,
-                    use_ligature_rendering: false,
                     hide_cursor_cell: false,
                 },
                 colors: color::List::from(&color::Colors::from(theme.clone())),
@@ -64,13 +63,6 @@ impl BlockGridElement {
             origin: None,
             bounds: None,
         }
-    }
-
-    pub fn with_ligature_rendering(mut self) -> Self {
-        self.block_grid_params
-            .grid_render_params
-            .use_ligature_rendering = true;
-        self
     }
 
     /// Returns the underlying text of the `BlockGrid`.
