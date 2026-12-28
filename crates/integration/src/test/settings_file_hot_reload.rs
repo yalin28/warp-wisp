@@ -12,8 +12,9 @@ use warp::integration_testing::step::new_step_with_default_assertions;
 use warp::integration_testing::terminal::{
     execute_echo_str, wait_until_bootstrapped_single_pane_for_tab,
 };
-use warp::settings::AppEditorSettings;
-use warp::settings::{FontSettings, TerminalSpacing, ThemeSettings, active_theme_kind};
+use warp::settings::{
+    AppEditorSettings, FontSettings, TerminalSpacing, ThemeSettings, active_theme_kind,
+};
 use warp::themes::theme::ThemeKind;
 use warpui_core::integration::TestStep;
 use warpui_core::{SingletonEntity, async_assert_eq};

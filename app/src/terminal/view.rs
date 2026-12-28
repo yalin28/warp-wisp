@@ -663,8 +663,6 @@ enum Osc52ClipboardBlockedType {
     Write,
 }
 
-/// Key used in user defaults to save whether the user has seen the banner.
-
 /// Delay between receiving preexec hook for a command we want to auto-warpify
 /// and triggering the warpification (subshell bootstrapping).
 /// Reached this number after experimenting with different values to find a reliable delay.
@@ -9466,8 +9464,6 @@ impl TerminalView {
         let is_setting_toggleable = UserWorkspaces::as_ref(ctx).is_code_suggestions_toggleable();
         is_prompt_suggestions_enabled && is_setting_enabled && is_setting_toggleable
     }
-
-    /// Inserts a vim keybinding banner into the blocklist.
 
     fn agent_mode_setup_speedbump_banner_action(
         &mut self,

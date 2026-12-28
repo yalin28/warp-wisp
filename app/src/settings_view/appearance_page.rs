@@ -54,14 +54,13 @@ use crate::prompt::editor_modal::OpenSource as PromptEditorOpenSource;
 use crate::server::telemetry::{InputUXChangeOrigin, TelemetryEvent};
 use crate::settings::app_icon::{AppIconSettings, ShowDockIconState};
 use crate::settings::{
-    AIFontName, AISettings, AppEditorSettings, CodeSettings, CursorBlink, CursorBlinkEnabled,
-    CursorDisplayState, CursorDisplayType, DEFAULT_MONOSPACE_FONT_NAME, EnforceMinimumContrast,
-    FontSettings, FontSettingsChangedEvent, InputBoxType, InputModeSettings, InputModeState,
-    InputSettings, InputSettingsChangedEvent, MonospaceFontName, PaneSettings,
-    ShouldDimInactivePanes, ThemeSettings, UseSystemTheme, UseThinStrokes, active_theme_kind,
-    respect_system_theme,
+    AIFontName, AISettings, AppEditorSettings, AppEditorSettingsChangedEvent, CURSOR_THICKNESSES,
+    CodeSettings, CursorBlink, CursorBlinkEnabled, CursorDisplayState, CursorDisplayType,
+    DEFAULT_MONOSPACE_FONT_NAME, EnforceMinimumContrast, FontSettings, FontSettingsChangedEvent,
+    InputBoxType, InputModeSettings, InputModeState, InputSettings, InputSettingsChangedEvent,
+    MonospaceFontName, PaneSettings, ShouldDimInactivePanes, ThemeSettings, UseSystemTheme,
+    UseThinStrokes, active_theme_kind, parse_cursor_color, respect_system_theme,
 };
-use crate::settings::{AppEditorSettingsChangedEvent, CURSOR_THICKNESSES, parse_cursor_color};
 use crate::settings_view::controls::{self, SettingsSwitch as _, settings_dropdown};
 use crate::terminal::block_list_viewport::InputMode;
 use crate::terminal::blockgrid_element::BlockGridElement;

@@ -1316,16 +1316,14 @@ impl EditorElement {
         is_cycling: bool,
         ctx: &AppContext,
     ) -> Self {
-        // Text in the input is cut off at line heights < 1, so it's not possible
-        // to render the keybinding shortcut / ignore button at these small line heights.
+        // Line heights below 1 clip the shortcut hint.
         if self.view_snapshot.is_focused
             && self.view_snapshot.active_autosuggestion()
             && self.view_snapshot.line_height_ratio >= 1.
+            && show_autosuggestion_keybinding_hint
         {
-            if show_autosuggestion_keybinding_hint {
-                self.autosuggestion_shortcut_icon =
-                    Some(ChildView::new(accept_autosuggestion_keybinding).finish());
-            }
+            self.autosuggestion_shortcut_icon =
+                Some(ChildView::new(accept_autosuggestion_keybinding).finish());
         }
         // If the input buffer is empty, down arrow cycles suggestions.
         let cycle_next_command_hint = if self.should_show_cycle_next_command_hint(is_cycling, ctx) {

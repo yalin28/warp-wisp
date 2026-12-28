@@ -160,9 +160,9 @@ pub(crate) fn initialize_app(app: &mut App) {
     app.add_singleton_model(DirectoryWatcher::new);
     app.add_singleton_model(WarpManagedPathsWatcher::new_for_testing);
     app.add_singleton_model(FileMCPWatcher::new);
-    app.add_singleton_model(|_| FileBasedMCPManager::default());
+    app.add_singleton_model::<FileBasedMCPManager, _>(|_| Default::default());
 
-    app.add_singleton_model(|_| TemplatableMCPServerManager::default());
+    app.add_singleton_model::<TemplatableMCPServerManager, _>(|_| Default::default());
     #[cfg(feature = "local_fs")]
     app.add_singleton_model(FileModel::new);
     app.add_singleton_model(|ctx| {

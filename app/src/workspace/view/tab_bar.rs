@@ -1,43 +1,29 @@
-use crate::appearance::Appearance;
-use crate::code::icon_from_file_path;
-use crate::drive::DriveObjectType;
-use crate::drive::cloud_object_styling::warp_drive_icon_color;
-use crate::editor::EditorView;
-use crate::pane_group::PaneGroup;
-use crate::pane_group::PaneId;
-use crate::pane_group::TabBarHoverIndex;
-use crate::pane_group::TerminalPane;
-use crate::pane_group::WorkflowPane;
-use crate::pane_group::pane::IPaneType;
-use crate::terminal::CLIAgent;
-use crate::themes::theme::Fill as ThemeFill;
-use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
-use crate::ui_components::icon_with_status::IconWithStatusVariant;
-use crate::ui_components::icon_with_status::render_icon_with_status;
-use crate::workspace::Workspace;
-use crate::workspace::tab_group::TabGroupId;
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
 use warp_core::ui::Icon as WarpIcon;
 use warp_core::ui::theme::Fill as WarpThemeFill;
 use warp_core::ui::theme::color::internal_colors;
-use warpui::AppContext;
-use warpui::ViewHandle;
-use warpui::elements::ChildAnchor;
-use warpui::elements::ConstrainedBox;
-use warpui::elements::Container;
-use warpui::elements::CornerRadius;
-use warpui::elements::Element;
-use warpui::elements::Fill as ElementFill;
-use warpui::elements::OffsetPositioning;
-use warpui::elements::ParentAnchor;
-use warpui::elements::ParentElement;
-use warpui::elements::ParentOffsetBounds;
-use warpui::elements::Radius;
-use warpui::elements::Stack;
-use warpui::ui_components::components::UiComponent;
-use warpui::ui_components::components::UiComponentStyles;
+use warpui::elements::{
+    ChildAnchor, ConstrainedBox, Container, CornerRadius, Element, Fill as ElementFill,
+    OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Stack,
+};
+use warpui::ui_components::components::{UiComponent, UiComponentStyles};
 use warpui::ui_components::text_input::TextInput;
+use warpui::{AppContext, ViewHandle};
+
+use crate::appearance::Appearance;
+use crate::code::icon_from_file_path;
+use crate::drive::DriveObjectType;
+use crate::drive::cloud_object_styling::warp_drive_icon_color;
+use crate::editor::EditorView;
+use crate::pane_group::pane::IPaneType;
+use crate::pane_group::{PaneGroup, PaneId, TabBarHoverIndex, TerminalPane, WorkflowPane};
+use crate::terminal::CLIAgent;
+use crate::themes::theme::Fill as ThemeFill;
+use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
+use crate::ui_components::icon_with_status::{IconWithStatusVariant, render_icon_with_status};
+use crate::workspace::Workspace;
+use crate::workspace::tab_group::TabGroupId;
 
 pub(crate) fn htab_group_position_id(group_id: TabGroupId) -> String {
     format!("horizontal_tabs:group:{group_id:?}")

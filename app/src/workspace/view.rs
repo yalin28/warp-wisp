@@ -13249,15 +13249,12 @@ impl Workspace {
         event: &WindowSettingsChangedEvent,
         ctx: &mut ViewContext<Self>,
     ) {
-        match event {
-            WindowSettingsChangedEvent::LeftPanelVisibilityAcrossTabs { .. } => {
-                if self.left_panel_visibility_across_tabs_enabled(ctx) {
-                    self.left_panel_open = self
-                        .active_tab_pane_group()
-                        .read(ctx, |pane_group, _| pane_group.left_panel_open);
-                }
-            }
-            _ => {}
+        if let WindowSettingsChangedEvent::LeftPanelVisibilityAcrossTabs { .. } = event
+            && self.left_panel_visibility_across_tabs_enabled(ctx)
+        {
+            self.left_panel_open = self
+                .active_tab_pane_group()
+                .read(ctx, |pane_group, _| pane_group.left_panel_open);
         }
     }
 

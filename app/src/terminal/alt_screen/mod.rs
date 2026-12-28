@@ -1,5 +1,4 @@
 use super::TerminalModel;
-
 use super::model::grid::grid_handler::TermMode;
 
 pub mod alt_screen_element;
