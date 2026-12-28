@@ -21611,14 +21611,15 @@ fn render_cross_window_ghost_chip(
         .map(|ws| ws.as_ref(app).render_tab_for_drag_ghost(0, app))
         .unwrap_or_else(|| Empty::new().finish());
 
-    // Wrap in a container with the source tab's background fill + a drop
-    // shadow so the chip reads as a floating, detached element. The inner
-    // tab/group renderer already paints its own background where applicable;
-    // the drop shadow is applied at this outer layer.
-    let chip = Container::new(inner)
-        .with_background(internal_colors::fg_overlay_1(theme))
-        .with_drop_shadow(DropShadow::default())
-        .finish();
+    // The capsule draws its own background and shadow inside its rounded bounds.
+    let chip = if crate::warp_wisp::uses_capsule_tab_bar() {
+        inner
+    } else {
+        Container::new(inner)
+            .with_background(internal_colors::fg_overlay_1(theme))
+            .with_drop_shadow(DropShadow::default())
+            .finish()
+    };
 
     // Constrain to the source tab's rendered dimensions so the chip matches
     // the size of the tab the user grabbed.

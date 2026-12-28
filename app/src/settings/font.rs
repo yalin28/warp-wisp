@@ -115,7 +115,11 @@ define_settings_group!(FontSettings,
         },
         use_thin_strokes: UseThinStrokes {
             type: ThinStrokes,
-            default: ThinStrokes::default(),
+            default: if crate::warp_wisp::is_active() {
+                ThinStrokes::Always
+            } else {
+                ThinStrokes::default()
+            },
             supported_platforms: SupportedPlatforms::MAC,
             sync_to_cloud: SyncToCloud::Never,
             surface: settings::SettingSurfaces::GUI,

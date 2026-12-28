@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use settings::Setting as _;
 use warp_core::context_flag::ContextFlag;
 use warp_core::ui::builder::UiBuilder;
+use warp_core::ui::color::blend::Blend;
 use warp_core::ui::theme::color::internal_colors;
 use warp_core::ui::theme::{AnsiColors, WarpTheme};
 use warpui::assets::asset_cache::AssetSource;
@@ -59,6 +60,7 @@ use crate::workspace::{PaneViewLocator, TabBarDropTargetData, TabBarLocation, Wo
 
 pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
 pub(crate) const TAB_INDICATOR_HEIGHT: f32 = 14.0;
+const WISP_TAB_TRACK_MARGIN: f32 = 4.;
 const TERMINAL_BADGE_WIDTH: f32 = 24.;
 const COMPACT_BADGE_WIDTH: f32 = 15.;
 const TERMINAL_BADGE_GAP: f32 = 8.;
@@ -1765,13 +1767,15 @@ impl<'a> TabComponent<'a> {
         is_tab_dragging: bool,
     ) -> Box<dyn Element> {
         let theme = self.appearance.theme();
-        let is_active = self.is_active_tab();
+        let wisp = crate::warp_wisp::uses_capsule_tab_bar();
+        let floating = wisp && (is_tab_dragging || self.for_drag_ghost);
+        let is_active = self.is_active_tab() || floating;
+        let grouped_member = self.grouped_member && !floating;
         let is_in_multi_tab_selection = self.is_in_multi_tab_selection;
 
-        let wisp = crate::warp_wisp::uses_capsule_tab_bar();
         let plain_capsule = wisp
             && self.styles.background.is_none()
-            && !self.grouped_member
+            && !grouped_member
             && !is_in_multi_tab_selection;
         let (background_color, border_fill) = if plain_capsule {
             if is_active {
@@ -1797,7 +1801,7 @@ impl<'a> TabComponent<'a> {
                     // tint. A grouped member sits on the group's color backdrop,
                     // so it needs a bigger step to read as selected against it;
                     // at rest it just shows its own color over that backdrop.
-                    if self.grouped_member { 55 } else { 30 }
+                    if grouped_member { 55 } else { 30 }
                 } else if is_hovered {
                     40
                 } else {
@@ -1897,7 +1901,7 @@ impl<'a> TabComponent<'a> {
                 };
                 container = container.with_horizontal_padding(padding);
             }
-            if self.grouped_member {
+            if grouped_member {
                 container = container.with_vertical_padding(5.);
             }
             container.finish()
@@ -2073,7 +2077,7 @@ impl<'a> TabComponent<'a> {
         // Grouped member: inset rounded highlight, no side dividers. It still
         // gets its own drop target so a dragged pane can land at this member's
         // slot (and the member highlights while hovered).
-        if self.grouped_member {
+        if grouped_member {
             let highlight = Container::new(stack)
                 .with_background(background_color)
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.0)))
@@ -2095,35 +2099,35 @@ impl<'a> TabComponent<'a> {
             };
         }
 
+        // Composite the tint inside the moving pill so neighboring titles cannot show through.
+        let background_color = if floating && let Fill::Solid(tint) = background_color {
+            Fill::Solid(theme.background().into_solid().blend(&tint))
+        } else {
+            background_color
+        };
         let mut tab = Container::new(stack)
             .with_vertical_padding(2.)
             .with_background(background_color);
         if wisp {
             tab = tab
                 .with_horizontal_margin(2.)
-                .with_vertical_margin(2.)
+                .with_vertical_margin(WISP_TAB_TRACK_MARGIN + 2.)
                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(15.)))
                 .with_border(Border::all(0.5).with_border_fill(border_fill));
-            if plain_capsule && is_active {
+            if floating || (plain_capsule && is_active) {
                 tab = tab.with_drop_shadow(DropShadow {
                     offset: vec2f(0., 1.),
-                    blur_radius: 3.,
+                    blur_radius: if floating { 5. } else { 3. },
                     spread_radius: 0.,
-                    color: theme.foreground().with_opacity(9).into_solid(),
+                    color: theme
+                        .foreground()
+                        .with_opacity(if floating { 15 } else { 9 })
+                        .into_solid(),
                 });
             }
-            let first = self.tab_index == 0;
-            let last = self.tab_index + 1 == self.tab_bar.tab_count;
-            let radius = Radius::Pixels(17.);
-            let corners = match (first, last) {
-                (true, true) => CornerRadius::with_all(radius),
-                (true, false) => CornerRadius::with_left(radius),
-                (false, true) => CornerRadius::with_right(radius),
-                (false, false) => CornerRadius::with_all(Radius::Pixels(0.)),
-            };
-            let mut capsule = Stack::new().with_child(tab.finish());
             if self.show_leading_divider && !is_active && !is_hovered && !is_in_multi_tab_selection
             {
+                let mut capsule = Stack::new().with_child(tab.finish());
                 let divider = ConstrainedBox::new(
                     Rect::new()
                         .with_background(theme.foreground().with_opacity(13))
@@ -2142,11 +2146,8 @@ impl<'a> TabComponent<'a> {
                         ChildAnchor::MiddleLeft,
                     ),
                 );
+                tab = Container::new(capsule.finish());
             }
-            tab = Container::new(capsule.finish())
-                .with_vertical_margin(4.)
-                .with_corner_radius(corners)
-                .with_background(theme.foreground().with_opacity(4));
         } else if FeatureFlag::NewTabStyling.is_enabled() {
             let is_first_tab = self.tab_index == 0;
             tab = tab.with_border(
@@ -2162,7 +2163,7 @@ impl<'a> TabComponent<'a> {
         }
 
         // If the tab is being dragged, add an opaque background behind it
-        if is_tab_dragging {
+        if is_tab_dragging && !wisp {
             Container::new(tab.finish())
                 .with_background_color(
                     self.ui_builder
@@ -2171,7 +2172,7 @@ impl<'a> TabComponent<'a> {
                         .into_solid_bias_top_color(),
                 )
                 .finish()
-        } else if self.for_drag_ghost {
+        } else if self.for_drag_ghost || is_tab_dragging {
             // The chip overlay is a purely visual snapshot of the source tab.
             // It must not act as a drop target — both because that's not
             // semantically meaningful for an element that follows the cursor,
@@ -2203,7 +2204,9 @@ impl UiComponent for TabComponent<'_> {
         let tab_mouse_state = self.tab.tab_mouse_state.clone();
         let tab_index = self.tab_index;
         let is_tab_being_renamed = self.is_tab_being_renamed();
-        let is_last_tab = self.tab_bar.tab_count == 1;
+        let tab_count = self.tab_bar.tab_count;
+        let is_last_tab = tab_count == 1;
+        let grouped_member = self.grouped_member;
         let hover_fixed_width = self.tab_bar.hover_fixed_width;
         let is_any_tab_dragging = self.tab_bar.is_any_tab_dragging;
         let draggable_state = self.tab.draggable_state.clone();
@@ -2478,7 +2481,35 @@ impl UiComponent for TabComponent<'_> {
             } else {
                 draggable.with_drag_axis(DragAxis::HorizontalOnly)
             };
-            let tab_with_drag: Box<dyn Element> = draggable.finish();
+            // Keep the track at its layout position while Draggable paints the tab on the overlay.
+            let tab_with_drag = if crate::warp_wisp::uses_capsule_tab_bar() && !grouped_member {
+                let radius = Radius::Pixels(17.);
+                let corners = match (tab_index == 0, tab_index + 1 == tab_count) {
+                    (true, true) => CornerRadius::with_all(radius),
+                    (true, false) => CornerRadius::with_left(radius),
+                    (false, true) => CornerRadius::with_right(radius),
+                    (false, false) => CornerRadius::with_all(Radius::Pixels(0.)),
+                };
+                let track = Container::new(Rect::new().finish())
+                    .with_vertical_margin(WISP_TAB_TRACK_MARGIN)
+                    .with_corner_radius(corners)
+                    .with_background(appearance.theme().foreground().with_opacity(4))
+                    .finish();
+                Stack::new()
+                    .with_positioned_child(
+                        track,
+                        OffsetPositioning::offset_from_parent(
+                            vec2f(0., 0.),
+                            ParentOffsetBounds::ParentBySize,
+                            ParentAnchor::TopLeft,
+                            ChildAnchor::TopLeft,
+                        ),
+                    )
+                    .with_child(draggable.finish())
+                    .finish()
+            } else {
+                draggable.finish()
+            };
             SavePosition::new(tab_with_drag, &tab_position_id(tab_index)).finish()
         };
         if FeatureFlag::NewTabStyling.is_enabled() {

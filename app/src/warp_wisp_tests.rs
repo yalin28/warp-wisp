@@ -2,9 +2,10 @@ use warp_core::features::FeatureFlag;
 use warp_core::settings::Setting;
 use warp_core::telemetry::EnablementState;
 use warpui::platform::SystemTheme;
+use warpui::rendering::ThinStrokes;
 use warpui::{App, SingletonEntity};
 
-use crate::settings::{ThemeSettings, derived_theme_kind, respect_system_theme};
+use crate::settings::{ThemeSettings, UseThinStrokes, derived_theme_kind, respect_system_theme};
 use crate::terminal::ShowBlockDividers;
 use crate::test_util::settings::initialize_settings_for_tests;
 use crate::themes::default_themes::light_theme;
@@ -21,6 +22,18 @@ fn block_dividers_default_off_only_in_wisp_and_respect_saved_values() {
             assert_eq!(*ShowBlockDividers::new(Some(saved)).value(), saved);
         }
     }
+}
+
+#[test]
+fn wisp_uses_thin_strokes_at_both_scales_unless_overridden() {
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
+    let default = UseThinStrokes::new(None);
+    assert!(default.enabled_for_scale_factor(1.));
+    assert!(default.enabled_for_scale_factor(2.));
+
+    let saved = UseThinStrokes::new(Some(ThinStrokes::OnHighDpiDisplays));
+    assert!(!saved.enabled_for_scale_factor(1.));
+    assert!(saved.enabled_for_scale_factor(2.));
 }
 
 #[test]
