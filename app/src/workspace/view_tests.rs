@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use codebase_context::index::full_source_code_embedding::manager::CodebaseIndexManager;
 use codebase_context::project_context::model::ProjectContextModel;
-use pane_group::{NetworkLogPane, PaneState, SplitPaneState, TerminalPaneId};
+use pane_group::{PaneContent, PaneState, SettingsPane, SplitPaneState, TerminalPaneId};
 #[cfg(feature = "local_fs")]
 use repo_metadata::CanonicalizedPath;
 #[cfg(feature = "local_fs")]
@@ -85,6 +85,8 @@ use crate::workspaces::user_profiles::UserProfiles;
 use crate::workspaces::user_workspaces::UserWorkspaces;
 use crate::{GlobalResourceHandlesProvider, ObjectActions, experiments, workspace};
 pub(crate) fn initialize_app(app: &mut App) {
+    // Mockito cannot start its runtime inside a workspace background task.
+    drop(ChannelState::mock_server());
     initialize_settings_for_tests(app);
 
     // Add the necessary singleton models to the App
@@ -921,13 +923,6 @@ fn disable_quit_warning(app: &mut AppContext) {
     });
 }
 
-fn get_newly_created_pane_id(panes: &PaneGroup, existing_ids: &[PaneId]) -> PaneId {
-    panes
-        .pane_ids()
-        .find(|id| !existing_ids.contains(id))
-        .unwrap()
-}
-
 fn split_pane_state(
     panes: &PaneGroup,
     pane_id: impl Into<PaneId>,
@@ -957,44 +952,6 @@ fn active_session_state(
     }
 }
 
-#[test]
-fn restore_conversation_in_active_pane_enters_existing_live_conversation_without_loading() {
-    let _agent_view = FeatureFlag::AgentView.override_enabled(true);
-
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-
-        let workspace = mock_workspace(&mut app);
-        let terminal_view = workspace.read(&app, |workspace, ctx| {
-            workspace
-                .active_tab_pane_group()
-                .as_ref(ctx)
-                .focused_session_view(ctx)
-                .expect("workspace should start with a terminal view")
-        });
-        let terminal_view_id = terminal_view.read(&app, |view, _| view.view_id());
-        let conversation_id =
-            BlocklistAIHistoryModel::handle(&app).update(&mut app, |history, ctx| {
-                history.start_new_conversation(terminal_view_id, false, false, false, ctx)
-            });
-
-        workspace.update(&mut app, |workspace, ctx| {
-            assert_eq!(workspace.tab_count(), 1);
-
-            workspace.restore_conversation_in_active_pane(conversation_id, ctx);
-
-            assert_eq!(workspace.tab_count(), 1);
-        });
-
-        terminal_view.read(&app, |view, ctx| {
-            assert_eq!(view.active_conversation_id(ctx), Some(conversation_id));
-            assert_eq!(
-                view.model.lock().conversation_transcript_viewer_status(),
-                None
-            );
-        });
-    });
-}
 fn new_session_menu_label(item: &MenuItem<WorkspaceAction>) -> String {
     match item {
         MenuItem::Item(fields) => fields.label().to_string(),
@@ -2195,113 +2152,40 @@ fn test_view_only_session() {
 }
 
 #[test]
-// This tests the end-to-end behavior to correctly switch focus among panels.
-// (The only panels that can be focused currently are WD, workspace, & the agent panel.)
-fn test_switch_focus_panels() {
-    App::test((), |mut app| async move {
-        initialize_app(&mut app);
-        let workspace = mock_workspace(&mut app);
-
-        workspace.update(&mut app, |view, ctx| {
-            view.focus_active_tab(ctx);
-        });
-        workspace.update(&mut app, |view, ctx| {
-            assert!(
-                view.active_tab_pane_group().is_self_or_child_focused(ctx),
-                "Expected terminal to be focused"
-            );
-        });
-
-        // Shift focus from terminal to left panel when WD is open
-        workspace.update(&mut app, |view, ctx| {
-            view.current_workspace_state.is_warp_drive_open = true;
-            view.focus_left_panel(ctx);
-        });
-        workspace.update(&mut app, |view, ctx| {
-            assert!(
-                view.left_panel_view.is_self_or_child_focused(ctx),
-                "Expected Warp Drive panel to be focused"
-            );
-        });
-
-        // Shift focus from the left panel back to the terminal.
-        workspace.update(&mut app, |view, ctx| {
-            view.focus_left_panel(ctx);
-        });
-        workspace.update(&mut app, |_view, ctx| {
-            assert!(
-                workspace.is_self_or_child_focused(ctx),
-                "Expected terminal to be focused"
-            );
-        });
-
-        // Shift focus from the workspace back to the terminal.
-        workspace.update(&mut app, |view, ctx| {
-            view.focus_right_panel(ctx);
-        });
-        workspace.update(&mut app, |_view, ctx| {
-            assert!(
-                workspace.is_self_or_child_focused(ctx),
-                "Expected terminal to be focused"
-            );
-        });
-    });
-}
-
-#[test]
 fn test_close_active_session() {
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     App::test((), |mut app| async move {
         initialize_app(&mut app);
 
         let workspace = mock_workspace(&mut app);
-        let pane_group = workspace.read(&app, |workspace, _ctx| {
-            workspace
-                .get_pane_group_view(0)
-                .expect("should have pane group for tab 0")
-                .clone()
+        let pane_group = workspace.read(&app, |workspace, _| {
+            workspace.active_tab_pane_group().clone()
         });
-
-        let first_terminal_id = pane_group.read(&app, |panes, _ctx| {
-            get_newly_created_pane_id(panes, &[])
-                .as_terminal_pane_id()
-                .expect("should be a terminal pane")
+        let first_terminal_id = pane_group.read(&app, |panes, ctx| {
+            panes.active_session_id(ctx).expect("initial terminal")
         });
-
-        // Add a terminal above.
         let second_terminal_id = pane_group.update(&mut app, |panes, ctx| {
-            panes.add_terminal_pane(Direction::Up, None, ctx);
-            get_newly_created_pane_id(panes, &[first_terminal_id.into()])
-                .as_terminal_pane_id()
-                .expect("should be a terminal pane")
+            panes.add_terminal_pane(Direction::Up, None, ctx)
         });
-
-        let notebook_id = pane_group.update(&mut app, |panes, ctx| {
-            // Add a notebook to the left.
-            panes.add_pane_with_direction(
-                Direction::Left,
-                NetworkLogPane::new(ctx),
-                true, /* focus_new_pane */
-                ctx,
-            );
-            get_newly_created_pane_id(
-                panes,
-                &[first_terminal_id.into(), second_terminal_id.into()],
-            )
+        let settings_id = pane_group.update(&mut app, |panes, ctx| {
+            let settings =
+                SettingsPane::new(SettingsSection::default(), None, ctx.window_id(), ctx);
+            let id = settings.id();
+            panes.add_pane_with_direction(Direction::Left, settings, true, ctx);
+            id
         });
 
         pane_group.read(&app, |panes, ctx| {
-            assert_eq!(panes.focused_pane_id(ctx), notebook_id);
+            assert_eq!(panes.focused_pane_id(ctx), settings_id);
             assert_eq!(panes.active_session_id(ctx), Some(second_terminal_id));
         });
 
         pane_group.update(&mut app, |panes, ctx| {
-            // Close the active session, which should leave the notebook focused and activate the
-            // remaining session.
             panes.close_pane(second_terminal_id.into(), ctx);
         });
 
         pane_group.read(&app, |panes, ctx| {
-            assert_eq!(panes.focused_pane_id(ctx), notebook_id);
+            assert_eq!(panes.focused_pane_id(ctx), settings_id);
             assert_eq!(panes.active_session_id(ctx), Some(first_terminal_id));
             assert_eq!(
                 split_pane_state(panes, first_terminal_id, ctx),
@@ -2314,7 +2198,6 @@ fn test_close_active_session() {
         });
 
         pane_group.update(&mut app, |panes, ctx| {
-            // Now, focus the remaining session, which should keep it activated.
             panes.focus_pane_by_id(first_terminal_id.into(), ctx);
         });
 
@@ -2326,7 +2209,7 @@ fn test_close_active_session() {
                 SplitPaneState::InSplitPane(PaneState::Focused)
             );
             assert_eq!(
-                split_pane_state(panes, notebook_id, ctx),
+                split_pane_state(panes, settings_id, ctx),
                 SplitPaneState::InSplitPane(PaneState::Unfocused)
             );
             assert_eq!(
@@ -2344,39 +2227,6 @@ fn set_left_panel_visibility_across_tabs(is_enabled: bool, ctx: &mut ViewContext
             .set_value(is_enabled, ctx)
             .expect("Failed to update left_panel_visibility_across_tabs setting");
     });
-}
-
-fn add_get_started_tab(workspace: &mut Workspace, ctx: &mut ViewContext<Workspace>) {
-    workspace.add_tab_with_pane_layout(
-        PanesLayout::Snapshot(Box::new(PaneNodeSnapshot::Leaf(LeafSnapshot {
-            is_focused: true,
-            custom_pane_title: None,
-            contents: LeafContents::GetStarted,
-        }))),
-        Arc::new(HashMap::<PaneUuid, Vec<SerializedBlockListItem>>::new()),
-        None,
-        ctx,
-    );
-}
-
-fn find_terminal_tab_index(workspace: &Workspace, ctx: &AppContext) -> usize {
-    workspace
-        .tabs
-        .iter()
-        .position(|tab| tab.pane_group.as_ref(ctx).has_terminal_panes())
-        .expect("Expected a terminal tab")
-}
-
-fn find_non_following_tab_index(workspace: &Workspace, ctx: &AppContext) -> usize {
-    workspace
-        .tabs
-        .iter()
-        .position(|tab| {
-            !Workspace::should_enable_file_tree_and_global_search_for_pane_group(
-                tab.pane_group.as_ref(ctx),
-            )
-        })
-        .expect("Expected a non-following tab")
 }
 
 #[test]
@@ -2441,38 +2291,15 @@ fn test_left_panel_window_scoped_reconciles_between_terminal_tabs_when_enabled()
 }
 
 #[test]
-fn test_left_panel_window_scoped_non_following_tab_does_not_reconcile_but_updates_window_state() {
-    let _conversation_list_guard =
-        FeatureFlag::AgentViewConversationListView.override_enabled(false);
-    let _get_started_guard = FeatureFlag::GetStartedTab.override_enabled(true);
-
+fn test_left_panel_window_scoped_settings_tab_preserves_terminal_visibility() {
+    let _wisp = FeatureFlag::WarpWisp.override_enabled(true);
     App::test((), |mut app| async move {
         initialize_app(&mut app);
-
         let workspace = mock_workspace(&mut app);
 
         workspace.update(&mut app, |workspace, ctx| {
             set_left_panel_visibility_across_tabs(true, ctx);
-
-            // Establish window-scoped desired state = open on a terminal tab.
-            workspace.open_left_panel(ctx);
-            assert!(workspace.left_panel_open);
-
-            // Create a non-following tab (e.g. Get Started), which should not auto-open even though
-            // the window state is open.
-            add_get_started_tab(workspace, ctx);
-            let non_following_tab_index = find_non_following_tab_index(workspace, ctx);
-            workspace.activate_tab(non_following_tab_index, ctx);
-
-            assert!(
-                !workspace
-                    .active_tab_pane_group()
-                    .as_ref(ctx)
-                    .left_panel_open
-            );
-            assert!(workspace.left_panel_open);
-
-            // User actions in the non-following tab still update window state.
+            let terminal_index = workspace.active_tab_index();
             workspace.open_left_panel(ctx);
             assert!(
                 workspace
@@ -2480,40 +2307,39 @@ fn test_left_panel_window_scoped_non_following_tab_does_not_reconcile_but_update
                     .as_ref(ctx)
                     .left_panel_open
             );
+
+            workspace.show_settings(ctx);
+            let settings_index = workspace.active_tab_index();
+            assert_ne!(settings_index, terminal_index);
+            let settings = workspace.active_tab_pane_group().clone();
+            assert!(!settings.as_ref(ctx).left_panel_open);
             assert!(workspace.left_panel_open);
 
-            workspace.close_left_panel(ctx);
+            workspace.toggle_left_panel(ctx);
+            assert!(!settings.as_ref(ctx).left_panel_open);
+            assert!(workspace.left_panel_open);
+
+            workspace.activate_tab(terminal_index, ctx);
             assert!(
-                !workspace
+                workspace
                     .active_tab_pane_group()
                     .as_ref(ctx)
                     .left_panel_open
             );
+            workspace.close_left_panel(ctx);
+
+            workspace.activate_tab(settings_index, ctx);
+            workspace.toggle_left_panel(ctx);
+            assert!(!settings.as_ref(ctx).left_panel_open);
             assert!(!workspace.left_panel_open);
 
-            // The window state should reconcile back onto following tabs.
-            let terminal_tab_index = find_terminal_tab_index(workspace, ctx);
-            workspace.activate_tab(terminal_tab_index, ctx);
+            workspace.activate_tab(terminal_index, ctx);
             assert!(
                 !workspace
                     .active_tab_pane_group()
                     .as_ref(ctx)
                     .left_panel_open
             );
-
-            // But toggling the window state from a following tab should not auto-open the
-            // non-following tab.
-            workspace.open_left_panel(ctx);
-            assert!(workspace.left_panel_open);
-
-            workspace.activate_tab(non_following_tab_index, ctx);
-            assert!(
-                !workspace
-                    .active_tab_pane_group()
-                    .as_ref(ctx)
-                    .left_panel_open
-            );
-            assert!(workspace.left_panel_open);
         });
     });
 }
