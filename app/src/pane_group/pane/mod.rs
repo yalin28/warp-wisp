@@ -516,9 +516,6 @@ pub struct PaneConfiguration {
     /// pane contents.
     has_open_modal: bool,
 
-    /// Although the pane can think its focused, we actually now allow for left and right panels to be focused so the pane should be dimmed instead
-    dim_even_if_focused: bool,
-
     /// Extra left inset (in px) for the pane header's left-side controls.
     /// Used to shift controls right to make room for a floating button overlay.
     pub header_left_inset: f32,
@@ -537,7 +534,6 @@ impl PaneConfiguration {
             show_active_pane_indicator: false,
             show_accent_border: false,
             has_open_modal: false,
-            dim_even_if_focused: false,
             header_left_inset: 0.,
         }
     }
@@ -552,10 +548,6 @@ impl PaneConfiguration {
 
     pub fn custom_pane_title(&self) -> Option<&str> {
         self.custom_pane_title.as_deref()
-    }
-
-    pub fn dim_even_if_focused(&self) -> bool {
-        self.dim_even_if_focused
     }
 
     pub fn set_show_active_pane_indicator(
@@ -607,17 +599,6 @@ impl PaneConfiguration {
     pub fn clear_custom_pane_title(&mut self, ctx: &mut ModelContext<Self>) {
         if self.custom_pane_title.take().is_some() {
             ctx.emit(PaneConfigurationEvent::PaneTitleUpdated);
-        }
-    }
-
-    pub fn set_dim_even_if_focused(
-        &mut self,
-        dim_even_if_focused: bool,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        if self.dim_even_if_focused != dim_even_if_focused {
-            self.dim_even_if_focused = dim_even_if_focused;
-            ctx.emit(PaneConfigurationEvent::DimEvenIfFocusedUpdated);
         }
     }
 
@@ -699,7 +680,6 @@ pub enum PaneConfigurationEvent {
     ToggleSharingDialog(SharingDialogSource),
     OpenSharingQrCode(SharingDialogSource),
     SharedSessionLinkChanged,
-    DimEvenIfFocusedUpdated,
     /// The header content has changed and should be re-rendered.
     /// This is used when the backing view's state changes in a way that
     /// affects what `render_header_content()` returns.

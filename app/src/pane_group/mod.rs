@@ -100,7 +100,6 @@ use crate::server::ids::{ObjectUid, SyncId};
 use crate::server::server_api::ServerApi;
 use crate::server::telemetry::{PaletteSource, SharingDialogSource, TelemetryEvent};
 use crate::session_management::SessionNavigationData;
-use crate::settings::PaneSettings;
 use crate::settings_view::SettingsSection;
 use crate::shell_indicator::ShellIndicatorType;
 use crate::terminal::available_shells::{AvailableShell, AvailableShells};
@@ -2835,10 +2834,6 @@ impl PaneGroup {
             me.handle_focus_state_event(event, ctx);
         });
 
-        ctx.subscribe_to_model(&PaneSettings::handle(ctx), |_, _, _, ctx| {
-            ctx.notify();
-        });
-
         let user_default_shell_changed_banner = ctx.add_typed_action_view(|_| {
             Banner::<PaneGroupAction>::new_permanently_dismissible(
                 BannerTextContent::formatted_text(vec![
@@ -3953,20 +3948,6 @@ impl PaneGroup {
     /// Only considers visible panes (excludes panes hidden for close, move, job, etc.).
     pub fn pane_id_by_index(&self, pane_index: usize) -> Option<PaneId> {
         self.panes.visible_pane_ids().get(pane_index).copied()
-    }
-
-    pub fn set_dim_even_if_focused_for_all_panes(
-        &mut self,
-        dim_even_if_focused: bool,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        for pane in self.pane_contents.values() {
-            let pane = pane.as_pane();
-            let configuration = pane.pane_configuration();
-            configuration.update(ctx, |config, ctx| {
-                config.set_dim_even_if_focused(dim_even_if_focused, ctx);
-            });
-        }
     }
 
     pub fn set_left_panel_open(&mut self, is_open: bool, ctx: &mut ViewContext<Self>) {

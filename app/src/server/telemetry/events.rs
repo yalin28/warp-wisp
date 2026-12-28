@@ -1481,9 +1481,6 @@ pub enum TelemetryEvent {
     LogOutModalCancel {
         nav_palette: bool,
     },
-    ToggleDimInactivePanes {
-        enabled: bool,
-    },
     InputModeChanged {
         old_mode: InputMode,
         new_mode: InputMode,
@@ -2962,9 +2959,6 @@ impl TelemetryEvent {
             } => Some(json!({ "nav_palette": nav_palette, "modal_for": modal_for })),
             TelemetryEvent::LogOutModalCancel { nav_palette } => {
                 Some(json!({ "nav_palette": nav_palette }))
-            }
-            TelemetryEvent::ToggleDimInactivePanes { enabled } => {
-                Some(json!({ "enabled": enabled }))
             }
             TelemetryEvent::ToggleJumpToBottomofBlockButton { enabled } => {
                 Some(json!({ "enabled": enabled }))
@@ -4484,7 +4478,6 @@ impl TelemetryEvent {
             | TelemetryEvent::UserInitiatedLogOut
             | TelemetryEvent::LogOutModalShown
             | TelemetryEvent::LogOutModalCancel { .. }
-            | TelemetryEvent::ToggleDimInactivePanes { .. }
             | TelemetryEvent::InputModeChanged { .. }
             | TelemetryEvent::PtySpawned { .. }
             | TelemetryEvent::InitialWorkingDirectoryConfigurationChanged { .. }
@@ -4959,7 +4952,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::UserInitiatedLogOut => EnablementState::Always,
             Self::LogOutModalShown => EnablementState::Always,
             Self::LogOutModalCancel => EnablementState::Always,
-            Self::ToggleDimInactivePanes => EnablementState::Always,
             Self::InputModeChanged => EnablementState::Always,
             Self::PtySpawned => EnablementState::Always,
             Self::InitialWorkingDirectoryConfigurationChanged => EnablementState::Always,
@@ -5393,7 +5385,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             Self::UserInitiatedLogOut => "User Initiated Log Out",
             Self::LogOutModalShown => "Log Out Modal Shown",
             Self::LogOutModalCancel => "Log Out Modal Cancel Pressed",
-            Self::ToggleDimInactivePanes => "Toggle Dim Inactive Panes",
             Self::ToggleJumpToBottomofBlockButton => "Toggle Jump to Bottom of Block Button",
             Self::ToggleShowBlockDividers => "Toggle Show Block Dividers",
             Self::PtySpawned => "Pty Spawned",
@@ -5923,9 +5914,6 @@ impl TelemetryEventDesc for TelemetryEventDiscriminants {
             }
             Self::LogOutModalShown => "When the log out modal is displayed",
             Self::LogOutModalCancel => "Escaped the log out flow by canceling the log out modal",
-            Self::ToggleDimInactivePanes => {
-                "Whether the dim inactive panes feature has been toggled"
-            }
             Self::InputModeChanged => {
                 "Changed the Input Editor Mode (Pinned to Bottom, Pinned to Top, Classic / Waterfall Mode)"
             }

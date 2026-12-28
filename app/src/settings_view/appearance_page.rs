@@ -58,8 +58,8 @@ use crate::settings::{
     CodeSettings, CursorBlink, CursorBlinkEnabled, CursorDisplayState, CursorDisplayType,
     DEFAULT_MONOSPACE_FONT_NAME, EnforceMinimumContrast, FontSettings, FontSettingsChangedEvent,
     InputBoxType, InputModeSettings, InputModeState, InputSettings, InputSettingsChangedEvent,
-    MonospaceFontName, PaneSettings, ShouldDimInactivePanes, ThemeSettings, UseSystemTheme,
-    UseThinStrokes, active_theme_kind, parse_cursor_color, respect_system_theme,
+    MonospaceFontName, ThemeSettings, UseSystemTheme, UseThinStrokes, active_theme_kind,
+    parse_cursor_color, respect_system_theme,
 };
 use crate::settings_view::controls::{self, SettingsSwitch as _, settings_dropdown};
 use crate::terminal::block_list_viewport::InputMode;
@@ -194,15 +194,6 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 .is_supported_on_current_platform(),
         ),
     );
-
-    toggle_binding_pairs.push(ToggleSettingActionPair::new(
-        "dim inactive panes",
-        builder(SettingsAction::AppearancePageToggle(
-            AppearancePageAction::ToggleDimInactivePanes,
-        )),
-        context,
-        flags::DIM_INACTIVE_PANES_FLAG,
-    ));
 
     app.register_fixed_bindings(vec![
         FixedBinding::empty(
@@ -429,7 +420,6 @@ pub enum AppearancePageAction {
     ToggleCursorBlink,
     ToggleRespectSystemTheme,
     ToggleOpenWindowsAtCustomSize,
-    ToggleDimInactivePanes,
     ToggleAllAvailableFonts,
     ToggleMatchNotebookToMonospaceFontSize,
     ToggleMatchAIToTerminalFontFamily,
@@ -564,7 +554,6 @@ impl TypedActionView for AppearanceSettingsPageView {
             ToggleOpenWindowsAtCustomSize => self.toggle_open_windows_at_custom_size(ctx),
             ToggleRespectSystemTheme => self.toggle_respect_system_theme(ctx),
             ToggleAllAvailableFonts => self.toggle_all_available_fonts(ctx),
-            ToggleDimInactivePanes => self.toggle_dim_inactive_panes(ctx),
             ToggleBlurTexture => self.toggle_blur_texture(ctx),
             ToggleLeftPanelVisibility => self.toggle_left_panel_visibility(ctx),
             ToggleToolsPanelProjectExplorer => {
@@ -770,10 +759,6 @@ impl AppearanceSettingsPageView {
 
         let appearance_handle = Appearance::handle(ctx);
         ctx.subscribe_to_model(&appearance_handle, Self::handle_appearance_update);
-
-        ctx.subscribe_to_model(&PaneSettings::handle(ctx), |_, _, _, ctx| {
-            ctx.notify();
-        });
 
         ctx.subscribe_to_model(&TerminalSettings::handle(ctx), |_, _, _, ctx| {
             ctx.notify();
@@ -1377,11 +1362,6 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
         ];
 
         categories.push(Category::new("Input", category_widgets));
-
-        categories.push(Category::new(
-            "Panes",
-            vec![Box::new(DimInactivePanesWidget::default())],
-        ));
 
         let mut block_settings_widgets: Vec<Box<dyn SettingsWidget<View = Self>>> = vec![
             Box::new(CompactModeWidget::default()),
@@ -2170,25 +2150,6 @@ dropdown.set_menu_header_text_override(crate::localization::text_owned);
             report_if_error!(theme_settings.use_system_theme.toggle_and_save_value(ctx));
         });
         ctx.notify();
-    }
-
-    pub fn toggle_dim_inactive_panes(&mut self, ctx: &mut ViewContext<Self>) {
-        PaneSettings::handle(ctx).update(ctx, |pane_settings, ctx| {
-            match pane_settings
-                .should_dim_inactive_panes
-                .toggle_and_save_value(ctx)
-            {
-                Ok(new_value) => {
-                    send_telemetry_from_ctx!(
-                        TelemetryEvent::ToggleDimInactivePanes { enabled: new_value },
-                        ctx
-                    );
-                }
-                Err(e) => {
-                    report_error!(e);
-                }
-            }
-        });
     }
 
     pub fn toggle_blur_texture(&mut self, ctx: &mut ViewContext<Self>) {
@@ -3400,49 +3361,6 @@ impl SettingsWidget for PromptWidget {
             })
         })
         .finish()
-    }
-}
-
-#[derive(Default)]
-struct DimInactivePanesWidget {
-    switch_state: SwitchStateHandle,
-}
-
-impl SettingsWidget for DimInactivePanesWidget {
-    type View = AppearanceSettingsPageView;
-
-    fn search_terms(&self) -> &str {
-        "dim inactive panes split pane 分屏 非活动窗格 调暗"
-    }
-
-    fn render(
-        &self,
-        view: &Self::View,
-        appearance: &Appearance,
-        app: &AppContext,
-    ) -> Box<dyn Element> {
-        render_body_item::<AppearancePageAction>(
-            "Dim inactive panes".into(),
-            None,
-            LocalOnlyIconState::for_setting(
-                ShouldDimInactivePanes::storage_key(),
-                ShouldDimInactivePanes::sync_to_cloud(),
-                &mut view.local_only_icon_tooltip_states.borrow_mut(),
-                app,
-            ),
-            ToggleState::Enabled,
-            appearance,
-            appearance
-                .ui_builder()
-                .settings_switch(self.switch_state.clone())
-                .check(*PaneSettings::as_ref(app).should_dim_inactive_panes)
-                .build()
-                .on_click(move |ctx, _, _| {
-                    ctx.dispatch_typed_action(AppearancePageAction::ToggleDimInactivePanes);
-                })
-                .finish(),
-            None,
-        )
     }
 }
 

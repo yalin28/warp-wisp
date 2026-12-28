@@ -34,8 +34,8 @@ pub fn initialize_settings_for_tests_with_mode(
         AISettings, AccessibilitySettings, AppEditorSettings, BlockVisibilitySettings,
         CloudPreferencesSettings, CodeSettings, DebugSettings, EmacsBindingsSettings, FontSettings,
         GPUSettings, InputModeSettings, InputSettings, LocalControlSettings,
-        NativePreferenceSettings, PaneSettings, SameLinePromptBlockSettings, ScrollSettings,
-        SelectionSettings, SharedObjectLimitBannerSettings, SshSettings, ThemeSettings,
+        NativePreferenceSettings, SameLinePromptBlockSettings, ScrollSettings, SelectionSettings,
+        SharedObjectLimitBannerSettings, SshSettings, ThemeSettings,
         init_and_register_user_preferences,
     };
     use crate::terminal::BlockListSettings;
@@ -104,7 +104,6 @@ pub fn initialize_settings_for_tests_with_mode(
     SshSettings::register(app);
     TabSettings::register(app);
     TerminalSettings::register(app);
-    PaneSettings::register(app);
     ThemeSettings::register(app);
     UndoCloseSettings::register(app);
     SharedObjectLimitBannerSettings::register(app);

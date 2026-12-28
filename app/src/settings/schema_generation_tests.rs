@@ -172,6 +172,7 @@ fn retired_controls_are_absent_from_desktop_settings() {
     let schema: serde_json::Value = serde_json::from_str(&json).unwrap();
     for key in [
         "appearance.panes.focus_pane_on_hover",
+        "appearance.panes.should_dim_inactive_panes",
         "appearance.tabs.preserve_active_tab_color",
         "appearance.tabs.tab_close_button_position",
         "appearance.text.ligature_rendering_enabled",

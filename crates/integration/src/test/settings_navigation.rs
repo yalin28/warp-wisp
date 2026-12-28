@@ -134,13 +134,6 @@ pub fn test_wisp_settings_search() -> Builder {
             "directory-color-en.png",
         ),
         (
-            "分屏",
-            SettingsSection::Appearance,
-            1,
-            "split-zh.png",
-            "split-en.png",
-        ),
-        (
             "补全",
             SettingsSection::Features,
             3,
@@ -159,7 +152,6 @@ pub fn test_wisp_settings_search() -> Builder {
             .with_step(set_interface_language(AppLanguage::SimplifiedChinese));
     }
     for (query, page, count, screenshot) in [
-        ("split pane", SettingsSection::Appearance, 1, "split.png"),
         (
             "光标颜色",
             SettingsSection::Appearance,
@@ -272,6 +264,8 @@ pub fn test_wisp_settings_search() -> Builder {
         "upload",
         "vertical tabs",
         "focus follows mouse",
+        "调暗非活动窗格",
+        "dim inactive panes",
         "窗口不透明度",
         "启用鼠标事件报告",
         "hide title bar search bar",

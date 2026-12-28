@@ -16,7 +16,7 @@ use super::native_preference::NativePreferenceSettings;
 use super::{
     AISettings, AccessibilitySettings, AppEditorSettings, BlockVisibilitySettings, CodeSettings,
     DebugSettings, EmacsBindingsSettings, FontSettings, FontSettingsChangedEvent, GPUSettings,
-    InputBoxType, InputModeSettings, InputSettings, LocalControlSettings, PaneSettings,
+    InputBoxType, InputModeSettings, InputSettings, LocalControlSettings,
     SameLinePromptBlockSettings, ScrollSettings, SelectionSettings,
     SharedObjectLimitBannerSettings, SshSettings, ThemeSettings, TuiAutoupdateSettings,
     TuiThemeSettings, TuiZeroStateSettings, WarpDrivePrivacySettings,
@@ -62,7 +62,6 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     WindowSettings::register(ctx);
     SafeModeSettings::register(ctx);
     TerminalSettings::register(ctx);
-    PaneSettings::register(ctx);
     CodeSettings::register(ctx);
     GPUSettings::register(ctx);
     GeneralSettings::register(ctx);

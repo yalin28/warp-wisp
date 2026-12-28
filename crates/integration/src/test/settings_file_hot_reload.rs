@@ -126,6 +126,8 @@ system_theme = true
 show_block_dividers = true
 [appearance.vertical_tabs]
 enabled = true
+[appearance.panes]
+should_dim_inactive_panes = true
 [appearance.window]
 zoom_level = 175
 override_opacity = 25

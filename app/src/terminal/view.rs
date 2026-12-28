@@ -341,9 +341,8 @@ use crate::settings::{
     AISettings, AISettingsChangedEvent, AppEditorSettings, AppEditorSettingsChangedEvent,
     BlockVisibilitySettings, BlockVisibilitySettingsChangedEvent, CodeSettings, DebugSettings,
     DebugSettingsChangedEvent, EmacsBindingsSettings, FontSettings, FontSettingsChangedEvent,
-    InputModeSettings, InputModeSettingsChangedEvent, InputSettings, PaneSettings,
-    PaneSettingsChangedEvent, PrivacySettings, PrivacySettingsChangedEvent,
-    PrivacySettingsSnapshot, SelectionSettings,
+    InputModeSettings, InputModeSettingsChangedEvent, InputSettings, PrivacySettings,
+    PrivacySettingsChangedEvent, PrivacySettingsSnapshot, SelectionSettings,
 };
 use crate::settings_view::keybindings::KeybindingChangedNotifier;
 use crate::settings_view::{SettingsSection, flags};
@@ -3345,15 +3344,6 @@ impl TerminalView {
                 _ => {}
             },
         );
-
-        ctx.subscribe_to_model(&PaneSettings::handle(ctx), |_, _, event, ctx| {
-            if matches!(
-                event,
-                PaneSettingsChangedEvent::ShouldDimInactivePanes { .. }
-            ) {
-                ctx.notify();
-            }
-        });
 
         ctx.subscribe_to_model(
             &Appearance::handle(ctx),

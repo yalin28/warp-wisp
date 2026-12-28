@@ -292,8 +292,8 @@ use crate::settings::{
     AISettings, AISettingsChangedEvent, AccessibilitySettings, AppEditorSettings,
     BlockVisibilitySettings, CodeSettings, CodeSettingsChangedEvent, CtrlTabBehavior, CursorBlink,
     DebugSettings, FontSettings, GPUSettings, InputModeSettings, InputSettings, MonospaceFontSize,
-    PaneSettings, PrivacySettings, SelectionSettings, SshSettings, ThemeSettings,
-    active_theme_kind, respect_system_theme,
+    PrivacySettings, SelectionSettings, SshSettings, ThemeSettings, active_theme_kind,
+    respect_system_theme,
 };
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};
 use crate::settings_view::pane_manager::SettingsPaneManager;
@@ -3503,63 +3503,35 @@ impl Workspace {
         let has_left_panel = self.has_left_region(ctx);
         let has_right_panel = self.has_right_region(ctx);
 
-        let target_region = self.compute_target_focus_region(
-            current_region,
-            direction,
-            has_left_panel,
-            has_right_panel,
-            ctx,
-        );
-
-        self.set_pane_dimming_for_region(target_region, ctx);
-
-        ctx.notify();
-    }
-
-    fn compute_target_focus_region(
-        &mut self,
-        region: FocusRegion,
-        direction: PanePanelDirection,
-        has_left_panel: bool,
-        has_right_panel: bool,
-        ctx: &mut ViewContext<Self>,
-    ) -> FocusRegion {
-        match (region, direction) {
+        match (current_region, direction) {
             // NEXT: Left panel to first pane
             (FocusRegion::LeftPanel, PanePanelDirection::Next) => {
                 // Always attempt to focus the first pane in the group and ensure the pane group
                 // regains application focus.
                 self.focus_first_visible_pane_in_group(ctx);
                 self.focus_active_tab(ctx);
-                FocusRegion::PaneGroup
             }
             // NEXT: Right panel to left panel if open, else first pane
             (FocusRegion::RightPanel, PanePanelDirection::Next) => {
                 if has_left_panel {
                     self.focus_left_region_entry(ctx);
-                    FocusRegion::LeftPanel
                 } else {
                     self.focus_first_visible_pane_in_group(ctx);
-                    FocusRegion::PaneGroup
                 }
             }
             // NEXT: Pane group to next pane, or at end to right panel, left panel, first pane
             // Included Other here for cases like the command palette action "Activate next Pane"
             (FocusRegion::PaneGroup, PanePanelDirection::Next)
             | (FocusRegion::Other, PanePanelDirection::Next) => {
-                let moved = self.focus_next_pane_in_group(ctx);
-                if moved {
-                    FocusRegion::PaneGroup
-                } else if has_right_panel {
-                    self.focus_right_region_entry(ctx);
-                    FocusRegion::RightPanel
-                } else if has_left_panel {
-                    self.focus_left_region_entry(ctx);
-                    FocusRegion::LeftPanel
-                } else {
-                    // No panels, wrap within panes.
-                    self.focus_first_visible_pane_in_group(ctx);
-                    FocusRegion::PaneGroup
+                if !self.focus_next_pane_in_group(ctx) {
+                    if has_right_panel {
+                        self.focus_right_region_entry(ctx);
+                    } else if has_left_panel {
+                        self.focus_left_region_entry(ctx);
+                    } else {
+                        // No panels, wrap within panes.
+                        self.focus_first_visible_pane_in_group(ctx);
+                    }
                 }
             }
 
@@ -3569,52 +3541,32 @@ impl Workspace {
                 // regains application focus.
                 self.focus_last_visible_pane_in_group(ctx);
                 self.focus_active_tab(ctx);
-                FocusRegion::PaneGroup
             }
             // PREV: Left panel to right panel if open, else last pane
             (FocusRegion::LeftPanel, PanePanelDirection::Prev) => {
                 if has_right_panel {
                     self.focus_right_region_entry(ctx);
-                    FocusRegion::RightPanel
                 } else {
                     self.focus_last_visible_pane_in_group(ctx);
-                    FocusRegion::PaneGroup
                 }
             }
             // PREV: Pane group to prev pane, or at beginning to left panel to right panel to last pane
             // Included Other here for cases like the command palette action "Activate next Pane"
             (FocusRegion::PaneGroup, PanePanelDirection::Prev)
             | (FocusRegion::Other, PanePanelDirection::Prev) => {
-                let did_move = self.focus_prev_pane_in_group(ctx);
-                if did_move {
-                    FocusRegion::PaneGroup
-                } else if has_left_panel {
-                    self.focus_left_region_entry(ctx);
-                    FocusRegion::LeftPanel
-                } else if has_right_panel {
-                    self.focus_right_region_entry(ctx);
-                    FocusRegion::RightPanel
-                } else {
-                    // No panels, wrap within panes.
-                    self.focus_last_visible_pane_in_group(ctx);
-                    FocusRegion::PaneGroup
+                if !self.focus_prev_pane_in_group(ctx) {
+                    if has_left_panel {
+                        self.focus_left_region_entry(ctx);
+                    } else if has_right_panel {
+                        self.focus_right_region_entry(ctx);
+                    } else {
+                        // No panels, wrap within panes.
+                        self.focus_last_visible_pane_in_group(ctx);
+                    }
                 }
             }
         }
-    }
-
-    fn update_pane_dimming_for_current_focus_region(&mut self, ctx: &mut ViewContext<Self>) {
-        let current_region = self.current_focus_region(ctx);
-        self.set_pane_dimming_for_region(current_region, ctx);
-    }
-
-    fn set_pane_dimming_for_region(&mut self, region: FocusRegion, ctx: &mut ViewContext<Self>) {
-        let dim_even_if_focused =
-            matches!(region, FocusRegion::LeftPanel | FocusRegion::RightPanel);
-        let handle = self.active_tab_pane_group().clone();
-        handle.update(ctx, |pane_group, ctx| {
-            pane_group.set_dim_even_if_focused_for_all_panes(dim_even_if_focused, ctx);
-        });
+        ctx.notify();
     }
 
     /// Shifts focus to the panel on the left.
@@ -3632,8 +3584,6 @@ impl Workspace {
             self.focus_active_tab(ctx);
         }
 
-        self.update_pane_dimming_for_current_focus_region(ctx);
-
         ctx.notify();
     }
 
@@ -3649,8 +3599,6 @@ impl Workspace {
         {
             self.focus_active_tab(ctx);
         }
-
-        self.update_pane_dimming_for_current_focus_region(ctx);
 
         ctx.notify();
     }
@@ -12077,9 +12025,6 @@ impl Workspace {
             pane_group::Event::PaneFocused => {
                 self.current_workspace_state.close_all_modals();
 
-                // Re-evaluate which region is focused and update pane dimming accordingly.
-                self.update_pane_dimming_for_current_focus_region(ctx);
-
                 let focused_terminal_view_id = {
                     let pane_group = self.active_tab_pane_group().as_ref(ctx);
                     pane_group
@@ -16620,7 +16565,6 @@ impl Workspace {
         let warpify_settings = WarpifySettings::as_ref(app);
         let terminal_settings = TerminalSettings::as_ref(app);
         let window_settings = WindowSettings::as_ref(app);
-        let pane_settings = PaneSettings::as_ref(app);
         let keys_settings = KeysSettings::as_ref(app);
         let ssh_settings = SshSettings::as_ref(app);
 
@@ -16785,9 +16729,6 @@ impl Workspace {
             context.set.insert(flags::CURSOR_BLINK_CONTEXT_FLAG);
         }
 
-        if *pane_settings.should_dim_inactive_panes {
-            context.set.insert(flags::DIM_INACTIVE_PANES_FLAG);
-        }
         if *window_settings.open_windows_at_custom_size {
             context.set.insert(flags::OPEN_WINDOWS_AT_CUSTOM_SIZE_FLAG);
         }
@@ -17109,8 +17050,6 @@ impl Workspace {
                 });
             }
         }
-
-        self.update_pane_dimming_for_current_focus_region(ctx);
     }
 
     /// Sends SyncEvent to all synced terminal views.

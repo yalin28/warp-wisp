@@ -21,7 +21,6 @@ mod local_control;
 pub mod macros;
 pub mod manager;
 pub mod native_preference;
-mod pane;
 mod privacy;
 mod same_line_prompt_block;
 #[cfg(not(target_family = "wasm"))]
@@ -58,7 +57,6 @@ pub use input_mode::*;
 pub use linux::*;
 pub use local_control::*;
 pub use native_preference::*;
-pub use pane::*;
 pub use privacy::*;
 pub use same_line_prompt_block::*;
 #[cfg(not(target_family = "wasm"))]
